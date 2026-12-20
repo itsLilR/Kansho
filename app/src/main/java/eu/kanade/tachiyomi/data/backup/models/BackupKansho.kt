@@ -13,6 +13,7 @@ data class BackupKanshoEntry(
     @ProtoNumber(4) var tmdbId: Long? = null,
     @ProtoNumber(5) var tmdbType: String? = null,
     @ProtoNumber(6) var info: BackupTmdbInfo? = null,
+    @ProtoNumber(7) var server: String? = null,
 )
 
 @Serializable

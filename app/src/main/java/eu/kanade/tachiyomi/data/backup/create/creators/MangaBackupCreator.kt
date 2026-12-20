@@ -122,6 +122,7 @@ class MangaBackupCreator(
             rating = entry?.rating?.toInt() ?: 0,
             tmdbId = link?.tmdb_id,
             tmdbType = link?.media_type,
+            server = handler.awaitOneOrNull { kansho_entryQueries.getServer(animeId) }?.server,
             info = info?.let {
                 BackupTmdbInfo(
                     backdropUrl = it.backdrop_url,
