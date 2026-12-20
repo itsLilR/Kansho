@@ -265,11 +265,13 @@ object SettingsAppearanceScreen : SearchableSettings {
                     },
                 ),
                 // KMK <--
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_app_language) +
-                        if (currentLanguage.isNotEmpty() && !currentLanguage.startsWith("en")) " (App Language)" else "",
-                    onClick = { navigator.push(AppLanguageScreen()) },
-                ),
+                // KANSHO --> English-only: app language setting hidden
+                // Preference.PreferenceItem.TextPreference(
+                //     title = stringResource(MR.strings.pref_app_language) +
+                //         if (currentLanguage.isNotEmpty() && !currentLanguage.startsWith("en")) " (App Language)" else "",
+                //     onClick = { navigator.push(AppLanguageScreen()) },
+                // ),
+                // <-- KANSHO
                 Preference.PreferenceItem.ListPreference(
                     preference = uiPreferences.tabletUiMode(),
                     entries = TabletUiMode.entries
