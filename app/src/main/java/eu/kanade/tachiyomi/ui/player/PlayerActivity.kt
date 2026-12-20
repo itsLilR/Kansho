@@ -1482,6 +1482,9 @@ class PlayerActivity : BaseActivity() {
         setupChapters()
         viewModel.checkFileLoaded()
 
+        // KANSHO -->
+        viewModel.loadIntroTimes()
+        // <-- KANSHO
         // aniSkip stuff
         viewModel.viewModelScope.launchIO {
             if (viewModel.introSkipEnabled && playerPreferences.aniSkipEnabled().get() &&

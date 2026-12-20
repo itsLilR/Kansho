@@ -44,6 +44,9 @@ import java.io.InputStream
 @Composable
 fun PlayerSheets(
     sheetShown: Sheets,
+    // KANSHO -->
+    moreExtra: @Composable () -> Unit = {},
+    // <-- KANSHO
 
     // subtitles sheet
     subtitles: ImmutableList<VideoTrack>,
@@ -186,6 +189,9 @@ fun PlayerSheets(
                 onDismissRequest = onDismissRequest,
                 onEnterFiltersPanel = { onOpenPanel(Panels.VideoFilters) },
                 customButtons = buttons,
+                // KANSHO -->
+                extra = moreExtra,
+                // <-- KANSHO
             )
         }
 

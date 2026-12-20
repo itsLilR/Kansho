@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -66,6 +67,9 @@ fun MangaToolbar(
     // SY <--
     // Anime only
     changeAnimeSkipIntro: (() -> Unit)?,
+    // KANSHO -->
+    clearIntroTimes: (() -> Unit)? = null,
+    // <-- KANSHO
     // For action mode
     actionModeCounter: Int,
     onCancelActionMode: () -> Unit,
@@ -164,6 +168,16 @@ fun MangaToolbar(
                             ),
                         )
                     }
+                    // KANSHO -->
+                    if (clearIntroTimes != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(KSR.strings.skip_clear),
+                                onClick = clearIntroTimes,
+                            ),
+                        )
+                    }
+                    // <-- KANSHO
                     add(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),

@@ -172,6 +172,9 @@ fun MangaScreen(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     onSkipIntroClicked: (() -> Unit)?,
+    // KANSHO -->
+    onClearIntroTimes: (() -> Unit)? = null,
+    // <-- KANSHO
     // SY -->
     onEditInfoClicked: () -> Unit,
     // KANSHO -->
@@ -261,6 +264,9 @@ fun MangaScreen(
             onMigrateClicked = onMigrateClicked,
             onEditNotesClicked = onEditNotesClicked,
             changeAnimeSkipIntro = onSkipIntroClicked,
+            // KANSHO -->
+            clearIntroTimes = onClearIntroTimes,
+            // <-- KANSHO
             // SY -->
             onEditInfoClicked = onEditInfoClicked,
             // KANSHO -->
@@ -332,6 +338,9 @@ fun MangaScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             changeAnimeSkipIntro = onSkipIntroClicked,
+            // KANSHO -->
+            clearIntroTimes = onClearIntroTimes,
+            // <-- KANSHO
             onMigrateClicked = onMigrateClicked,
             onEditNotesClicked = onEditNotesClicked,
             // SY -->
@@ -417,6 +426,9 @@ private fun MangaScreenSmallImpl(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     changeAnimeSkipIntro: (() -> Unit)?,
+    // KANSHO -->
+    clearIntroTimes: (() -> Unit)? = null,
+    // <-- KANSHO
     // SY -->
     onEditInfoClicked: () -> Unit,
     // KANSHO -->
@@ -563,6 +575,9 @@ private fun MangaScreenSmallImpl(
                     onClickMerge = onMergeClicked.takeIf { state.showMergeInOverflow },
                     // SY <--
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
+                    // KANSHO -->
+                    clearIntroTimes = clearIntroTimes,
+                    // <-- KANSHO
                     actionModeCounter = selectedChapterCount,
                     onCancelActionMode = { onAllChapterSelected(false) },
                     onSelectAll = { onAllChapterSelected(true) },
@@ -1031,6 +1046,9 @@ private fun MangaScreenLargeImpl(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     changeAnimeSkipIntro: (() -> Unit)?,
+    // KANSHO -->
+    clearIntroTimes: (() -> Unit)? = null,
+    // <-- KANSHO
     // SY -->
     onEditInfoClicked: () -> Unit,
     // KANSHO -->
@@ -1149,6 +1167,9 @@ private fun MangaScreenLargeImpl(
                     onClickMigrate = onMigrateClicked,
                     onClickEditNotes = onEditNotesClicked,
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
+                    // KANSHO -->
+                    clearIntroTimes = clearIntroTimes,
+                    // <-- KANSHO
                     onCancelActionMode = { onAllChapterSelected(false) },
                     // SY -->
                     onClickEditInfo = onEditInfoClicked.takeIf { state.manga.favorite },
