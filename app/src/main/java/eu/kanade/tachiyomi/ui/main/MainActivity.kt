@@ -512,7 +512,9 @@ class MainActivity : BaseActivity() {
                     // KMK -->
                     AppUpdateJob.setupTask(context)
                     // KMK <--
-                    val result = AppUpdateChecker().checkForUpdate(context)
+                    // KANSHO --> check on every launch, not only every few days
+                    val result = AppUpdateChecker().checkForUpdate(context, forceCheck = true)
+                    // <-- KANSHO
                     if (result is GetApplicationRelease.Result.NewUpdate) {
                         val updateScreen = NewUpdateScreen(
                             versionName = result.release.version,
