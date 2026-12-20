@@ -1,6 +1,6 @@
 # Kanshō — Architecture
 
-Status: **proposal v2 (fork of Anikku), awaiting approval** · Last updated: 2026-12-20
+Status: **v2 (fork of Anikku), approved 2026-12-20** · Last updated: 2026-12-20
 
 Kanshō is a fork of [Anikku](https://github.com/komikku-app/anikku) (Apache-2.0), itself based on Aniyomi, Mihon, TachiyomiSY and Komikku. Upstream code keeps its licence and copyright notices; Kanshō changes are also Apache-2.0.
 
