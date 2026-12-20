@@ -1,0 +1,144 @@
+package dev.lilrajoo.kansho.browser
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.WebResponse
+
+/** One browser tab: a [GeckoSession] and the state the UI shows for it. */
+class BrowserTab(
+    private val context: Context,
+    val id: Long,
+    private val onPopupBlocked: (tab: BrowserTab, uri: String) -> Unit,
+    private val onFullScreen: (Boolean) -> Unit,
+) {
+    val session = GeckoSession(
+        GeckoSessionSettings.Builder().usePrivateMode(false).build(),
+    )
+
+    var url by mutableStateOf("")
+    var title by mutableStateOf("")
+    var progress by mutableStateOf(0)
+    var loading by mutableStateOf(false)
+    var canGoBack by mutableStateOf(false)
+    var canGoForward by mutableStateOf(false)
+    var desktop by mutableStateOf(false)
+
+    val host: String get() = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
+
+    init {
+        val store = KanshoBrowser.store
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean,
+            ) {
+                if (url == null) return
+                this@BrowserTab.url = url
+                // Per-site settings: desktop mode follows the site
+                val wantDesktop = store.siteSettings(host).desktopMode
+                if (wantDesktop != desktop) applyDesktop(wantDesktop, reload = true)
+            }
+
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                this@BrowserTab.canGoBack = canGoBack
+            }
+
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                this@BrowserTab.canGoForward = canGoForward
+            }
+
+            // New windows / pop-ups are blocked unless the site is allowed. Returning null blocks the window.
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                if (KanshoBrowser.popupPolicy.shouldAllow(host)) {
+                    this@BrowserTab.session.loadUri(uri)
+                } else {
+                    onPopupBlocked(this@BrowserTab, uri)
+                }
+                return null
+            }
+
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest,
+            ): GeckoResult<AllowOrDeny>? = null
+        }
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                loading = true
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                loading = false
+                if (success) store.addHistory(url, title)
+            }
+
+            override fun onProgressChange(session: GeckoSession, progress: Int) {
+                this@BrowserTab.progress = progress
+            }
+        }
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                this@BrowserTab.title = title.orEmpty()
+            }
+
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) = onFullScreen(fullScreen)
+
+            // Normal browser downloads, handed to Android's DownloadManager
+            override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                download(response.uri, response.headers["Content-Disposition"], response.headers["Content-Type"])
+            }
+        }
+        session.open(KanshoBrowser.runtime(context))
+    }
+
+    fun applyDesktop(enabled: Boolean, reload: Boolean) {
+        desktop = enabled
+        session.settings.userAgentMode =
+            if (enabled) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        session.settings.viewportMode =
+            if (enabled) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+        if (reload) session.reload()
+    }
+
+    fun toggleDesktop() {
+        val enabled = !desktop
+        KanshoBrowser.store.setSiteSettings(host, KanshoBrowser.store.siteSettings(host).copy(desktopMode = enabled))
+        applyDesktop(enabled, reload = true)
+    }
+
+    fun load(input: String) {
+        val text = input.trim()
+        if (text.isEmpty()) return
+        val target = when {
+            text.startsWith("http://") || text.startsWith("https://") || text.startsWith("about:") -> text
+            "." in text && " " !in text -> "https://$text"
+            else -> "https://duckduckgo.com/?q=${Uri.encode(text)}"
+        }
+        session.loadUri(target)
+    }
+
+    private fun download(uri: String, disposition: String?, mime: String?) {
+        val name = android.webkit.URLUtil.guessFileName(uri, disposition, mime)
+        val request = DownloadManager.Request(Uri.parse(uri))
+            .setTitle(name)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        mime?.let { request.setMimeType(it) }
+        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+    }
+
+    fun close() {
+        session.close()
+    }
+}

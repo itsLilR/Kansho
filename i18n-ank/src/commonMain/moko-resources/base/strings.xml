@@ -244,4 +244,5 @@
 
     <string name="action_clear_anime">Clear anime</string>
     <string name="episodes_from_database">Episodes &amp; History from Database</string>
+    <string name="label_browser">Browser</string>
 </resources>

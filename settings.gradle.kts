@@ -40,6 +40,12 @@ dependencyResolutionManagement {
         mavenCentral()
         google()
         maven(url = "https://www.jitpack.io")
+        // KANSHO -->
+        // GeckoView, for the built-in browser
+        maven(url = "https://maven.mozilla.org/maven2") {
+            content { includeGroup("org.mozilla.geckoview") }
+        }
+        // <-- KANSHO
     }
 }
 
@@ -74,3 +80,7 @@ include(":presentation-widget")
 include(":source-api")
 include(":source-local")
 include(":telemetry")
+// KANSHO -->
+include(":kansho:adblock")
+include(":kansho:browser")
+// <-- KANSHO
