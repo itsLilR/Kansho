@@ -310,7 +310,19 @@ data object LibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = screenModel::updateActiveCategoryIndex,
-                        onClickManga = { navigator.push(MangaScreen(it)) },
+                        onClickManga = {
+                            // KANSHO -->
+                            scope.launch {
+                                val live = eu.kanade.tachiyomi.ui.browser.liveUrlForEntry(it)
+                                if (live != null) {
+                                    dev.lilrajoo.kansho.browser.BrowserHolder.open(live)
+                                    eu.kanade.tachiyomi.ui.home.HomeScreen.openTab(eu.kanade.tachiyomi.ui.home.HomeScreen.Tab.Browser)
+                                } else {
+                                    navigator.push(MangaScreen(it))
+                                }
+                            }
+                            // <-- KANSHO
+                        },
                         onContinueReadingClicked = { it: LibraryManga ->
                             scope.launchIO {
                                 val chapter = screenModel.getNextUnreadChapter(it.manga)

@@ -138,6 +138,14 @@ fun installKanshoBrowserHost(context: Context) {
     }
 }
 
+/** For a library entry from a website source whose site is in Live mode: the real page to open, else null. */
+suspend fun liveUrlForEntry(mangaId: Long): String? {
+    val manga = withContext(Dispatchers.IO) { Injekt.get<tachiyomi.domain.manga.interactor.GetManga>().await(mangaId) } ?: return null
+    val site = Injekt.get<WebsiteStore>().sites.value.firstOrNull { it.id == manga.source } ?: return null
+    if (!site.useLive()) return null
+    return runCatching { java.net.URI(site.listingUrl).resolve(manga.url).toString() }.getOrNull()
+}
+
 /** Adds [url] to the library under [site]. Waits for the source to be registered first. */
 private suspend fun saveEntry(context: Context, site: SiteConfig, url: String, title: String) {
     val sources = Injekt.get<SourceManager>()
