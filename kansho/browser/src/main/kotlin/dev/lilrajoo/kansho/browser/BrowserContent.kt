@@ -376,6 +376,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     onFill = { addr.field = androidx.compose.ui.text.input.TextFieldValue(it, androidx.compose.ui.text.TextRange(it.length)) },
                 )
             }
+            if (tab != null && !addr.focused) ProgressCard(tab, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
             val ce = tab?.contextElement
             if (tab != null && ce != null) {
                 ContextMenuDialog(ce, tab, onNewTab = { newTab(it) }, onBackgroundTab = { newTab(it, select = false) }) { tab.contextElement = null }
@@ -579,6 +580,32 @@ private fun Suggestions(query: String, onPick: (String) -> Unit, onFill: (String
                     }
                     IconButton(onClick = { onFill(sg.target) }) { Icon(Icons.AutoMirrored.Outlined.CallMade, "Fill in", Modifier.size(18.dp).rotate(-90f)) }
                 }
+            }
+        }
+    }
+}
+
+/** On a library show's page: "Ep 5 of 12 watched · Continue Ep 6". Continue plays when the next episode's video is known, else opens its page. */
+@Composable
+private fun ProgressCard(tab: BrowserTab, modifier: Modifier) {
+    val info by androidx.compose.runtime.produceState<EpisodeProgress?>(null, tab.url, tab.loading) {
+        value = if (tab.loading || tab.url.isEmpty()) null else runCatching { KanshoBrowser.host?.episodeProgress(tab.url) }.getOrNull()
+    }
+    val p = info ?: return
+    val media by KanshoBrowser.media.collectAsState()
+    androidx.compose.material3.Surface(
+        modifier = modifier.padding(12.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 4.dp,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(p.text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+            if (p.continueLabel != null && p.nextUrl != null) {
+                TextButton(onClick = {
+                    val known = media.lastOrNull { it.page == p.nextUrl }
+                    if (known != null) KanshoBrowser.host?.playMedia(known) else tab.load(p.nextUrl)
+                }) { Text(p.continueLabel) }
             }
         }
     }

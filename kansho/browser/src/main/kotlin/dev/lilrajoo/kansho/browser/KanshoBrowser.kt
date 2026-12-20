@@ -19,6 +19,11 @@ import org.mozilla.geckoview.WebExtension
 /** A media stream the browser saw a page request. */
 data class CapturedMedia(val url: String, val page: String, val headers: Map<String, String>)
 
+// KANSHO -->
+/** "Ep 5 of 12 watched · Continue Ep 6": [text] is the summary, [continueLabel] the button (null when finished), [nextUrl] the next episode's page. */
+data class EpisodeProgress(val text: String, val continueLabel: String?, val nextUrl: String?)
+// <-- KANSHO
+
 /** Where the app plugs into the browser. Set once by the app. */
 interface KanshoBrowserHost {
     /** "Play in Kanshō": hand a captured stream, with the headers it needs, to the player. */
@@ -38,6 +43,9 @@ interface KanshoBrowserHost {
 
     /** Teach mode finished: the selectors the user tapped, for the site the teach started on. */
     fun teachDone(startUrl: String, picks: TeachPicks)
+
+    /** Watch progress for the library show whose page this is, or null if the page isn't a library show. */
+    suspend fun episodeProgress(url: String): EpisodeProgress?
     // <-- KANSHO
 }
 

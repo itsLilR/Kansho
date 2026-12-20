@@ -58,4 +58,8 @@
     <string name="tmdb_seasons">Seasons and episodes</string>
     <string name="tmdb_rating">%1$.1f / 10 (%2$d votes)</string>
     <string name="tmdb_auto_matched">Matched automatically — change it if that\'s wrong.</string>
+    <string name="episode_progress">Ep %1$s of %2$s watched</string>
+    <string name="episode_progress_none">%1$s episodes · none watched yet</string>
+    <string name="episode_continue">Continue Ep %1$s</string>
+    <string name="episode_all_watched">All %1$s episodes watched</string>
 </resources>
