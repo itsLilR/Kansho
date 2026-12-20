@@ -148,7 +148,7 @@ object KanshoBrowser {
                 "teach-pick" -> {
                     val step = runCatching { TeachStep.valueOf(json.optString("step").uppercase()) }.getOrNull()
                     if (step != null && json.optString("selector").isNotBlank()) {
-                        Teach.pick(step, TeachPick(json.optString("selector"), json.optInt("count"), json.optString("sample")))
+                        Teach.pickAndAdvance(step, TeachPick(json.optString("selector"), json.optInt("count"), json.optString("sample")))
                     }
                 }
                 // <-- KANSHO

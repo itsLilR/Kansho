@@ -180,6 +180,15 @@
     <string name="alerts_on">Alerts on</string>
     <string name="alerts_off">Alerts off</string>
     <!-- KANSHO start -->
+    <string name="browser_play_in_kansho">Play in Kanshō</string>
+    <string name="browser_more_options">More options</string>
+    <string name="browser_choose_stream">Choose stream</string>
+    <string name="teach_paused_show">Taps open pages as normal. Get to the page that lists shows, then tap Resume picking.</string>
+    <string name="teach_paused_episode">Step 1 is saved. Taps open pages now: open a show, wait for its episodes, then tap Resume picking.</string>
+    <string name="teach_paused_video">Step 2 is saved. Taps open pages now: open an episode, wait for the player, then tap Resume picking.</string>
+    <string name="teach_pick_show">Picking: tap ONE show in the list. Your tap is captured and won\'t open the page.</string>
+    <string name="teach_pick_episode">Picking: tap ONE episode in the list. Your tap is captured and won\'t open the page.</string>
+    <string name="teach_pick_video">Picking: tap the video player. Your tap is captured and won\'t play it.</string>
     <string name="my_sources">My sources</string>
     <string name="sources_pinned">Pinned</string>
     <string name="sources_all">All sources</string>

@@ -13,6 +13,6 @@
   ],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [
-    { "matches": ["<all_urls>"], "js": ["teach.js"], "run_at": "document_idle", "all_frames": false }
+    { "matches": ["<all_urls>"], "js": ["teach.js"], "run_at": "document_start", "all_frames": false }
   ]
 }

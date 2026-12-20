@@ -364,6 +364,9 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     // <-- KANSHO
                 )
             }
+            // KANSHO -->
+            if (tab != null && panel == Panel.None) MediaChip(tab, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            // <-- KANSHO
             when (panel) {
                 // KANSHO -->
                 Panel.Tabs -> TabSwitcher(
@@ -482,14 +485,19 @@ private fun TeachBanner(onDone: (TeachPicks) -> Unit) {
     val state by Teach.state.collectAsState()
     val s = state ?: return
     val what = when (s.step) {
-        TeachStep.SHOW -> stringResource(KSR.strings.browser_tap_one_show_in_the_list_of_shows)
-        TeachStep.EPISODE -> stringResource(KSR.strings.browser_open_a_show_then_tap_one_episode_in_its)
-        TeachStep.VIDEO -> stringResource(KSR.strings.browser_open_an_episode_then_tap_the_video_playe)
+        TeachStep.SHOW -> stringResource(KSR.strings.teach_pick_show)
+        TeachStep.EPISODE -> stringResource(KSR.strings.teach_pick_episode)
+        TeachStep.VIDEO -> stringResource(KSR.strings.teach_pick_video)
+    }
+    val whilePaused = when (s.step) {
+        TeachStep.SHOW -> stringResource(KSR.strings.teach_paused_show)
+        TeachStep.EPISODE -> stringResource(KSR.strings.teach_paused_episode)
+        TeachStep.VIDEO -> stringResource(KSR.strings.teach_paused_video)
     }
     Card(Modifier.fillMaxWidth().padding(8.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text(stringResource(KSR.strings.browser_teach_step, s.step.ordinal + 1), style = MaterialTheme.typography.labelLarge)
-            Text(if (s.paused) stringResource(KSR.strings.browser_taps_passed) else what)
+            Text(if (s.paused) whilePaused else what)
             s.currentPick?.let { Text(stringResource(KSR.strings.browser_got_it, it.count) + (if (it.sample.isNotBlank()) " (\"${it.sample}\")" else ""), style = MaterialTheme.typography.bodySmall) }
             Row {
                 TextButton(onClick = { Teach.setPaused(!s.paused) }) { Text(if (s.paused) stringResource(KSR.strings.browser_resume_picking) else stringResource(KSR.strings.browser_browse_pause_picking)) }
@@ -935,9 +943,6 @@ private fun Banners(
     onAllowAlways: (Pair<BrowserTab, String>) -> Unit,
     onDismissCloudflare: () -> Unit,
 ) {
-    val media by KanshoBrowser.media.collectAsState()
-    val here = media.filter { it.page == tab.url || (tab.host.isNotEmpty() && Uri.parse(it.page).host == tab.host) }
-
     if (popup != null) {
         Card(Modifier.fillMaxWidth().padding(8.dp)) {
             Column(Modifier.padding(12.dp)) {
@@ -955,25 +960,6 @@ private fun Banners(
             Column(Modifier.padding(12.dp)) {
                 Text(stringResource(KSR.strings.browser_this_site_is_showing_a_cloudflare_check))
                 TextButton(onClick = onDismissCloudflare) { Text(stringResource(KSR.strings.browser_dismiss)) }
-            }
-        }
-    }
-    if (here.isNotEmpty()) {
-        Card(Modifier.fillMaxWidth().padding(8.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                Text(stringResource(KSR.strings.browser_video_found_on_this_page), style = MaterialTheme.typography.labelLarge)
-                here.takeLast(3).forEach { m ->
-                    AssistChip(
-                        onClick = { KanshoBrowser.host?.playMedia(m) },
-                        label = { Text(stringResource(KSR.strings.browser_play_in, m.url.substringAfterLast('/').substringBefore('?').take(28))) },
-                    )
-                    // KANSHO -->
-                    AssistChip(
-                        onClick = { KanshoBrowser.host?.playMediaExternal(m) },
-                        label = { Text(stringResource(KSR.strings.browser_other_player)) },
-                    )
-                    // <-- KANSHO
-                }
             }
         }
     }
