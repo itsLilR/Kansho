@@ -24,3 +24,6 @@ Last updated: 2026-12-20
 
 ## Known bugs
 None of our own yet.
+
+## README conventions (same as Routines)
+Centred header with emoji + badges · "What it does" emoji feature table · Screens as **rendered HTML replicas** in `docs/readme/screens` (rendered to PNG, labelled as replicas, never fake device screenshots) · Colour themes · Install / update · Permissions · Roadmap with checkboxes per version · Building from source · Built with · Credits. Update the roadmap at every release.
