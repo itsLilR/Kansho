@@ -1,0 +1,10 @@
+-- KANSHO -->
+-- Audio/subtitle language remembered per series (falls back to the global player defaults).
+CREATE TABLE IF NOT EXISTS series_language(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    audio_lang TEXT,
+    sub_lang TEXT,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+-- <-- KANSHO

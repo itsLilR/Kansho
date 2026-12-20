@@ -8,7 +8,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 class AudioPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
-    fun preferredAudioLanguages() = preferenceStore.getString("pref_audio_lang", "")
+    fun preferredAudioLanguages() = preferenceStore.getString("pref_audio_lang", /* KANSHO --> */ "jpn" /* <-- KANSHO */)
     fun enablePitchCorrection() = preferenceStore.getBoolean("pref_audio_pitch_correction", true)
     fun audioChannels() = preferenceStore.getEnum("pref_audio_config", AudioChannels.AutoSafe)
     fun volumeBoostCap() = preferenceStore.getInt("pref_audio_volume_boost_cap", 30)

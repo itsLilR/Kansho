@@ -23,4 +23,9 @@
     <string name="website_remove">Remove website</string>
     <string name="website_save">Add</string>
     <!-- KANSHO end -->
+    <!-- KANSHO migration confirm-each -->
+    <string name="migration_confirm_match">Confirm this match</string>
+    <string name="migration_confirmed">Confirmed</string>
+    <string name="migration_unconfirmed_note">%1$d not confirmed yet and will be left untouched. Confirm each match from its menu first.</string>
+    <string name="migration_none_confirmed">Confirm at least one match from its menu before migrating.</string>
 </resources>

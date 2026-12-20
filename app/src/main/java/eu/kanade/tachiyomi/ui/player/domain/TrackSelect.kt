@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.player.domain
 
 import androidx.core.os.LocaleListCompat
+import eu.kanade.domain.anime.interactor.effectiveLanguages
 import eu.kanade.presentation.util.parseCommaSeparatedList
 import eu.kanade.tachiyomi.ui.player.VideoTrack
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
@@ -14,12 +15,23 @@ class TrackSelect(
     private val subtitlePreferences: SubtitlePreferences = Injekt.get(),
     private val audioPreferences: AudioPreferences = Injekt.get(),
 ) {
-    fun getPreferredTrackIndex(tracks: List<VideoTrack>, subtitle: Boolean = true): VideoTrack? {
-        val prefLangs = if (subtitle) {
-            subtitlePreferences.preferredSubLanguages().get()
-        } else {
-            audioPreferences.preferredAudioLanguages().get()
-        }.parseCommaSeparatedList()
+    fun getPreferredTrackIndex(
+        tracks: List<VideoTrack>,
+        subtitle: Boolean = true,
+        // KANSHO -->
+        seriesLang: String? = null,
+        // <-- KANSHO
+    ): VideoTrack? {
+        // KANSHO -->
+        val prefLangs = effectiveLanguages(
+            seriesLang,
+            if (subtitle) {
+                subtitlePreferences.preferredSubLanguages().get()
+            } else {
+                audioPreferences.preferredAudioLanguages().get()
+            },
+        ).parseCommaSeparatedList()
+        // <-- KANSHO
 
         val whitelist = if (subtitle) {
             subtitlePreferences.subtitleWhitelist().get()
