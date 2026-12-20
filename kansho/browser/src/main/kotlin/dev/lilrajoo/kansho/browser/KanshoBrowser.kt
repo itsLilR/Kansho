@@ -46,6 +46,9 @@ interface KanshoBrowserHost {
 
     /** Watch progress for the library show whose page this is, or null if the page isn't a library show. */
     suspend fun episodeProgress(url: String): EpisodeProgress?
+
+    /** Asks for the device lock (biometric or credential); true when it was passed or none is set up. */
+    suspend fun authenticate(activity: android.app.Activity, title: String): Boolean
     // <-- KANSHO
 }
 
@@ -80,6 +83,27 @@ object KanshoBrowser {
         // KANSHO -->
         clearance = ClearanceStore(appContext)
         ClearanceUserAgents.provider = { host -> clearance.userAgentFor(host) }
+        // <-- KANSHO
+        // KANSHO -->
+        // Private tabs close when the last activity stops (the app goes to the background).
+        (appContext as? android.app.Application)?.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            private var started = 1 // the activity that created the browser is already started
+            override fun onActivityStarted(activity: android.app.Activity) {
+                started++
+            }
+
+            override fun onActivityStopped(activity: android.app.Activity) {
+                started--
+                if (started <= 0 && !activity.isChangingConfigurations && store.closePrivateInBackground) BrowserHolder.closePrivate()
+                if (started <= 0 && !activity.isChangingConfigurations) BrowserHolder.privateUnlocked = false
+            }
+
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {}
+            override fun onActivityResumed(activity: android.app.Activity) {}
+            override fun onActivityPaused(activity: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
+            override fun onActivityDestroyed(activity: android.app.Activity) {}
+        })
         // <-- KANSHO
         popupPolicy = PopupPolicy(store.popupAllowed) { store.setPopupAllowed(it) }
         val rt = GeckoRuntime.create(

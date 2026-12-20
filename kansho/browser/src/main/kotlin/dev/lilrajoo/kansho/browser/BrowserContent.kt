@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -76,6 +77,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoView
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
@@ -86,6 +88,19 @@ object BrowserHolder {
     var current by mutableStateOf<BrowserTab?>(null)
     var blockedPopup by mutableStateOf<Pair<BrowserTab, String>?>(null)
     var fullscreen by mutableStateOf(false)
+    // KANSHO -->
+    /** Closes every private tab (their cookies and storage go with them). */
+    fun closePrivate() {
+        val gone = tabs.filter { it.private }
+        if (gone.isEmpty()) return
+        gone.forEach {
+            it.close()
+            tabs.remove(it)
+        }
+        if (current?.private == true || current !in tabs) current = tabs.lastOrNull()
+    }
+    // <-- KANSHO
+    var privateUnlocked by mutableStateOf(false)
     var nextId = 1L
     var lastKey = 0L
 
@@ -118,8 +133,8 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     var menu by remember { mutableStateOf(false) }
 
     // KANSHO --> a null url opens a blank page (the address bar is focused for typing)
-    fun newTab(url: String?, select: Boolean = true) {
-        val tab = BrowserTab(context, h.nextId++, { t, uri -> h.blockedPopup = t to uri }, { h.fullscreen = it })
+    fun newTab(url: String?, select: Boolean = true, private: Boolean = false) {
+        val tab = BrowserTab(context, h.nextId++, { t, uri -> h.blockedPopup = t to uri }, { h.fullscreen = it }, private)
         tabs.add(tab)
         if (select) current = tab
         if (url != null) tab.load(url)
@@ -170,6 +185,14 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
 
     val tab = current
     // KANSHO -->
+    // Keep private tabs out of the Recents screenshot while any is open.
+    val anyPrivate = tabs.any { it.private }
+    DisposableEffect(anyPrivate) {
+        val window = activity?.window
+        val had = window != null && (window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (anyPrivate) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (!had) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     val addr = remember(tab?.id) { AddrState() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var findOpen by remember { mutableStateOf(false) }
@@ -233,6 +256,10 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     DropdownMenuItem(text = { Text("New tab") }, onClick = {
                         menu = false
                         newTab(null)
+                    })
+                    DropdownMenuItem(text = { Text("New private tab") }, onClick = {
+                        menu = false
+                        newTab(null, private = true)
                     })
                     DropdownMenuItem(text = { Text("Bookmarks") }, onClick = {
                         menu = false
@@ -336,6 +363,10 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         newTab(null)
                         panel = Panel.None
                     },
+                    onNewPrivate = {
+                        newTab(null, private = true)
+                        panel = Panel.None
+                    },
                     onDismiss = { panel = Panel.None },
                 )
                 Panel.Settings -> BrowserSettingsDialog { panel = Panel.None }
@@ -366,6 +397,21 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 Panel.None -> {}
             }
             // KANSHO -->
+            if (tab != null && tab.private && KanshoBrowser.store.lockPrivateTabs && !h.privateUnlocked) {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                Column(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF1C1C22)).clickable(enabled = false) {},
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(48.dp), tint = androidx.compose.ui.graphics.Color(0xFFE6E6EC))
+                    Text("Private tabs are locked", color = androidx.compose.ui.graphics.Color(0xFFE6E6EC), modifier = Modifier.padding(16.dp))
+                    androidx.compose.material3.Button(onClick = {
+                        val a = activity ?: return@Button
+                        scope.launch { if (KanshoBrowser.host?.authenticate(a, "Private tabs") == true) h.privateUnlocked = true }
+                    }) { Text("Unlock") }
+                }
+            }
             if (tab != null && addr.focused && addr.field.text.isNotBlank()) {
                 Suggestions(
                     addr.field.text,
@@ -454,6 +500,9 @@ private fun BrowserTopBar(
     onMenu: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val fg = if (tab.private) androidx.compose.ui.graphics.Color(0xFFE6E6EC) else cs.onSurface
+    val fgDim = if (tab.private) androidx.compose.ui.graphics.Color(0xFFB4B4C0) else cs.onSurfaceVariant
+    val pill = if (tab.private) androidx.compose.ui.graphics.Color(0xFF45454F) else cs.surfaceContainerHigh
     val domain = remember(tab.url) { tab.host.removePrefix("www.").ifBlank { tab.url } }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val requester = remember { FocusRequester() }
@@ -463,13 +512,13 @@ private fun BrowserTopBar(
     }
     Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+        modifier = Modifier.fillMaxWidth().background(if (tab.private) androidx.compose.ui.graphics.Color(0xFF1C1C22) else androidx.compose.ui.graphics.Color.Transparent).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
     ) {
         androidx.compose.foundation.text.BasicTextField(
             value = if (addr.focused) addr.field else androidx.compose.ui.text.input.TextFieldValue(domain),
             onValueChange = { if (addr.focused) addr.field = it },
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = fg),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(cs.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
             keyboardActions = KeyboardActions(onGo = {
@@ -492,19 +541,25 @@ private fun BrowserTopBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp)
-                        .background(cs.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(pill, androidx.compose.foundation.shape.RoundedCornerShape(50))
                         .padding(horizontal = 14.dp),
                 ) {
                     Icon(
-                        if (tab.url.startsWith("https://")) Icons.Outlined.Lock else Icons.Outlined.Search,
+                        if (tab.private) {
+                            Icons.Outlined.VisibilityOff
+                        } else if (tab.url.startsWith("https://")) {
+                            Icons.Outlined.Lock
+                        } else {
+                            Icons.Outlined.Search
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = cs.onSurfaceVariant,
+                        tint = fgDim,
                     )
                     androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
                         if ((addr.field.text.isEmpty() && addr.focused) || (tab.url.isEmpty() && !addr.focused)) {
-                            Text("Search or type web address", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                            Text("Search or type web address", style = MaterialTheme.typography.bodyMedium, color = fgDim)
                         }
                         inner()
                     }
@@ -513,7 +568,7 @@ private fun BrowserTopBar(
                             Icons.Outlined.Close,
                             "Clear",
                             Modifier.size(18.dp).clickable { addr.field = androidx.compose.ui.text.input.TextFieldValue("") },
-                            tint = cs.onSurfaceVariant,
+                            tint = fgDim,
                         )
                     }
                 }
@@ -524,12 +579,12 @@ private fun BrowserTopBar(
                 contentAlignment = androidx.compose.ui.Alignment.Center,
                 modifier = Modifier
                     .size(24.dp)
-                    .border(2.dp, cs.onSurfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(7.dp)),
+                    .border(2.dp, fgDim, androidx.compose.foundation.shape.RoundedCornerShape(7.dp)),
             ) {
-                Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall, color = cs.onSurface)
+                Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall, color = fg)
             }
         }
-        IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu") }
+        IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu", tint = fg) }
     }
 }
 
@@ -725,6 +780,22 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                         store.setDesktopDefault(it)
                     })
                 }
+                var lockPrivate by remember { mutableStateOf(store.lockPrivateTabs) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Lock private tabs separately (ask for fingerprint or PIN)", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = lockPrivate, onCheckedChange = {
+                        lockPrivate = it
+                        store.setLockPrivateTabs(it)
+                    })
+                }
+                var closePrivate by remember { mutableStateOf(store.closePrivateInBackground) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Close private tabs when the app goes to the background", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = closePrivate, onCheckedChange = {
+                        closePrivate = it
+                        store.setClosePrivateInBackground(it)
+                    })
+                }
                 Text("Pop-up and desktop choices per site are in Site settings. Everything here is kept across restarts.", style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -739,6 +810,7 @@ private fun TabSwitcher(
     onSelect: (BrowserTab) -> Unit,
     onClose: (BrowserTab) -> Unit,
     onNew: () -> Unit,
+    onNewPrivate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -748,6 +820,10 @@ private fun TabSwitcher(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text("${tabs.size} tabs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onNewPrivate) {
+                Icon(Icons.Outlined.VisibilityOff, null)
+                Text("Private")
+            }
             TextButton(onClick = onNew) {
                 Icon(Icons.Outlined.Add, null)
                 Text("New tab")
@@ -764,12 +840,18 @@ private fun TabSwitcher(
                 androidx.compose.material3.Surface(
                     onClick = { onSelect(t) },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    color = if (t === current) cs.secondaryContainer else cs.surfaceContainerHigh,
+                    color = if (t.private) {
+                        androidx.compose.ui.graphics.Color(0xFF2B2B33)
+                    } else if (t === current) {
+                        cs.secondaryContainer
+                    } else {
+                        cs.surfaceContainerHigh
+                    },
                 ) {
                     Column(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 14.dp, end = 4.dp).height(96.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(
-                                t.title.ifBlank { t.host.ifBlank { "New tab" } },
+                                (if (t.private) "\uD83D\uDD76 " else "") + t.title.ifBlank { t.host.ifBlank { if (t.private) "Private tab" else "New tab" } },
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,

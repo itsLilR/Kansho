@@ -109,6 +109,11 @@ fun installKanshoBrowserHost(context: Context) {
             }
         }
 
+        override suspend fun authenticate(activity: android.app.Activity, title: String): Boolean {
+            val fa = activity as? androidx.fragment.app.FragmentActivity ?: return true
+            return with(eu.kanade.tachiyomi.util.system.AuthenticatorUtil) { fa.authenticate(title, null) }
+        }
+
         override suspend fun episodeProgress(url: String): dev.lilrajoo.kansho.browser.EpisodeProgress? = withContext(Dispatchers.IO) {
             val host = url.toUri().host ?: return@withContext null
             val site = Injekt.get<WebsiteStore>().sites.value.firstOrNull { it.id == SiteDetector.idFor(host) } ?: return@withContext null
