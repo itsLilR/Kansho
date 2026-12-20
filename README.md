@@ -80,7 +80,12 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 ### 2.0.1: Features
 - [ ] First stable release: version 2.0.1 once the phone test pass is clean
 
+- [ ] Continue Watching row at the top of Library: shows you're partway through, with progress; one tap resumes
+- [ ] New-episode alerts per show: a bell on each show's page, so only the ones you pick notify you
+- [ ] Skip intro for any show: mark the opening once, then a Skip button appears for every episode (AniSkip still used for anime)
+
 ### 2.0.1: Improvements
+- [ ] Automatic backups keep the last 5 and Settings shows when the last one ran
 - [ ] Faster in-app updates through Android's own installer (in 0.12.1, to confirm on the phone)
 - [ ] Polish from the phone test pass: layout, wording and anything that feels off
 
