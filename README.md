@@ -77,8 +77,15 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 - [x] **Preferred video server per site** with automatic fallback, and **profiles**
 
-### Next
-- [ ] **Test everything on the phone,** then release **2.0.1**
+### 2.0.1: Features
+- [ ] First stable release: version 2.0.1 once the phone test pass is clean
+
+### 2.0.1: Improvements
+- [ ] Faster in-app updates through Android's own installer (in 0.12.1, to confirm on the phone)
+- [ ] Polish from the phone test pass: layout, wording and anything that feels off
+
+### 2.0.1: Fixes
+- [ ] Bugs found while testing Library tabs, Updates/History, Browser, player, TMDB, profiles and backup
 
 ## 📝 Changelog
 
