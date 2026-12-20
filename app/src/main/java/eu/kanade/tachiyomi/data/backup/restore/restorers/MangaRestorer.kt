@@ -4,6 +4,7 @@ import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
+import eu.kanade.tachiyomi.data.backup.models.BackupKanshoEntry
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMergedMangaReference
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
@@ -87,17 +88,24 @@ class MangaRestorer(
                 restoreExistingManga(manga, dbManga)
             }
 
+            // KANSHO -->
+            restoreKansho(restoredManga.id, backupManga.kansho)
+            // <-- KANSHO
+
             // AY -->
             backupSeasons.forEach { bs ->
                 val dbAnime = findExistingManga(bs)
                 val anime = bs.getMangaImpl().copy(
                     parentId = restoredManga.id,
                 )
-                if (dbAnime == null) {
+                val restoredSeason = if (dbAnime == null) {
                     restoreNewManga(anime)
                 } else {
                     restoreExistingManga(anime, dbAnime)
                 }
+                // KANSHO -->
+                restoreKansho(restoredSeason.id, bs.kansho)
+                // <-- KANSHO
             }
             // <-- AY
 
@@ -388,6 +396,29 @@ class MangaRestorer(
             animesQueries.selectLastInsertedRowId()
         }
     }
+
+    // KANSHO -->
+    private suspend fun restoreKansho(animeId: Long, data: BackupKanshoEntry?) {
+        data ?: return
+        handler.await {
+            kansho_entryQueries.restoreEntry(
+                animeId,
+                if (data.autoDone) 1 else 0,
+                if (data.pinned) 1 else 0,
+                data.rating.toLong(),
+            )
+            if (data.tmdbId != null && data.tmdbType != null) {
+                tmdbQueries.upsertLink(animeId, data.tmdbId!!, data.tmdbType!!)
+            }
+            data.info?.let {
+                tmdbQueries.upsertInfo(
+                    animeId, it.backdropUrl, it.year, it.rating, it.voteCount, it.originCountry, it.castNames,
+                    if (it.applied) 1 else 0, it.prevTitle, it.prevThumbnail, it.prevDescription, it.prevGenre,
+                )
+            }
+        }
+    }
+    // <-- KANSHO
 
     private suspend fun restoreMangaDetails(
         manga: Manga,

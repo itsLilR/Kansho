@@ -26,3 +26,9 @@ UPDATE kansho_entry SET pinned = :pinned WHERE anime_id = :animeId;
 setRating:
 UPDATE kansho_entry SET rating = :rating WHERE anime_id = :animeId;
 -- <-- KANSHO
+
+-- KANSHO -->
+restoreEntry:
+INSERT OR REPLACE INTO kansho_entry(anime_id, auto_done, pinned, rating)
+VALUES (:animeId, :autoDone, :pinned, :rating);
+-- <-- KANSHO

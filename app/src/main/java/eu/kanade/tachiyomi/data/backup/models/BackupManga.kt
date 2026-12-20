@@ -67,6 +67,10 @@ data class BackupManga(
     // skipping 803 due to using duplicate value in previous builds
     @ProtoNumber(804) var customDescription: String? = null,
     @ProtoNumber(805) var customGenre: List<String>? = null,
+
+    // KANSHO -->
+    @ProtoNumber(900) var kansho: BackupKanshoEntry? = null,
+    // <-- KANSHO
 ) {
     fun getMangaImpl(): Manga {
         return Manga.create().copy(
