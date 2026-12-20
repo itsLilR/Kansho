@@ -86,10 +86,10 @@ object HomeScreen : Screen() {
 
     private val TABS = listOf(
         // KANSHO -->
-        // Order: Library, Browser, Updates, Browse, History, More.
+        // Order: Library, Updates (with History), Browser, Browse, More.
         LibraryTab,
-        eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
         UpdatesTab,
+        eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
         BrowseTab,
         MoreTab,
         // <-- KANSHO

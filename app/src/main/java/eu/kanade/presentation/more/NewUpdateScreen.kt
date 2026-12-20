@@ -3,6 +3,7 @@ package eu.kanade.presentation.more
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -14,8 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.manga.components.MarkdownRender
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -40,6 +43,7 @@ fun NewUpdateScreen(
     onCancelDownload: () -> Unit = {},
     onRetry: () -> Unit = {},
     onInstallNow: (String) -> Unit = {},
+    progress: () -> UpdateDownload = { download },
     // <-- KANSHO
 ) {
     // KANSHO -->
@@ -74,32 +78,28 @@ fun NewUpdateScreen(
                 .padding(vertical = MaterialTheme.padding.large),
         ) {
             // KANSHO -->
-            when (download) {
-                is UpdateDownload.Downloading -> {
-                    if (download.totalBytes > 0) {
-                        LinearProgressIndicator(progress = { download.fraction }, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            stringResource(
-                                KSR.strings.update_progress,
-                                AppUpdateState.megabytes(download.doneBytes),
-                                AppUpdateState.megabytes(download.totalBytes),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
+            // Fixed-height slot so the notes below never jump when the bar appears or the numbers change
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (download is UpdateDownload.Idle) Modifier else Modifier.height(48.dp)),
+            ) {
+                when (download) {
+                    is UpdateDownload.Downloading -> DownloadProgress(progress)
+                    is UpdateDownload.Failed -> Text(
+                        stringResource(KSR.strings.update_failed, download.message ?: "?"),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    else -> {}
                 }
-                is UpdateDownload.Failed -> Text(
-                    stringResource(KSR.strings.update_failed, download.message ?: "?"),
-                    color = MaterialTheme.colorScheme.error,
-                )
-                else -> {}
             }
             // <-- KANSHO
+            // KANSHO: stable inputs so the notes are not re-parsed on every recomposition
+            val notes = remember(changelogInfo) { changelogInfo.trimIndent() }
+            val flavour = remember { GFMFlavourDescriptor() }
             MarkdownRender(
-                content = changelogInfo.trimIndent(),
-                flavour = GFMFlavourDescriptor(),
+                content = notes,
+                flavour = flavour,
             )
 
             TextButton(
@@ -113,6 +113,30 @@ fun NewUpdateScreen(
         }
     }
 }
+
+// KANSHO -->
+@Composable
+private fun DownloadProgress(progress: () -> UpdateDownload) {
+    val current = progress() as? UpdateDownload.Downloading ?: return
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (current.totalBytes > 0) {
+            LinearProgressIndicator(progress = { current.fraction }, modifier = Modifier.fillMaxWidth())
+            Text(
+                stringResource(
+                    KSR.strings.update_progress,
+                    AppUpdateState.megabytes(current.doneBytes),
+                    AppUpdateState.megabytes(current.totalBytes),
+                ),
+                // tabular digits: the text keeps its width as the numbers change
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+// <-- KANSHO
 
 @PreviewLightDark
 @Composable

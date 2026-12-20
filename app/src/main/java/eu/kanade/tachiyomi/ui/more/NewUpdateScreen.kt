@@ -29,7 +29,14 @@ class NewUpdateScreen(
             changelogInfo
         }
         // KANSHO -->
-        val download by AppUpdateState.state.collectAsState()
+        val downloadState = AppUpdateState.state.collectAsState()
+        // Only the phase (not every progress tick) drives the page; the progress bar reads the live value itself,
+        // so the release notes are not re-rendered several times a second while downloading.
+        val download by remember {
+            androidx.compose.runtime.derivedStateOf {
+                downloadState.value.let { if (it is UpdateDownload.Downloading) UpdateDownload.Downloading(0, 0) else it }
+            }
+        }
         // A finished or failed download from an earlier visit may belong to another version: start clean
         androidx.compose.runtime.LaunchedEffect(Unit) {
             if (AppUpdateState.state.value !is UpdateDownload.Downloading) AppUpdateState.set(UpdateDownload.Idle)
@@ -52,6 +59,7 @@ class NewUpdateScreen(
             // KANSHO -->
             // Stay on this screen: it shows the progress, then "Update now".
             download = download,
+            progress = { downloadState.value },
             onAcceptUpdate = startDownload,
             onCancelDownload = { AppUpdateDownloadJob.stop(context) },
             onRetry = startDownload,

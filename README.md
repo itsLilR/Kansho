@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.14.0-blue)
+![Status](https://img.shields.io/badge/version-0.14.1-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -71,7 +71,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **Browser essentials:** blank start page, search suggestions, long-press menus, ⋮ menu, tab switcher, settings kept
 - [x] **Library:** auto categories (Anime / Anime movies / TV shows / Movies), own ratings, items per row, safer migration
 - [x] **TMDB:** matching, TMDB info replaces the website's, clean titles, TMDB data in backups
-- [x] **Simpler layout:** no Home tab; tabs Library, Browser, Updates (with History inside), Browse, More; one "Add to library" button; tap History again to resume
+- [x] **Simpler layout:** no Home tab; tabs Library, Updates (with History inside), Browser, Browse, More; one "Add to library" button; tap History again to resume
 - [x] **Collections**, **private browser tabs**, **app lock** for private tabs, faster startup
 - [x] **Popular / Latest / Trending** on websites, **Updates widget**, update check on every launch
 
@@ -94,6 +94,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **0.14.1:** smooth update screen while downloading; failed update downloads retry automatically; tabs now Library, Updates, Browser, Browse, More
 - **0.14.0:** bug sweep (updater, backups, profiles, library, browser); uBlock Origin dashboard opens; tidier browser menu
 - **0.13.1:** fixed in-app updates failing with "There's a problem with the app file" (an old download was being resumed)
 - **0.13.0:** Continue Watching row in Library; per-show new-episode alerts (bell); skip intro/outro for any show; automatic backups keep the last 5 and show when the last one ran
