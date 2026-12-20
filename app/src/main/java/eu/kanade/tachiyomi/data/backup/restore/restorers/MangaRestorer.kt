@@ -410,6 +410,12 @@ class MangaRestorer(
             if (data.tmdbId != null && data.tmdbType != null) {
                 tmdbQueries.upsertLink(animeId, data.tmdbId!!, data.tmdbType!!)
             }
+            data.collections.forEach { name ->
+                kansho_collectionQueries.insertCollection(name)
+                kansho_collectionQueries.collectionIdByName(name).executeAsOneOrNull()?.let {
+                    kansho_collectionQueries.addEntry(it, animeId)
+                }
+            }
             data.info?.let {
                 tmdbQueries.upsertInfo(
                     animeId, it.backdropUrl, it.year, it.rating, it.voteCount, it.originCountry, it.castNames,

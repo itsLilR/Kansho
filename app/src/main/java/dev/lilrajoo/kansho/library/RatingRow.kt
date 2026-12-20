@@ -39,6 +39,7 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val entry by remember(animeId) { repo.subscribe(animeId) }.collectAsState(KanshoEntry(animeId, false, false, 0))
     var menu by remember { mutableStateOf(false) }
+    var showCollections by remember { mutableStateOf(false) }
     var tmdbRating by remember(animeId) { mutableStateOf<Double?>(null) }
     // Tracker score (AniList/MAL/...) wins; otherwise the TMDB rating.
     val tracks by remember(animeId) { Injekt.get<tachiyomi.domain.track.interactor.GetTracks>().subscribe(animeId) }
@@ -78,6 +79,13 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
                 )
             },
         )
+        AssistChip(
+            onClick = { showCollections = true },
+            label = { Text(stringResource(KSR.strings.add_to_collection)) },
+        )
+        if (showCollections) {
+            CollectionDialog(animeId) { showCollections = false }
+        }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             listOf(
                 -1 to KSR.strings.rating_not_for_me,
@@ -94,5 +102,47 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun CollectionDialog(animeId: Long, onDismiss: () -> Unit) {
+    val repo = remember { Injekt.get<CollectionRepository>() }
+    val scope = rememberCoroutineScope()
+    val all by remember { repo.subscribeCollections() }.collectAsState(emptyList())
+    val mine by remember(animeId) { repo.subscribeFor(animeId) }.collectAsState(emptySet())
+    var newName by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(KSR.strings.add_to_collection)) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                all.forEach { c ->
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(
+                            checked = c.id in mine,
+                            onCheckedChange = { scope.launch { repo.setMember(c.id, animeId, it) } },
+                        )
+                        Text(c.name)
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text(stringResource(KSR.strings.new_collection)) },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    scope.launch {
+                        repo.create(newName)?.let { repo.setMember(it, animeId, true) }
+                        onDismiss()
+                    }
+                },
+            ) { Text("OK") }
+        },
+    )
 }
 // <-- KANSHO

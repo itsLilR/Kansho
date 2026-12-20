@@ -66,6 +66,8 @@ import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun LibrarySettingsDialog(
@@ -180,6 +182,24 @@ private fun ColumnScope.FilterPage(
         state = filterLoved,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterLoved) },
     )
+    val collections by remember {
+        Injekt.get<dev.lilrajoo.kansho.library.CollectionRepository>().subscribeCollections()
+    }.collectAsState(emptyList())
+    if (collections.isNotEmpty()) {
+        val selected by screenModel.libraryPreferences.filterCollections().collectAsState()
+        HeadingItem(dev.lilrajoo.kansho.i18n.KSR.strings.collections)
+        collections.forEach { c ->
+            CheckboxItem(
+                label = c.name,
+                checked = c.id.toString() in selected,
+                onClick = {
+                    val pref = screenModel.libraryPreferences.filterCollections()
+                    val current = pref.get()
+                    pref.set(if (c.id.toString() in current) current - c.id.toString() else current + c.id.toString())
+                },
+            )
+        }
+    }
     // <-- KANSHO
     // SY -->
     val filterLewd by screenModel.libraryPreferences.filterLewd().collectAsState()

@@ -1,0 +1,41 @@
+-- KANSHO -->
+CREATE TABLE kansho_collection(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE kansho_collection_entry(
+    collection_id INTEGER NOT NULL,
+    anime_id INTEGER NOT NULL,
+    PRIMARY KEY(collection_id, anime_id),
+    FOREIGN KEY(collection_id) REFERENCES kansho_collection (_id) ON DELETE CASCADE,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id) ON DELETE CASCADE
+);
+
+getCollections:
+SELECT _id, name FROM kansho_collection ORDER BY name COLLATE NOCASE;
+
+getMemberships:
+SELECT collection_id, anime_id FROM kansho_collection_entry;
+
+getCollectionsForAnime:
+SELECT collection_id FROM kansho_collection_entry WHERE anime_id = :animeId;
+
+getNamesForAnime:
+SELECT c.name FROM kansho_collection c JOIN kansho_collection_entry e ON e.collection_id = c._id WHERE e.anime_id = :animeId;
+
+insertCollection:
+INSERT OR IGNORE INTO kansho_collection(name) VALUES (:name);
+
+collectionIdByName:
+SELECT _id FROM kansho_collection WHERE name = :name COLLATE NOCASE;
+
+deleteCollection:
+DELETE FROM kansho_collection WHERE _id = :id;
+
+addEntry:
+INSERT OR IGNORE INTO kansho_collection_entry(collection_id, anime_id) VALUES (:collectionId, :animeId);
+
+removeEntry:
+DELETE FROM kansho_collection_entry WHERE collection_id = :collectionId AND anime_id = :animeId;
+-- <-- KANSHO

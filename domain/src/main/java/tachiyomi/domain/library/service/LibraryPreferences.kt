@@ -120,6 +120,9 @@ class LibraryPreferences(
     )
 
     // KANSHO -->
+    /** Ids (as strings) of collections the Library is filtered to; empty = all. */
+    fun filterCollections() = preferenceStore.getStringSet("pref_filter_library_collections", emptySet())
+
     fun filterLoved() = preferenceStore.getEnum(
         "pref_filter_library_loved",
         TriState.DISABLED,
