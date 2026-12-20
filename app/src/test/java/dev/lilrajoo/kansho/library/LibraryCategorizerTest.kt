@@ -53,5 +53,24 @@ class LibraryCategorizerTest {
         LibraryCategorizer.classify(CategorizerHints(episodeCount = 1)) shouldBe ShowKind.Movies
         LibraryCategorizer.classify(CategorizerHints(episodeCount = 12)) shouldBe ShowKind.Tv
     }
+
+    @Test
+    fun `origin country maps to japan flag`() {
+        LibraryCategorizer.originJapan(emptyList()) shouldBe null
+        LibraryCategorizer.originJapan(listOf("JP")) shouldBe true
+        LibraryCategorizer.originJapan(listOf("US", "jp")) shouldBe true
+        LibraryCategorizer.originJapan(listOf("US")) shouldBe false
+    }
+
+    @Test
+    fun `western animation is tv not anime`() {
+        val h = CategorizerHints(
+            tmdbIsMovie = false,
+            tmdbGenres = listOf("Animation"),
+            originJapan = false,
+            sourceGenres = listOf("Anime"),
+        )
+        LibraryCategorizer.classify(h) shouldBe ShowKind.Tv
+    }
 }
 // <-- KANSHO

@@ -85,26 +85,30 @@ class ContinueWatching(
                 (partial || finishedWithMore) && watchedAt > (hiddenAt[h.mangaId] ?: -1L)
             }
             .sortedByDescending { it.readAt?.time ?: 0L }
-            .take(MAX_ITEMS * 2)
-            .mapNotNull { h ->
-                // Same lookup as the Updates-tab resume: the episode itself while unfinished, else the next one.
-                val target = getNextChapters.await(h.mangaId, h.chapterId, onlyUnread = false).firstOrNull()
-                    ?: return@mapNotNull null
-                ContinueWatchingItem(
-                    mangaId = h.mangaId,
-                    episodeId = target.id,
-                    title = h.title,
-                    cover = h.coverData,
-                    episodeNumber = target.chapterNumber,
-                    progress = if (target.totalPages > 0) {
-                        (target.lastPageRead.toFloat() / target.totalPages).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    },
-                    watchedAt = h.readAt?.time ?: 0L,
-                )
+            .let { candidates ->
+                // Stop resolving episodes once the row is full: history emits on every progress save.
+                val out = ArrayList<ContinueWatchingItem>()
+                for (h in candidates) {
+                    if (out.size >= MAX_ITEMS) break
+                    // Same lookup as the Updates-tab resume: the episode itself while unfinished, else the next one.
+                    val target = getNextChapters.await(h.mangaId, h.chapterId, onlyUnread = false).firstOrNull()
+                        ?: continue
+                    out += ContinueWatchingItem(
+                        mangaId = h.mangaId,
+                        episodeId = target.id,
+                        title = h.title,
+                        cover = h.coverData,
+                        episodeNumber = target.chapterNumber,
+                        progress = if (target.totalPages > 0) {
+                            (target.lastPageRead.toFloat() / target.totalPages).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        },
+                        watchedAt = h.readAt?.time ?: 0L,
+                    )
+                }
+                out as List<ContinueWatchingItem>
             }
-            .take(MAX_ITEMS)
     }.flowOn(Dispatchers.IO)
 
     fun hide(item: ContinueWatchingItem) {
