@@ -13,12 +13,7 @@ plugins {
     id("com.github.ben-manes.versions")
 }
 
-if (Config.includeTelemetry) {
-    pluginManager.apply {
-        apply(libs.plugins.google.services.get().pluginId)
-        apply(libs.plugins.firebase.crashlytics.get().pluginId)
-    }
-}
+// KANSHO: Firebase (google-services + Crashlytics plugins) removed
 
 shortcutHelper.setFilePath("./shortcuts.xml")
 
@@ -31,8 +26,8 @@ android {
         // <-- KANSHO
 
         // KANSHO -->
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         // <-- KANSHO
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")

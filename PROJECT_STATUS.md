@@ -3,7 +3,7 @@
 Last updated: 2026-12-20
 
 ## Current phase
-**Phase 2 done → starting M0 (fork & build)**. Development moves from the cloud session to a local Claude Code session on the user's Windows PC.
+**M0 (fork & build) in progress** — local development on the user's Windows PC. Releases 0.1.0–0.1.2 published (pre-releases), PR #1 open into `main`.
 
 ## Done
 - Phase 1 requirements approved → `docs/REQUIREMENTS.md` (revision 2 note at the top)
@@ -12,6 +12,19 @@ Last updated: 2026-12-20
 - Anikku history imported (upstream `komikku-app/anikku` @ e7c7793)
 - Architecture v2 → `ARCHITECTURE.md` (**approved 2026-12-20**)
 - README in the Routines style
+
+## M0 progress
+- [x] Stock Anikku builds locally (JBR 21, SDK 36); `local.properties` + `JAVA_HOME`/`ANDROID_HOME` set
+- [x] Rebrand: name Kanshō, `dev.lilrajoo.kansho`, version 0.1.x
+- [x] Icon: eye with play-button pupil; alternate icons (Sakura, Matcha, Ocean, Light, AMOLED), TV banners, splash colours
+- [x] Updater off (upstream default); **Firebase/telemetry removed entirely** (0.1.2)
+- [x] Library update default 12 h, Wi-Fi only; intro skip 85 s (upstream default)
+- [x] Release key in `~/.kansho` + `scripts/release.ps1`; icons via `scripts/make-icon-png.ps1`
+- [x] CI: upstream-only workflows disabled in repo settings; PR check runs without Anikku secrets
+- [ ] Bulk migration "confirm each" default
+- [ ] minSdk decision (26 vs 34)
+- [ ] README roadmap + `docs/CHANGELOG.md`; About screen links still point to Anikku
+- [ ] Merge PR #1 into `main`
 
 ## Handoff to the local session (read first)
 - Working branch: `claude/trusting-noether-2z43mu` (no `main` yet; ask the user before creating one).

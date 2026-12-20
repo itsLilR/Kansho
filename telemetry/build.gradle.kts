@@ -1,5 +1,3 @@
-import mihon.buildlogic.Config
-
 plugins {
     id("mihon.library")
     kotlin("android")
@@ -10,23 +8,15 @@ android {
 
     sourceSets {
         getByName("main") {
-            if (Config.includeTelemetry) {
-                kotlin.srcDirs("src/firebase/kotlin")
-            } else {
-                kotlin.srcDirs("src/noop/kotlin")
-                manifest.srcFile("src/noop/AndroidManifext.xml")
-            }
+            // KANSHO --> Firebase removed: always the no-op telemetry
+            kotlin.srcDirs("src/noop/kotlin")
+            manifest.srcFile("src/noop/AndroidManifext.xml")
+            // <-- KANSHO
         }
     }
 }
 
 dependencies {
-    if (Config.includeTelemetry) {
-        implementation(platform(libs.firebase.bom))
-        implementation(libs.firebase.analytics)
-        implementation(libs.firebase.crashlytics)
-    }
-
     // Better logging (EH)
     implementation(sylibs.xlog)
 }
