@@ -137,6 +137,8 @@ data object UpdatesTab : Tab {
                         onInvertSelection = updatesModel::invertSelection,
                         onCancelActionMode = { updatesModel.toggleAllSelection(false) },
                         scrollBehavior = scrollBehavior,
+                        searchQuery = updatesState.searchQuery,
+                        onSearchQueryChange = updatesModel::updateSearchQuery,
                     )
                 }
             },

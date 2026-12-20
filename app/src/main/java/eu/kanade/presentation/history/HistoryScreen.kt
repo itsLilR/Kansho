@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -99,15 +101,16 @@ fun HistoryScreen(
                 // KMK <--
                 LoadingScreen(Modifier.padding(contentPadding))
             } else if (it.isEmpty()) {
-                val msg = if (!state.searchQuery.isNullOrEmpty()) {
-                    MR.strings.no_results_found
-                } else {
-                    AYMR.strings.information_no_recent_anime
-                }
-                EmptyScreen(
-                    stringRes = msg,
+                // KANSHO -->
+                val searching = !state.searchQuery.isNullOrEmpty()
+                dev.lilrajoo.kansho.KanshoEmptyState(
+                    icon = if (searching) Icons.Outlined.SearchOff else Icons.Outlined.History,
+                    message = stringResource(
+                        if (searching) dev.lilrajoo.kansho.i18n.KSR.strings.empty_search else dev.lilrajoo.kansho.i18n.KSR.strings.empty_history,
+                    ),
                     modifier = Modifier.padding(contentPadding),
                 )
+                // <-- KANSHO
             } else {
                 // KMK -->
                 val uiModels = remember(state.list) { state.getUiModel() }

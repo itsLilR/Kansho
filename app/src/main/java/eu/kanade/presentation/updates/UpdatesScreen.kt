@@ -7,7 +7,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -23,8 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.components.AppBarTitle
+import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -122,10 +127,15 @@ fun UpdateScreen(
     ) { contentPadding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-            state.items.isEmpty() -> EmptyScreen(
-                stringRes = MR.strings.information_no_recent,
+            // KANSHO -->
+            state.visibleItems.isEmpty() -> dev.lilrajoo.kansho.KanshoEmptyState(
+                icon = if (state.items.isEmpty()) Icons.Outlined.NewReleases else Icons.Outlined.SearchOff,
+                message = stringResource(
+                    if (state.items.isEmpty()) KSR.strings.empty_updates else KSR.strings.empty_search,
+                ),
                 modifier = Modifier.padding(contentPadding),
             )
+            // <-- KANSHO
             else -> {
                 val scope = rememberCoroutineScope()
                 var isRefreshing by remember { mutableStateOf(false) }
@@ -176,6 +186,31 @@ fun UpdateScreen(
 }
 
 @Composable
+private fun updatesBarActions(
+    onFilterClicked: () -> Unit,
+    hasFilters: Boolean,
+    onCalendarClicked: () -> Unit,
+    onUpdateLibrary: () -> Unit,
+) = persistentListOf(
+    AppBar.Action(
+        title = stringResource(MR.strings.action_filter),
+        icon = Icons.Outlined.FilterList,
+        iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
+        onClick = onFilterClicked,
+    ),
+    AppBar.Action(
+        title = stringResource(MR.strings.action_view_upcoming),
+        icon = Icons.Outlined.CalendarMonth,
+        onClick = onCalendarClicked,
+    ),
+    AppBar.Action(
+        title = stringResource(MR.strings.action_update_library),
+        icon = Icons.Outlined.Refresh,
+        onClick = onUpdateLibrary,
+    ),
+)
+
+@Composable
 fun UpdatesAppBar(
     onCalendarClicked: () -> Unit,
     onUpdateLibrary: () -> Unit,
@@ -188,31 +223,28 @@ fun UpdatesAppBar(
     onCancelActionMode: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    searchQuery: String? = null,
+    onSearchQueryChange: ((String?) -> Unit)? = null,
+    // <-- KANSHO
 ) {
+    // KANSHO -->
+    if (actionModeCounter == 0 && onSearchQueryChange != null) {
+        SearchToolbar(
+            titleContent = { AppBarTitle(stringResource(MR.strings.label_recent_updates)) },
+            searchQuery = searchQuery,
+            onChangeSearchQuery = onSearchQueryChange,
+            actions = { AppBarActions(updatesBarActions(onFilterClicked, hasFilters, onCalendarClicked, onUpdateLibrary)) },
+            scrollBehavior = scrollBehavior,
+        )
+        return
+    }
+    // <-- KANSHO
     AppBar(
         modifier = modifier,
         title = stringResource(MR.strings.label_recent_updates),
         actions = {
-            AppBarActions(
-                persistentListOf(
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_filter),
-                        icon = Icons.Outlined.FilterList,
-                        iconTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
-                        onClick = onFilterClicked,
-                    ),
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_view_upcoming),
-                        icon = Icons.Outlined.CalendarMonth,
-                        onClick = onCalendarClicked,
-                    ),
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_update_library),
-                        icon = Icons.Outlined.Refresh,
-                        onClick = onUpdateLibrary,
-                    ),
-                ),
-            )
+            AppBarActions(updatesBarActions(onFilterClicked, hasFilters, onCalendarClicked, onUpdateLibrary))
         },
         actionModeCounter = actionModeCounter,
         onCancelActionMode = onCancelActionMode,

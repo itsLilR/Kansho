@@ -23,6 +23,9 @@
     <string name="continue_watching_episode">Episode %1$s</string>
     <string name="continue_watching_remove">Remove from Continue Watching</string>
     <string name="pref_show_continue_watching">Show Continue Watching</string>
+    <string name="empty_updates">No new episodes yet</string>
+    <string name="empty_history">Nothing watched yet</string>
+    <string name="empty_search">No matches</string>
     <string name="action_rate">Rate</string>
     <string name="rating_not_for_me">Not for me</string>
     <string name="rating_like">I like this</string>
