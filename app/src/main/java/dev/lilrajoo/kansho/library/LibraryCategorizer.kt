@@ -38,6 +38,10 @@ object LibraryCategorizer {
         }
     }
 
+    /** null when TMDB lists no origin country. */
+    fun originJapan(countries: List<String>): Boolean? =
+        if (countries.isEmpty()) null else countries.any { it.equals("JP", ignoreCase = true) }
+
     /** The category the earlier three-way categoriser would have used (for the one-time re-sort). */
     fun legacy(kind: ShowKind): ShowKind = if (kind == ShowKind.AnimeMovies) ShowKind.Anime else kind
 }

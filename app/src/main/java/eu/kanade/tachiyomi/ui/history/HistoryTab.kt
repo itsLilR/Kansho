@@ -35,6 +35,7 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -73,6 +74,13 @@ data object HistoryTab : Tab {
         val next = withIOContext {
             Injekt.get<tachiyomi.domain.history.interactor.GetNextChapters>().await(onlyUnread = false).firstOrNull()
         }
+        // KANSHO -->
+        // The History snackbar isn't on screen when this runs from the Updates side, so use a toast.
+        if (next == null) {
+            context.toast(AYMR.strings.no_next_episode)
+            return
+        }
+        // <-- KANSHO
         openChapter(context, next)
     }
 

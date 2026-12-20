@@ -84,7 +84,12 @@ data object UpdatesTab : Tab {
         val context = LocalContext.current
         val side by sidePref.collectAsState()
         LaunchedEffect(Unit) {
+            var last = 0L
             for (event in resumeEvent) {
+                // A fast triple tap must not start the player twice.
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - last < 2000) continue
+                last = now
                 eu.kanade.tachiyomi.ui.history.HistoryTab.resumeLastWatched(context)
             }
         }
