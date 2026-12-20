@@ -85,6 +85,10 @@ class TmdbClient(
             TmdbParser.parseSearch(get("tv/popular", p), MediaType.Tv)
     }
 
+    /** One Discover row. */
+    suspend fun discover(request: DiscoverRequest, page: Int = 1): List<TmdbHit> =
+        TmdbParser.parseSearch(get(request.path, request.params + ("page" to page.toString())), request.type)
+
     suspend fun details(id: Long, type: MediaType): TmdbDetails =
         TmdbParser.parseDetails(get("${type.path}/$id", mapOf("append_to_response" to "credits")), type)
 
