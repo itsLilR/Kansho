@@ -118,11 +118,6 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
     @Volatile
     private var currentCall: okhttp3.Call? = null
 
-    /** Cancel (notification, in-screen button or system): abort the blocking download right away. */
-    override fun onStopped() {
-        currentCall?.cancel()
-        super.onStopped()
-    }
     // <-- KANSHO
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -190,6 +185,17 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             }
         }
 
+        // KANSHO -->
+        // The download blocks its thread and ignores coroutine cancellation, so when the work is cancelled
+        // (notification, in-screen button or system) this watcher aborts the running HTTP call.
+        val watcher = launch(Dispatchers.IO) {
+            try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                currentCall?.cancel()
+            }
+        }
+        // <-- KANSHO
         try {
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
@@ -204,6 +210,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 isCancelled = { isStopped },
                 // <-- KANSHO
             )
+            watcher.cancel() // KANSHO: finished, let the scope complete
             if (isStopped) {
                 cancel()
                 return@coroutineScope
@@ -228,6 +235,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             }
         } catch (e: Exception) {
             xLogE("App update stopped:", e)
+            watcher.cancel() // KANSHO
             // KANSHO -->
             val cancelled = e is CancellationException || isStopped
             AppUpdateState.set(if (cancelled) UpdateDownload.Idle else UpdateDownload.Failed(e.message))
