@@ -103,6 +103,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
+import okhttp3.Headers
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -188,6 +189,27 @@ class PlayerActivity : BaseActivity() {
             }
         }
 
+        // KANSHO -->
+        private const val EXTRA_STANDALONE_URL = "kanshoStandaloneUrl"
+        private const val EXTRA_STANDALONE_HEADERS = "kanshoStandaloneHeaders"
+        private const val EXTRA_STANDALONE_TITLE = "kanshoStandaloneTitle"
+
+        /** Plays one URL (e.g. a stream the browser captured) with the request headers it needs. */
+        fun newStandaloneIntent(
+            context: Context,
+            url: String,
+            headers: Map<String, String>,
+            title: String = "",
+        ): Intent {
+            return Intent(context, PlayerActivity::class.java).apply {
+                putExtra(EXTRA_STANDALONE_URL, url)
+                putExtra(EXTRA_STANDALONE_TITLE, title)
+                putExtra(EXTRA_STANDALONE_HEADERS, headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+        }
+        // <-- KANSHO
+
         // ANK -->
         /** Upper bound on how long player startup blocks on a pending mpv config copy. */
         private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5_000L
@@ -204,6 +226,25 @@ class PlayerActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+
+        // KANSHO -->
+        val standaloneUrl = intent.getStringExtra(EXTRA_STANDALONE_URL)
+        if (standaloneUrl != null) {
+            val flat = intent.getStringArrayExtra(EXTRA_STANDALONE_HEADERS).orEmpty()
+            val headers = Headers.Builder().apply {
+                flat.toList().chunked(2).forEach { if (it.size == 2) add(it[0], it[1]) }
+            }.build()
+            standaloneHeaders = headers
+            val title = intent.getStringExtra(EXTRA_STANDALONE_TITLE).orEmpty()
+            viewModel.mediaTitle.value = title
+            viewModel.updateIsLoadingEpisode(false)
+            viewModel.updateIsLoadingHosters(false)
+            setVideo(Video(videoUrl = standaloneUrl, videoTitle = title, headers = headers))
+            setIntent(intent)
+            return
+        }
+        standaloneHeaders = null
+        // <-- KANSHO
 
         val animeId = intent.extras?.getLong("animeId") ?: -1
         val episodeId = intent.extras?.getLong("episodeId") ?: -1
@@ -1289,7 +1330,20 @@ class PlayerActivity : BaseActivity() {
             ?: videoUrl
     }
 
+    // KANSHO -->
+    /** Headers of a standalone URL being played (see [newStandaloneIntent]); null for library episodes. */
+    private var standaloneHeaders: Headers? = null
+    // <-- KANSHO
+
     private fun setHttpOptions(video: Video) {
+        // KANSHO -->
+        standaloneHeaders?.let { h ->
+            val str = h.toMultimap().map { it.key + ": " + (it.value.firstOrNull() ?: "").replace(",", "\\,") }
+                .joinToString(",")
+            mpv.setOptionString("http-header-fields", str)
+            return
+        }
+        // <-- KANSHO
         if (viewModel.isEpisodeOnline() != true) return
         val source = viewModel.currentSource.value as? HttpSource ?: return
 
