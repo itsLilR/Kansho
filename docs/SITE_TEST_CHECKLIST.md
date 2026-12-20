@@ -1,4 +1,27 @@
-# Website Test Checklist
+# Website Test Checklist (on-device)
+
+**Who does this:** you, on the OPPO Find X9 Pro. These checks need a real phone, real sites and (for region items) a Singapore connection, so they can't be run from the build machine. Everything marked 👤 below needs you; nothing here has been run yet.
+
+## How to run a pass (per site, ~15 min)
+1. Install the latest build. In **Browse → Websites → Add website**, enter the site's address (it is listed in the register at the bottom). Note what was detected (name, icon, search method) in section 2.
+2. If you see a bot check, open the site in the Kanshō browser, pass it yourself, then add it again. Never bypass logins, DRM or region limits; 🚫 is a valid result.
+3. Work through sections 1 → 5 of the template. Tick only what you actually saw. Record failures with a one-line note (what you tapped, what happened).
+4. Fill the site's row in the register, then copy section 6 (summary) into a message to me or into `docs/`.
+
+## Also check these app-level items once (👤)
+| # | Check | Result |
+|---|---|---|
+| A1 | Bulk migration: nothing moves until you confirm each match (menu → Confirm this match); unconfirmed ones are left untouched | |
+| A2 | Migration keeps progress, categories and trackers; "Copy" keeps the old entry | |
+| A3 | In the player, pick a different audio/subtitle language on one series, close and reopen it: the choice is remembered; another series still uses Japanese audio + English subs | |
+| A4 | Episode counts as watched at 90% | |
+| A5 | Automatic backup runs daily and keeps the last 5 | |
+| A6 | Library update runs every 12 h on Wi-Fi only and notifies | |
+
+Which template items need you: all of them. 5.2/5.3/5.9 need DRM-capable and region-specific sites (mewatch, Viu, Bilibili need a Singapore connection); 1.3 needs a free account where the site offers one.
+
+---
+
 
 Copy the template below for every website tested. Record results honestly:
 ✅ works automatically · 🟡 works with manual help · ❌ not supported · 🚫 not allowed (DRM / account / region / terms) · ⏳ not tested yet.
@@ -63,7 +86,7 @@ Record which source supplied each field: JSON-LD / Open Graph / microdata / HTML
 |---|---|---|---|
 | 5.1 | Video type found: MP4/WebM direct / HLS / DASH / embedded iframe / none | | type: |
 | 5.2 | DRM present (Widevine etc.)? → if yes, site player only, mark 🚫 for internal | | |
-| 5.3 | Plays in internal player (Media3) | | |
+| 5.3 | Plays in internal player (mpv) | | |
 | 5.4 | Plays in the site's own player inside the app browser | | |
 | 5.5 | Fullscreen works (internal / site player) | | |
 | 5.6 | Subtitles found and selectable | | format: |
