@@ -155,6 +155,7 @@ class DomainModule : InjektModule {
         addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbRepository(get(), get(), get()) }
         addSingletonFactory { dev.lilrajoo.kansho.library.KanshoEntryRepository(get()) }
         addFactory { dev.lilrajoo.kansho.library.AutoCategorizer(get(), get(), get(), get(), get(), get()) }
+        addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbRepository(get(), get(), get(), get(), get()) }
         // <-- KANSHO
         addFactory { eu.kanade.domain.anime.interactor.GetSeriesLanguage(get()) }
         addFactory { eu.kanade.domain.anime.interactor.SetSeriesLanguage(get()) }

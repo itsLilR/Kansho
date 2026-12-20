@@ -22,13 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.manga.components.MarkdownRender
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.util.system.openInBrowser
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -46,11 +44,16 @@ class KanshoRoadmapScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        var text by remember { mutableStateOf<String?>(null) }
+        var sections by remember { mutableStateOf<List<RoadmapSection>?>(null) }
+        var error by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
-            text = runCatching { withIOContext { fetchRoadmap() } }
-                .getOrElse { "Couldn't load the roadmap. Check your connection." }
+            runCatching { withIOContext { fetchRoadmap() } }
+                .onSuccess { sections = it }
+                .onFailure {
+                    error = true
+                    sections = emptyList()
+                }
         }
 
         Scaffold(
@@ -62,7 +65,7 @@ class KanshoRoadmapScreen : Screen() {
                 )
             },
         ) { contentPadding ->
-            val current = text
+            val current = sections
             if (current == null) {
                 // centered loading indicator
                 androidx.compose.foundation.layout.Box(
@@ -78,7 +81,22 @@ class KanshoRoadmapScreen : Screen() {
                     .padding(MaterialTheme.padding.medium)
                     .fillMaxWidth(),
             ) {
-                MarkdownRender(content = current, flavour = GFMFlavourDescriptor())
+                if (error) {
+                    Text("Couldn't load the roadmap. Check your connection.")
+                } else if (current.isEmpty()) {
+                    Text("Everything on the roadmap is done.")
+                }
+                current.forEach { section ->
+                    Text(
+                        section.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = MaterialTheme.padding.medium, bottom = MaterialTheme.padding.small),
+                    )
+                    section.items.forEach { item ->
+                        Text("\u2022  $item", modifier = Modifier.padding(bottom = MaterialTheme.padding.extraSmall))
+                    }
+                }
                 TextButton(onClick = { context.openInBrowser(README_PAGE) }) {
                     Text("Open on GitHub")
                 }
@@ -86,9 +104,16 @@ class KanshoRoadmapScreen : Screen() {
         }
     }
 
-    private suspend fun fetchRoadmap(): String {
+    private suspend fun fetchRoadmap(): List<RoadmapSection> {
+        // Never stale: skip OkHttp and GitHub CDN caches (query changes every call, headers say no-cache).
+        val request = okhttp3.Request.Builder()
+            .url("$README_RAW?nocache=${System.currentTimeMillis()}")
+            .header("Cache-Control", "no-cache")
+            .header("Pragma", "no-cache")
+            .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+            .build()
         val readme = Injekt.get<NetworkHelper>().client
-            .newCall(GET(README_RAW))
+            .newCall(request)
             .awaitSuccess()
             .use { it.body.string() }
         return parseRoadmap(readme)
@@ -99,17 +124,34 @@ class KanshoRoadmapScreen : Screen() {
         private const val README_RAW = "https://raw.githubusercontent.com/lilrajoo/Kansho/$BRANCH/README.md"
         private const val README_PAGE = "https://github.com/lilrajoo/Kansho/blob/$BRANCH/README.md#%EF%B8%8F-roadmap"
 
-        /** Unchecked `- [ ]` items of the README "Roadmap" section, in README (priority) order. */
-        fun parseRoadmap(readme: String): String {
+        /** Unchecked `- [ ]` items of the README "Roadmap" section grouped under their `###` headings. */
+        fun parseRoadmap(readme: String): List<RoadmapSection> {
             val section = readme.lines()
                 .dropWhile { !(it.startsWith("## ") && it.contains("Roadmap", ignoreCase = true)) }
                 .drop(1)
                 .takeWhile { !it.startsWith("## ") }
-            val upcoming = section
-                .filter { it.trimStart().startsWith("- [ ]") }
-                .mapIndexed { i, line -> "${i + 1}. " + line.trimStart().removePrefix("- [ ]").trim() }
-            return if (upcoming.isEmpty()) "Everything on the roadmap is done." else upcoming.joinToString("\n")
+            val result = ArrayList<RoadmapSection>()
+            var title = "More"
+            var items = ArrayList<String>()
+            fun flush() {
+                if (items.isNotEmpty()) result += RoadmapSection(title, items)
+                items = ArrayList()
+            }
+            for (line in section) {
+                val t = line.trim()
+                when {
+                    t.startsWith("### ") -> {
+                        flush()
+                        title = t.removePrefix("### ").trim()
+                    }
+                    t.startsWith("- [ ]") -> items += t.removePrefix("- [ ]").trim().replace("**", "")
+                }
+            }
+            flush()
+            return result
         }
     }
 }
+
+data class RoadmapSection(val title: String, val items: List<String>)
 // <-- KANSHO

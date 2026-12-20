@@ -54,10 +54,12 @@ class CustomMangaRepositoryImpl(context: Context) : CustomMangaRepository {
 
     private fun saveCustomInfo() {
         val jsonElements = customMangaMap.values.map { it.toJson() }
+        // KANSHO --> removing the last custom entry must persist too
+        editJson.delete()
         if (jsonElements.isNotEmpty()) {
-            editJson.delete()
             editJson.writeText(Json.encodeToString(MangaList(jsonElements)))
         }
+        // <-- KANSHO
     }
 
     @Serializable

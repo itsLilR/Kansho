@@ -254,7 +254,9 @@ object PageAnalyzer {
         } ?: item.selectFirst("[style*=background-image]")?.attr("style")?.let {
             Regex("url\\(['\"]?([^'\")]+)").find(it)?.groupValues?.get(1)
         }
-        return Card(a.absUrl("href"), title.take(200), thumb)
+        // KANSHO -->
+        return Card(a.absUrl("href"), TitleCleaner.clean(title).take(200), thumb)
+        // <-- KANSHO
     }
 
     fun nextPageUrl(doc: Document): String? {
@@ -281,7 +283,10 @@ object PageAnalyzer {
             }
         }.orEmpty()
         return PageMeta(
-            title = ld?.str("name") ?: og("og:title") ?: doc.selectFirst("h1")?.text()?.takeIf { it.isNotBlank() } ?: doc.title().takeIf { it.isNotBlank() },
+            // KANSHO -->
+            title = (ld?.str("name") ?: og("og:title") ?: doc.selectFirst("h1")?.text()?.takeIf { it.isNotBlank() } ?: doc.title().takeIf { it.isNotBlank() })
+                ?.let { TitleCleaner.clean(it, og("og:site_name")) },
+            // <-- KANSHO
             description = ld?.str("description") ?: og("og:description") ?: doc.selectFirst("meta[name=description]")?.attr("content")?.takeIf { it.isNotBlank() },
             image = ld?.str("image")?.let { absolute(doc.location(), it) } ?: og("og:image")?.let { absolute(doc.location(), it) },
             genres = genre,

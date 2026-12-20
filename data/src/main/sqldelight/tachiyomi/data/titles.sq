@@ -1,0 +1,4 @@
+-- KANSHO -->
+setTitle:
+UPDATE animes SET title = :title WHERE _id = :id;
+-- <-- KANSHO

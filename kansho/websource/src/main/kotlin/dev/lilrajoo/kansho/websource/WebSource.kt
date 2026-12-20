@@ -60,7 +60,7 @@ class WebSource(
             cards.map { c ->
                 SAnime.create().apply {
                     this.url = c.url
-                    title = c.title
+                    title = TitleCleaner.clean(c.title, config.name) // KANSHO
                     thumbnail_url = c.thumbnail
                 }
             },
@@ -83,7 +83,7 @@ class WebSource(
         val doc = load(anime.url)
         val meta = PageAnalyzer.pageMeta(doc)
         return anime.copy().apply {
-            meta.title?.let { title = it.take(200) }
+            meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) } // KANSHO
             description = meta.description
             meta.image?.let { thumbnail_url = it }
             genre = meta.genres.takeIf { it.isNotEmpty() }?.joinToString(", ")
