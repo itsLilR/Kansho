@@ -177,6 +177,12 @@
     <string name="alerts_on">Alerts on</string>
     <string name="alerts_off">Alerts off</string>
     <!-- KANSHO start -->
+    <string name="my_sources">My sources</string>
+    <string name="sources_pinned">Pinned</string>
+    <string name="sources_all">All sources</string>
+    <string name="source_tag_site">Site</string>
+    <string name="source_add_site">Add a site</string>
+    <string name="source_add_site_summary">Paste the address of a TV or movie website</string>
     <string name="browser_tabs_menu">Tabs</string>
     <string name="browser_tools">Tools</string>
     <string name="browser_ublock_not_ready">uBlock Origin isn\'t ready yet. Try again in a moment.</string>

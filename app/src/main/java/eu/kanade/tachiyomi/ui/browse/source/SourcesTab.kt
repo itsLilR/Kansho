@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.browse.source
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.LocalContentColor
@@ -57,22 +56,17 @@ fun Screen.sourcesTab(
     return TabContent(
         // SY -->
         titleRes = when (smartSearchConfig == null) {
-            true -> MR.strings.label_sources
+            // KANSHO -->
+            true -> dev.lilrajoo.kansho.i18n.KSR.strings.my_sources
+            // <-- KANSHO
             false -> SYMR.strings.find_in_another_source
         },
-        actions = persistentListOf(
+        actions = persistentListOf<AppBar.AppBarAction>(
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = Icons.Outlined.TravelExplore,
                 onClick = { navigator.push(GlobalSearchScreen(smartSearchConfig?.origTitle ?: "")) },
             ),
-            // KANSHO -->
-            AppBar.Action(
-                title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.website_add),
-                icon = Icons.Outlined.Language,
-                onClick = { showAddWebsite = true },
-            ),
-            // <-- KANSHO
             // KMK -->
             AppBar.Action(
                 title = stringResource(KMR.strings.action_toggle_nsfw_only),
@@ -95,6 +89,25 @@ fun Screen.sourcesTab(
                 // Merge: find in another source
                 else -> it
             }
+        }.let {
+            // KANSHO -->
+            // Extensions and Migrate are rarely used, so they live in the overflow menu.
+            if (smartSearchConfig == null) {
+                it.add(
+                    AppBar.OverflowAction(
+                        title = stringResource(MR.strings.label_extensions),
+                        onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen()) },
+                    ),
+                ).add(
+                    AppBar.OverflowAction(
+                        title = stringResource(MR.strings.label_migration),
+                        onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.migration.sources.MigrateSourcesScreen()) },
+                    ),
+                )
+            } else {
+                it
+            }
+            // <-- KANSHO
         },
         // SY <--
         content = { contentPadding, snackbarHostState ->
@@ -103,6 +116,7 @@ fun Screen.sourcesTab(
                 contentPadding = contentPadding,
                 onClickItem = { source, listing ->
                     // KANSHO -->
+                    uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.sources.SourceUsage>().touch(source.id)
                     val site = if (source.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG) {
                         uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().sites.value.firstOrNull { it.id == source.id }
                     } else {
@@ -126,6 +140,9 @@ fun Screen.sourcesTab(
                 },
                 onClickPin = screenModel::togglePin,
                 onLongClickItem = screenModel::showSourceDialog,
+                // KANSHO -->
+                onAddSite = { showAddWebsite = true }.takeIf { smartSearchConfig == null },
+                // <-- KANSHO
                 // KMK -->
                 onChangeSearchQuery = screenModel::search,
                 // KMK <--

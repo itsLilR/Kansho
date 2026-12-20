@@ -47,6 +47,9 @@ class SourcesScreenModel(
     getSourceCategories: GetSourceCategories = Injekt.get(),
     getShowLatest: GetShowLatest = Injekt.get(),
     private val setSourceCategories: SetSourceCategories = Injekt.get(),
+    // KANSHO -->
+    private val usage: dev.lilrajoo.kansho.sources.SourceUsage = Injekt.get(),
+    // <-- KANSHO
     val smartSearchConfig: SourcesScreen.SmartSearchConfig?,
     // SY <--
 ) : StateScreenModel<SourcesScreenModel.State>(State()) {
@@ -66,7 +69,9 @@ class SourcesScreenModel(
             getEnabledSources.subscribe(),
             getSourceCategories.subscribe(),
             getShowLatest.subscribe(smartSearchConfig != null),
-            flowOf(smartSearchConfig == null),
+            // KANSHO -->
+            usage.changes(),
+            // <-- KANSHO
             ::collectLatestSources,
         )
             .catch {
@@ -86,8 +91,13 @@ class SourcesScreenModel(
         // KMK <--
         categories: List<String>,
         showLatest: Boolean,
-        showPin: Boolean,
+        // KANSHO -->
+        lastUsed: Map<Long, Long>,
+        // <-- KANSHO
     ) {
+        // KANSHO -->
+        val showPin = smartSearchConfig == null
+        // <-- KANSHO
         // KMK -->
         val searchQuery = filters.first
         val nsfwOnly = filters.second
@@ -107,6 +117,42 @@ class SourcesScreenModel(
             .filter { !nsfwOnly || it.installedExtension?.isNsfw != false }
             .filter(queryFilter(searchQuery))
         // KMK <--
+        // KANSHO -->
+        // "My sources": one flat list, pinned first, then everything else by last used. (Find-in-another-source keeps the old grouping.)
+        if (showPin) {
+            val unique = sources.groupBy { it.id }.values.map { copies ->
+                copies.firstOrNull { it.category == null && !it.isUsedLast } ?: copies.first()
+            }
+            val (pinned, rest) = dev.lilrajoo.kansho.sources.SourceOrdering.split(
+                unique,
+                id = { it.id },
+                name = { it.name },
+                pinned = { Pin.Pinned in it.pin },
+                lastUsed = lastUsed,
+            )
+            mutableState.update { state ->
+                state.copy(
+                    isLoading = false,
+                    items = buildList {
+                        if (pinned.isNotEmpty()) {
+                            add(SourceUiModel.Section(pinned = true))
+                            pinned.forEach { add(SourceUiModel.Item(it)) }
+                        }
+                        if (rest.isNotEmpty()) {
+                            add(SourceUiModel.Section(pinned = false))
+                            rest.forEach { add(SourceUiModel.Item(it)) }
+                        }
+                    }.toImmutableList(),
+                    categories = categories.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it }).toImmutableList(),
+                    showPin = showPin,
+                    showLatest = showLatest,
+                    mySources = true,
+                    lastUsed = lastUsed,
+                )
+            }
+            return
+        }
+        // <-- KANSHO
         mutableState.update { state ->
             val map = TreeMap<String, MutableList<Source>> { d1, d2 ->
                 // Sources without a lang defined will be placed at the end
@@ -224,6 +270,10 @@ class SourcesScreenModel(
         val searchQuery: String? = null,
         val nsfwOnly: Boolean = false,
         // KMK <--
+        // KANSHO -->
+        val mySources: Boolean = false,
+        val lastUsed: Map<Long, Long> = emptyMap(),
+        // <-- KANSHO
     ) {
         val isEmpty = items.isEmpty()
     }
