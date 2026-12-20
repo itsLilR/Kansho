@@ -68,15 +68,26 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **M3 Website sources:** add TV and movie sites by URL with automatic detection and teach-once
 - [x] **M3 follow-ups:** teach-once for sites that can't be auto-detected, "Save to library" from the browser, season grouping
 - [x] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
+### Fixes
+- [ ] **Home layout:** "Recently added" no longer hides under the status bar
 - [ ] **Browser start page:** blank new tab with the address bar ready to type
-- [ ] **TMDB info:** use TMDB title, poster, description and cast instead of the website's
+- [ ] **What's coming:** grouped by Fixes / Features / Improvements
+
+### Features
+- [ ] **Auto categories:** Anime, TV shows and Movies sorted for you
+- [ ] **Real favourites:** heart a show; Home's Favourites row shows only those
+- [ ] **TMDB info:** TMDB title, poster, description and cast instead of the website's
 - [ ] **Clean titles:** no "- SiteName" endings on website titles
-- [ ] **Popular / Latest / Trending filters** that work on websites
+- [ ] **Popular / Latest / Trending** filters that work on websites
+
+### Improvements
 - [ ] **Modern browser:** tab switcher, slim top bar, toolbars that hide on scroll, episode-progress card on live sites
 - [ ] **Library live view:** library shows from Live sites open the real page
 - [ ] **Safer migration:** only carry progress for confidently matched episodes
 - [ ] **Items per row:** choose how many shows/movies sit side by side (Auto, 1–8)
-- [ ] **Later:** separate collections, preferred video server per site with fallback, private tabs, app lock, profiles
+
+### Later
+- [ ] Separate collections, preferred video server per site with fallback, private tabs, app lock, profiles
 
 Progress and next steps: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) · design: [`ARCHITECTURE.md`](ARCHITECTURE.md) · changes: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 `n## 🛠️ Building from source
