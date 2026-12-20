@@ -21,6 +21,7 @@ private data class StoreData(
     val sites: Map<String, SiteSettings> = emptyMap(),
     val popupAllowed: Set<String> = emptySet(),
     val desktopDefault: Boolean = false,
+    val searchEngine: String = "duckduckgo",
 )
 
 /** Bookmarks, history and per-site settings, kept in one small JSON file. */
@@ -36,6 +37,13 @@ class BrowserStore(context: Context) {
     val bookmarks get() = data.bookmarks
     val history get() = data.history
     val popupAllowed get() = data.popupAllowed
+
+    // KANSHO -->
+    val searchEngine get() = data.searchEngine
+    val desktopDefault get() = data.desktopDefault
+    fun setSearchEngine(id: String) = update { it.copy(searchEngine = id) }
+    fun setDesktopDefault(on: Boolean) = update { it.copy(desktopDefault = on) }
+    // <-- KANSHO
 
     @Synchronized
     private fun update(block: (StoreData) -> StoreData) {
@@ -67,3 +75,12 @@ class BrowserStore(context: Context) {
 
     fun setPopupAllowed(hosts: Set<String>) = update { it.copy(popupAllowed = hosts) }
 }
+
+// KANSHO -->
+/** Search engines the address bar can use: id to (label, query URL prefix). */
+val SEARCH_ENGINES = linkedMapOf(
+    "duckduckgo" to ("DuckDuckGo" to "https://duckduckgo.com/?q="),
+    "google" to ("Google" to "https://www.google.com/search?q="),
+    "bing" to ("Bing" to "https://www.bing.com/search?q="),
+)
+// <-- KANSHO

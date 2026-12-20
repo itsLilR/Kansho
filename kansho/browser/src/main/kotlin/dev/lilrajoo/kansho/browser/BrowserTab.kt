@@ -32,6 +32,15 @@ class BrowserTab(
     var canGoForward by mutableStateOf(false)
     var desktop by mutableStateOf(false)
 
+    // KANSHO -->
+    /** True after scrolling down the page; the top bar comes back on scrolling up. */
+    var barsHidden by mutableStateOf(false)
+    private var lastScrollY = 0
+
+    /** The element under a long-press, for the context menu. */
+    var contextElement by mutableStateOf<GeckoSession.ContentDelegate.ContextElement?>(null)
+    // <-- KANSHO
+
     val host: String get() = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
 
     init {
@@ -44,7 +53,9 @@ class BrowserTab(
                 hasUserGesture: Boolean,
             ) {
                 if (url == null) return
-                this@BrowserTab.url = url
+                // KANSHO -->
+                this@BrowserTab.url = if (url == "about:blank") "" else url
+                // <-- KANSHO
                 // Per-site settings: desktop mode follows the site
                 val wantDesktop = store.siteSettings(host).desktopMode
                 if (wantDesktop != desktop) applyDesktop(wantDesktop, reload = true)
@@ -73,6 +84,21 @@ class BrowserTab(
                 request: GeckoSession.NavigationDelegate.LoadRequest,
             ): GeckoResult<AllowOrDeny>? = null
         }
+        // KANSHO -->
+        session.scrollDelegate = object : GeckoSession.ScrollDelegate {
+            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
+                val dy = scrollY - lastScrollY
+                lastScrollY = scrollY
+                if (scrollY < 40) {
+                    barsHidden = false
+                } else if (dy > 24) {
+                    barsHidden = true
+                } else if (dy < -24) {
+                    barsHidden = false
+                }
+            }
+        }
+        // <-- KANSHO
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
                 loading = true
@@ -91,6 +117,17 @@ class BrowserTab(
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 this@BrowserTab.title = title.orEmpty()
             }
+
+            // KANSHO -->
+            override fun onContextMenu(
+                session: GeckoSession,
+                screenX: Int,
+                screenY: Int,
+                element: GeckoSession.ContentDelegate.ContextElement,
+            ) {
+                if (element.linkUri != null || element.srcUri != null) contextElement = element
+            }
+            // <-- KANSHO
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) = onFullScreen(fullScreen)
 
@@ -123,12 +160,14 @@ class BrowserTab(
         val target = when {
             text.startsWith("http://") || text.startsWith("https://") || text.startsWith("about:") -> text
             "." in text && " " !in text -> "https://$text"
-            else -> "https://duckduckgo.com/?q=${Uri.encode(text)}"
+            // KANSHO -->
+            else -> (SEARCH_ENGINES[KanshoBrowser.store.searchEngine] ?: SEARCH_ENGINES.getValue("duckduckgo")).second + Uri.encode(text)
+            // <-- KANSHO
         }
         session.loadUri(target)
     }
 
-    private fun download(uri: String, disposition: String?, mime: String?) {
+    fun download(uri: String, disposition: String? = null, mime: String? = null) {
         val name = android.webkit.URLUtil.guessFileName(uri, disposition, mime)
         val request = DownloadManager.Request(Uri.parse(uri))
             .setTitle(name)
