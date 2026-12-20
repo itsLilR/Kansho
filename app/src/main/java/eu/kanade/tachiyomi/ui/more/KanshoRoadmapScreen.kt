@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.more
 
 // KANSHO -->
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -61,6 +62,15 @@ class KanshoRoadmapScreen : Screen() {
                 )
             },
         ) { contentPadding ->
+            val current = text
+            if (current == null) {
+                // centered loading indicator
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.padding(contentPadding).fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { CircularProgressIndicator() }
+                return@Scaffold
+            }
             Column(
                 modifier = Modifier
                     .padding(contentPadding)
@@ -68,14 +78,9 @@ class KanshoRoadmapScreen : Screen() {
                     .padding(MaterialTheme.padding.medium)
                     .fillMaxWidth(),
             ) {
-                val current = text
-                if (current == null) {
-                    CircularProgressIndicator()
-                } else {
-                    MarkdownRender(content = current, flavour = GFMFlavourDescriptor())
-                    TextButton(onClick = { context.openInBrowser(README_PAGE) }) {
-                        Text("Open on GitHub")
-                    }
+                MarkdownRender(content = current, flavour = GFMFlavourDescriptor())
+                TextButton(onClick = { context.openInBrowser(README_PAGE) }) {
+                    Text("Open on GitHub")
                 }
             }
         }

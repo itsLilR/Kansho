@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,9 +14,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,8 +33,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -348,14 +354,53 @@ private fun BrowserTopBar(
             item { IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, "New tab") } }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedTextField(
+            // KANSHO --> slim Chrome-style address pill
+            androidx.compose.foundation.text.BasicTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(
+                    androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
                 keyboardActions = KeyboardActions(onGo = { tab.load(text) }),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    .height(40.dp),
+                decorationBox = { inner ->
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Icon(
+                            if (text.startsWith("https://")) Icons.Outlined.Lock else Icons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                            if (text.isEmpty()) {
+                                androidx.compose.material3.Text(
+                                    "Search or type web address",
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                },
             )
+            // <-- KANSHO
             IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu") }
         }
     }
