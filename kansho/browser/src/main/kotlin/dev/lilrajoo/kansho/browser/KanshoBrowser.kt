@@ -33,6 +33,9 @@ interface KanshoBrowserHost {
     fun saveToLibrary(url: String, title: String)
 
     // KANSHO -->
+    /** "Add this site to Kanshō": run detection on the current page; if that fails, start teach mode on it. */
+    fun addSiteFromPage(url: String)
+
     /** Teach mode finished: the selectors the user tapped, for the site the teach started on. */
     fun teachDone(startUrl: String, picks: TeachPicks)
     // <-- KANSHO

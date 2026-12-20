@@ -30,7 +30,12 @@ data class SiteConfig(
     val report: DetectionReport = DetectionReport(),
     /** Selectors the user taught by tapping, used instead of detection where present. */
     val taught: TeachSelectors? = null,
-)
+    /** true = show the real site in the browser, false = parsed list, null = automatic. */
+    val live: Boolean? = null,
+) {
+    /** Automatic: the real site when no list of shows could be read (detection partial or JS-rendered). */
+    fun useLive(): Boolean = live ?: (listing == null && taught?.show == null)
+}
 
 /** CSS selectors from teach mode. [show] is mirrored into [SiteConfig.listing]. */
 @Serializable

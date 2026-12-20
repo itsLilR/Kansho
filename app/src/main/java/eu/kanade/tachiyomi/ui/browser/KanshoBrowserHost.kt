@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import dev.lilrajoo.kansho.browser.CapturedMedia
 import dev.lilrajoo.kansho.browser.KanshoBrowser
 import dev.lilrajoo.kansho.browser.KanshoBrowserHost
+import dev.lilrajoo.kansho.browser.Teach
 import dev.lilrajoo.kansho.browser.TeachPicks
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.websource.DetectionOutcome
@@ -85,6 +86,26 @@ fun installKanshoBrowserHost(context: Context) {
                 scope.launch { saveEntry(app, site, url, title) }
             } else {
                 pendingSave.value = PendingSave(url, title)
+            }
+        }
+
+        override fun addSiteFromPage(url: String) {
+            val host = url.toUri().host
+            if (host.isNullOrBlank() || !url.startsWith("http")) {
+                toast(app, app.stringResource(KSR.strings.library_save_no_page))
+                return
+            }
+            toast(app, app.stringResource(KSR.strings.website_detecting))
+            scope.launch {
+                val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), url) }.getOrNull() }
+                if (out is DetectionOutcome.Success) {
+                    Injekt.get<WebsiteStore>().save(out.config)
+                    toast(app, app.stringResource(KSR.strings.website_saved, out.config.name))
+                } else {
+                    // Couldn't read it automatically (or a bot check): teach Kanshō on this very page, in place.
+                    Teach.begin(url)
+                    toast(app, app.stringResource(KSR.strings.teach_started))
+                }
             }
         }
 

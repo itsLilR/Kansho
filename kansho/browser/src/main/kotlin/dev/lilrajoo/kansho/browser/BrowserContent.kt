@@ -64,37 +64,74 @@ import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
 import org.mozilla.geckoview.GeckoView
 
+// KANSHO -->
+/** Browser pages that outlive the screen showing them. */
+object BrowserHolder {
+    val tabs = androidx.compose.runtime.mutableStateListOf<BrowserTab>()
+    var current by mutableStateOf<BrowserTab?>(null)
+    var blockedPopup by mutableStateOf<Pair<BrowserTab, String>?>(null)
+    var fullscreen by mutableStateOf(false)
+    var nextId = 1L
+    var lastKey = 0L
+
+    /** A page another screen wants shown (e.g. a website source in Live view); the Browser tab opens it. */
+    var openRequest by mutableStateOf<Pair<Long, String>?>(null)
+    fun open(url: String) {
+        openRequest = System.nanoTime() to url
+    }
+}
+// <-- KANSHO
+
 private enum class Panel { None, Bookmarks, History, SiteSettings }
 
 /** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
 @Composable
-fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false, applyInsets: Boolean = true) {
+fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false, applyInsets: Boolean = true, persistent: Boolean = false, openKey: Long = 0L) {
     val context = LocalContext.current
     val activity = context as? Activity
     KanshoBrowser.runtime(context)
 
-    var fullscreen by remember { mutableStateOf(false) }
-    val tabs = remember { mutableStateListOf<BrowserTab>() }
-    var current by remember { mutableStateOf<BrowserTab?>(null) }
-    var blockedPopup by remember { mutableStateOf<Pair<BrowserTab, String>?>(null) }
+    // KANSHO -->
+    // Open pages live in a process-wide holder so the Browser tab keeps them when you switch tabs.
+    val h = BrowserHolder
+    var fullscreen by h::fullscreen
+    val tabs = h.tabs
+    var current by h::current
+    var blockedPopup by h::blockedPopup
     var cloudflareUrl by remember { mutableStateOf<String?>(null) }
     var panel by remember { mutableStateOf(Panel.None) }
     var menu by remember { mutableStateOf(false) }
-    var nextId by remember { mutableStateOf(1L) }
 
     fun newTab(url: String?) {
-        val tab = BrowserTab(context, nextId++, { t, uri -> blockedPopup = t to uri }, { fullscreen = it })
+        val tab = BrowserTab(context, h.nextId++, { t, uri -> h.blockedPopup = t to uri }, { h.fullscreen = it })
         tabs.add(tab)
         current = tab
         tab.load(url ?: "https://duckduckgo.com/")
     }
 
-    LaunchedEffect(Unit) { if (tabs.isEmpty()) newTab(startUrl) }
-    // KANSHO -->
-    LaunchedEffect(Unit) { if (teach && startUrl != null) Teach.begin(startUrl) }
-    DisposableEffect(Unit) { onDispose { Teach.cancel() } }
+    LaunchedEffect(tabs.isEmpty()) {
+        if (tabs.isEmpty()) {
+            if (openKey != 0L) h.lastKey = openKey
+            newTab(startUrl)
+        }
+    }
+    // Opening a specific page from elsewhere (e.g. a website source in Live view) uses a new tab.
+    LaunchedEffect(openKey) {
+        if (openKey != 0L && startUrl != null && h.lastKey != openKey) {
+            h.lastKey = openKey
+            if (tabs.isNotEmpty()) newTab(startUrl)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!persistent) {
+                tabs.forEach { it.close() }
+                tabs.clear()
+                h.current = null
+            }
+        }
+    }
     // <-- KANSHO
-    DisposableEffect(Unit) { onDispose { tabs.forEach { it.close() } } }
     LaunchedEffect(Unit) { KanshoBrowser.cloudflare.collect { cloudflareUrl = it } }
 
     // Immersive mode while a video is fullscreen
@@ -178,6 +215,12 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
+                    // KANSHO -->
+                    DropdownMenuItem(text = { Text("Add this site to Kanshō") }, onClick = {
+                        menu = false
+                        KanshoBrowser.host?.addSiteFromPage(tab.url)
+                    })
+                    // <-- KANSHO
                     DropdownMenuItem(text = { Text("Save to library") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
@@ -207,6 +250,9 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     modifier = Modifier.fillMaxSize(),
                     factory = { GeckoView(it) },
                     update = { view -> if (view.session !== tab.session) view.setSession(tab.session) },
+                    // KANSHO -->
+                    onRelease = { view -> view.releaseSession() },
+                    // <-- KANSHO
                 )
             }
             when (panel) {

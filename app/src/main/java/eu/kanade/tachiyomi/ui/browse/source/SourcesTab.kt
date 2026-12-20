@@ -46,6 +46,7 @@ fun Screen.sourcesTab(
     val screenModel = rememberScreenModel { SourcesScreenModel(smartSearchConfig = smartSearchConfig) }
     val state by screenModel.state.collectAsState()
     // KANSHO -->
+    val liveScope = androidx.compose.runtime.rememberCoroutineScope()
     var showAddWebsite by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var reportFor by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf<dev.lilrajoo.kansho.websource.SiteConfig?>(null)
@@ -100,6 +101,18 @@ fun Screen.sourcesTab(
                 state = state,
                 contentPadding = contentPadding,
                 onClickItem = { source, listing ->
+                    // KANSHO -->
+                    val site = if (source.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG) {
+                        uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().sites.value.firstOrNull { it.id == source.id }
+                    } else {
+                        null
+                    }
+                    if (site != null && site.useLive()) {
+                        dev.lilrajoo.kansho.browser.BrowserHolder.open(site.listingUrl)
+                        liveScope.launch { eu.kanade.tachiyomi.ui.home.HomeScreen.openTab(eu.kanade.tachiyomi.ui.home.HomeScreen.Tab.Browser) }
+                        return@SourcesScreen
+                    }
+                    // <-- KANSHO
                     // SY -->
                     val screen = when {
                         // Search selected source for entries to merge or for the recommending entry
@@ -130,6 +143,16 @@ fun Screen.sourcesTab(
                     onDismissRequest = { reportFor = null },
                     title = { androidx.compose.material3.Text(site.name) },
                     text = { androidx.compose.material3.Text(site.report.render()) },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().save(site.copy(live = !site.useLive()))
+                            reportFor = null
+                        }) {
+                            androidx.compose.material3.Text(
+                                stringResource(if (site.useLive()) dev.lilrajoo.kansho.i18n.KSR.strings.website_view_list else dev.lilrajoo.kansho.i18n.KSR.strings.website_view_live),
+                            )
+                        }
+                    },
                     confirmButton = {
                         androidx.compose.material3.TextButton(onClick = { reportFor = null }) {
                             androidx.compose.material3.Text(stringResource(MR.strings.action_ok))

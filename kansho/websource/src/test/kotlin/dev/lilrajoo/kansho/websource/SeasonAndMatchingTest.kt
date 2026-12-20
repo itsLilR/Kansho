@@ -110,3 +110,23 @@ class SeasonAndMatchingTest {
     }
 }
 // <-- KANSHO
+
+// KANSHO -->
+class LiveViewTest {
+    private fun cfg(listing: ListingSelectors? = null, taught: TeachSelectors? = null, live: Boolean? = null) =
+        SiteConfig(1, "n", "https://e.com", listingUrl = "https://e.com", listing = listing, taught = taught, live = live)
+
+    @Test
+    fun `automatic mode goes live only when nothing was detected`() {
+        cfg().useLive() shouldBe true
+        cfg(listing = ListingSelectors("div.card")).useLive() shouldBe false
+        cfg(taught = TeachSelectors(show = "div.card")).useLive() shouldBe false
+    }
+
+    @Test
+    fun `explicit choice wins`() {
+        cfg(listing = ListingSelectors("div.card"), live = true).useLive() shouldBe true
+        cfg(live = false).useLive() shouldBe false
+    }
+}
+// <-- KANSHO
