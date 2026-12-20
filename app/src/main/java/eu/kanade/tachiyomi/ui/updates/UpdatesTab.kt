@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,22 +65,54 @@ data object UpdatesTab : Tab {
             )
         }
 
+    // KANSHO -->
+    private val resumeEvent = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val sidePref by lazy { Injekt.get<tachiyomi.core.common.preference.PreferenceStore>().getInt("kansho_updates_history_side", 0) }
+    const val SIDE_UPDATES = 0
+    const val SIDE_HISTORY = 1
+
+    fun setSide(side: Int) = sidePref.set(side)
+
     override suspend fun onReselect(navigator: Navigator) {
-        navigator.push(DownloadQueueScreen)
+        resumeEvent.send(Unit)
     }
+    // <-- KANSHO
 
-    // SY -->
-    @Composable
-    override fun isEnabled(): Boolean {
-        val scope = rememberCoroutineScope()
-        return remember {
-            Injekt.get<UiPreferences>().showNavUpdates().asState(scope)
-        }.value
-    }
-    // SY <--
-
+    // KANSHO -->
     @Composable
     override fun Content() {
+        val context = LocalContext.current
+        val side by sidePref.collectAsState()
+        LaunchedEffect(Unit) {
+            for (event in resumeEvent) {
+                eu.kanade.tachiyomi.ui.history.HistoryTab.resumeLastWatched(context)
+            }
+        }
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.fillMaxSize().statusBarsPadding(),
+        ) {
+            androidx.compose.material3.TabRow(selectedTabIndex = side) {
+                listOf(MR.strings.label_recent_updates, MR.strings.label_recent_manga).forEachIndexed { i, title ->
+                    androidx.compose.material3.Tab(
+                        selected = side == i,
+                        onClick = { sidePref.set(i) },
+                        text = { androidx.compose.material3.Text(stringResource(title)) },
+                    )
+                }
+            }
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                if (side == SIDE_HISTORY) {
+                    eu.kanade.tachiyomi.ui.history.HistoryTab.HistoryContent()
+                } else {
+                    UpdatesContent()
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun UpdatesContent() {
+        // <-- KANSHO
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { UpdatesScreenModel() }

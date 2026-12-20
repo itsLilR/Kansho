@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -55,8 +56,6 @@ data object HistoryTab : Tab {
 
     private val snackbarHostState = SnackbarHostState()
 
-    private val resumeLastChapterReadEvent = Channel<Unit>()
-
     override val options: TabOptions
         @Composable
         get() {
@@ -69,22 +68,19 @@ data object HistoryTab : Tab {
             )
         }
 
-    override suspend fun onReselect(navigator: Navigator) {
-        resumeLastChapterReadEvent.send(Unit)
+    /** Resumes the most recently watched episode straight away, whichever side of the tab is showing. */
+    suspend fun resumeLastWatched(context: Context) {
+        val next = withIOContext {
+            Injekt.get<tachiyomi.domain.history.interactor.GetNextChapters>().await(onlyUnread = false).firstOrNull()
+        }
+        openChapter(context, next)
     }
 
-    // SY -->
     @Composable
-    override fun isEnabled(): Boolean {
-        val scope = rememberCoroutineScope()
-        return remember {
-            Injekt.get<UiPreferences>().showNavHistory().asState(scope)
-        }.value
-    }
-    // SY <--
+    override fun Content() = HistoryContent()
 
     @Composable
-    override fun Content() {
+    fun HistoryContent() {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val screenModel = rememberScreenModel { HistoryScreenModel() }
@@ -205,12 +201,6 @@ data object HistoryTab : Tab {
                         snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
                     is HistoryScreenModel.Event.OpenChapter -> openChapter(context, e.chapter)
                 }
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            resumeLastChapterReadEvent.receiveAsFlow().collectLatest {
-                openChapter(context, screenModel.getNextChapter())
             }
         }
 

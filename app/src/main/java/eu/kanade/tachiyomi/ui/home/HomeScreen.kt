@@ -49,7 +49,6 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
-import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
@@ -92,7 +91,6 @@ object HomeScreen : Screen() {
         eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
         UpdatesTab,
         BrowseTab,
-        HistoryTab,
         MoreTab,
         // <-- KANSHO
     )
@@ -227,8 +225,10 @@ object HomeScreen : Screen() {
                     openTabEvent.receiveAsFlow().collectLatest {
                         tabNavigator.current = when (it) {
                             is Tab.Library -> LibraryTab
-                            is Tab.Updates -> UpdatesTab
-                            is Tab.History -> HistoryTab
+                            // KANSHO -->
+                            is Tab.Updates -> UpdatesTab.also { UpdatesTab.setSide(UpdatesTab.SIDE_UPDATES) }
+                            is Tab.History -> UpdatesTab.also { UpdatesTab.setSide(UpdatesTab.SIDE_HISTORY) }
+                            // <-- KANSHO
                             is Tab.Browse -> {
                                 if (it.toExtensions) {
                                     BrowseTab.showExtension()
