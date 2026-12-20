@@ -13,8 +13,7 @@
 </div>
 
 ---
-
-## ✨ What it does
+`n## ✨ What it does
 
 Kanshō (鑑賞, *watching and appreciating*) is built on [Anikku](https://github.com/komikku-app/anikku). Anime comes from **extensions** you add yourself; TV shows and movies come from **websites** you add by URL, Moebrowser-style. Everything lands in one Mihon-style library with feeds, migration and a YouTube-style player.
 
@@ -35,12 +34,10 @@ Kanshō (鑑賞, *watching and appreciating*) is built on [Anikku](https://githu
 | 🎨 | **Themes** *(planned)* | Routines colour themes in a Mihon-style layout, dark by default, with a pure black (AMOLED) option |
 
 > Kanshō ships **no extensions and no extension repositories**, and never bypasses DRM, subscriptions or region locks. Protected videos play in the website's own player.
-
-## 📱 Screens
+`n## 📱 Screens
 
 Coming after the Phase 3 designs. Like Routines, they will be **rendered replicas** built as HTML from the real Compose layouts (see `docs/readme/screens`), not device screenshots.
-
-## 📲 Install / update
+`n## 📲 Install / update
 
 1. Open the [**latest release**](../../releases/latest) on your phone
 2. Download the `.apk` and open it
@@ -50,8 +47,7 @@ Coming after the Phase 3 designs. Like Routines, they will be **rendered replica
 Kanshō installs **next to** Anikku (different app ID), so both can be used at once.
 
 > **OPPO / ColorOS users:** ColorOS stops background apps aggressively. Allow notifications and exempt Kanshō from battery optimisation, or library update checks may stop silently.
-
-## 🔒 Permissions
+`n## 🔒 Permissions
 
 | Permission | Why |
 |---|---|
@@ -61,8 +57,7 @@ Kanshō installs **next to** Anikku (different app ID), so both can be used at o
 | Storage folder (you pick it) | Automatic backups and downloads |
 
 Everything stays on the phone. There are no accounts, no cloud and no tracking; Firebase telemetry is not included in Kanshō builds.
-
-## 🗺️ Roadmap
+`n## 🗺️ Roadmap
 
 - [x] **Planning:** requirements, test-site checklist, architecture (fork of Anikku)
 - [x] **M0 Fork & build:** rebrand to Kanshō, your defaults, Kanshō icons, Firebase removed, signed releases 0.1.0–0.1.3
@@ -71,12 +66,11 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **M2 follow-ups:** "Play in Kanshō" inside Kanshō's own player, Cloudflare pass reused by sources
 - [x] **English-only:** drop other languages to shrink the app
 - [x] **M3 Website sources:** add TV and movie sites by URL with automatic detection and teach-once
-- [ ] **M3 follow-ups:** teach-once for sites that can't be auto-detected, "Save to library" from the browser, season grouping
-- [ ] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
+- [x] **M3 follow-ups:** teach-once for sites that can't be auto-detected, "Save to library" from the browser, season grouping
+- [x] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
 
 Progress and next steps: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) · design: [`ARCHITECTURE.md`](ARCHITECTURE.md) · changes: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
-
-## 🛠️ Building from source
+`n## 🛠️ Building from source
 
 Requirements: JDK 17+ and the Android SDK (compile SDK 36). Gradle is downloaded by the wrapper.
 
@@ -87,20 +81,17 @@ cd kansho
 ```
 
 The debug APK lands in `app/build/outputs/apk/debug/`. Upstream Anikku's build notes are in [`CLAUDE.md`](CLAUDE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## 🧰 Built with
+`n## 🧰 Built with
 
 Kotlin · Jetpack Compose · Material 3 · Voyager · SQLDelight · Injekt · OkHttp · Jsoup · Coil · WorkManager · mpv-android · GeckoView *(planned)* · uBlock Origin *(planned)*
 
 ---
 
 <div align="center"><sub>Personal project. Not affiliated with Anikku, Aniyomi, Mihon, any extension author or any website. Kanshō hosts no content.</sub></div>
-
-## Credits
+`n## Credits
 
 Kanshō is a fork of [**Anikku**](https://github.com/komikku-app/anikku) by komikku-app, based on [Aniyomi](https://github.com/aniyomiorg/aniyomi), [Mihon](https://github.com/mihonapp/mihon), TachiyomiSY and Komikku. Thank you to all their contributors. The original Anikku README is kept in [`docs/upstream/ANIKKU_README.md`](docs/upstream/ANIKKU_README.md).
-
-## License
+`n## License
 
 ```
 Copyright © 2015 Javier Tomás
