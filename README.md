@@ -6,38 +6,44 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/status-planning%20(pre--alpha)-orange)
+![Status](https://img.shields.io/badge/version-0.8.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
 </div>
 
 ---
-`n## ✨ What it does
+
+## ✨ What it does
 
 Kanshō (鑑賞, *watching and appreciating*) is built on [Anikku](https://github.com/komikku-app/anikku). Anime comes from **extensions** you add yourself; TV shows and movies come from **websites** you add by URL, Moebrowser-style. Everything lands in one Mihon-style library with feeds, migration and a YouTube-style player.
 
 | | Feature | Example |
 |---|---|---|
 | 🧩 | **Anime extensions** | Add an extension repo URL, install extensions, pick a **server**, **language** and **subtitles** per episode |
-| 🌐 | **Website sources** *(planned)* | Paste a site's URL; Kanshō finds its search, titles, posters and episodes automatically. If it can't, tap the search box and one result once and it learns the pattern |
-| 📚 | **Library** | Categories, collections, favourites, watch statuses, seasons grouped under one franchise |
+| 🌐 | **Website sources** | Paste a site's URL; Kanshō finds its search, titles, posters and episodes automatically. If it can't, tap the search box and one result once and it learns the pattern |
+| 📚 | **Library** | Shows sorted automatically into **Anime, TV shows and Movies**; your own rating (Not for me / Like / Love) next to the tracker or TMDB score; adjustable items per row |
 | 🔎 | **One search, every source** | Library first, then pinned sources, results stream in as they arrive, duplicates merged |
 | 📰 | **Feeds & saved searches** | New episodes from your sources in one tab; turn any search into a feed |
 | 🔁 | **Migration** | Move entries between sources one by one or in bulk; you confirm every series, and progress is never moved when episodes don't match |
 | ▶️ | **mpv player** | Double-tap ±10 s, brightness/volume swipes, speed, picture-in-picture, resume. Japanese audio + English subtitles remembered per series |
 | ⏭️ | **Intro skip** | AniSkip times when known; otherwise a **+85 s** button |
-| 🧭 | **Built-in browser** *(planned)* | Tabs, bookmarks, history, downloads and **uBlock Origin**. Spots playable videos and saves pages to your library |
+| 🧭 | **Built-in browser** | Its own tab with **uBlock Origin**, search suggestions, long-press menus, tab switcher, bookmarks, history and downloads. Spots playable videos and saves pages to your library |
 | 🔄 | **Tracker sync** | Optional AniList / MyAnimeList sync, off by default |
-| 🔔 | **Update checks** | New episodes checked every 12 h on Wi-Fi, with notifications |
-| 💾 | **Backups** | Manual and automatic backups; no account, no cloud |
-| 🎨 | **Themes** *(planned)* | Routines colour themes in a Mihon-style layout, dark by default, with a pure black (AMOLED) option |
+| 🔔 | **Update checks** | New episodes checked every 12 h on Wi-Fi, with notifications; the app checks for its own updates every time it opens |
+| 🎬 | **TMDB metadata** | Match a show with TMDB for its poster, description, cast and rating (your own free API key) |
+| 📈 | **Popular / Latest / Trending** | Works on websites too: uses the site's own pages, or TMDB's trending list |
+| 🪟 | **Updates widget** | New episodes on your home screen, with posters and "Ep N new" badges |
+| 💾 | **Backups** | Manual and automatic backups, including TMDB matches and ratings; no account, no cloud |
+| 🎨 | **Themes** | Routines colour themes in a Mihon-style layout, dark by default, with a pure black (AMOLED) option |
 
 > Kanshō ships **no extensions and no extension repositories**, and never bypasses DRM, subscriptions or region locks. Protected videos play in the website's own player.
-`n## 📱 Screens
+
+## 📱 Screens
 
 Coming after the Phase 3 designs. Like Routines, they will be **rendered replicas** built as HTML from the real Compose layouts (see `docs/readme/screens`), not device screenshots.
-`n## 📲 Install / update
+
+## 📲 Install / update
 
 1. Open the [**latest release**](../../releases/latest) on your phone
 2. Download the `.apk` and open it
@@ -47,7 +53,8 @@ Coming after the Phase 3 designs. Like Routines, they will be **rendered replica
 Kanshō installs **next to** Anikku (different app ID), so both can be used at once.
 
 > **OPPO / ColorOS users:** ColorOS stops background apps aggressively. Allow notifications and exempt Kanshō from battery optimisation, or library update checks may stop silently.
-`n## 🔒 Permissions
+
+## 🔒 Permissions
 
 | Permission | Why |
 |---|---|
@@ -59,45 +66,35 @@ Kanshō installs **next to** Anikku (different app ID), so both can be used at o
 Everything stays on the phone. There are no accounts, no cloud and no tracking; Firebase telemetry is not included in Kanshō builds.
 ## 🗺️ Roadmap
 
-- [x] **Planning:** requirements, test-site checklist, architecture (fork of Anikku)
-- [x] **M0 Fork & build:** rebrand to Kanshō, your defaults, Kanshō icons, Firebase removed, signed releases 0.1.0–0.1.3
-- [x] **M1 Look:** Routines themes, Home tab with Continue Watching, Recently Added, Favourites and Recommendations rows
-- [x] **M2 Browser:** GeckoView browser tab with uBlock Origin, tabs, bookmarks, history, downloads, pop-up control, "Play in Kanshō" and "Save to library"
-- [x] **M2 follow-ups:** "Play in Kanshō" inside Kanshō's own player, Cloudflare pass reused by sources
-- [x] **English-only:** drop other languages to shrink the app
-- [x] **M3 Website sources:** add TV and movie sites by URL with automatic detection and teach-once
-- [x] **M3 follow-ups:** teach-once for sites that can't be auto-detected, "Save to library" from the browser, season grouping
-- [x] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
-### Fixes
-- [ ] **Home layout:** "Recently added" no longer hides under the status bar
-- [ ] **Browser start page:** blank new tab with the address bar ready to type
-- [ ] **Browser settings stay** after restarting the app
+### Done
+- [x] **M0–M4:** fork and rebrand, Routines look, browser with uBlock Origin, website sources with teach-once, migration audit
+- [x] **Browser essentials:** blank start page, search suggestions, long-press menus, ⋮ menu, tab switcher, settings kept
+- [x] **Library:** auto categories (Anime / TV shows / Movies), own ratings, items per row, safer migration
+- [x] **TMDB:** matching, TMDB info replaces the website's, clean titles, TMDB data in backups
+- [x] **Popular / Latest / Trending** on websites, **Updates widget**, update check on every launch
 
-### Browser essentials
-- [ ] **Search suggestions** from your history, bookmarks and the search engine as you type
-- [ ] **Long-press links:** open in new tab, copy, share, download
-- [ ] **⋮ menu:** new tab, bookmarks, history, downloads, find in page, desktop site
-
-### Features
-- [ ] **Auto categories:** Anime, TV shows and Movies sorted for you
-- [ ] **Add to Home + ratings:** pin shows to Home; rate them (Not for me / Like / Love) next to the TMDB rating
-- [ ] **TMDB info:** TMDB title, poster, description and cast instead of the website's
-- [ ] **Clean titles:** no "- SiteName" endings on website titles
-- [ ] **What's coming:** grouped by Fixes / Features / Improvements
-- [ ] **Popular / Latest / Trending** filters that work on websites
-- [ ] **Updates widget:** glance at new episodes from your home screen
-
-### Improvements
-- [ ] **Modern browser:** tab switcher, slim top bar, toolbars that hide on scroll, episode-progress card on live sites
-- [ ] **Library live view:** library shows from Live sites open the real page
-- [ ] **Safer migration:** only carry progress for confidently matched episodes
-- [ ] **Items per row:** choose how many shows/movies sit side by side (Auto, 1–8)
+### In progress
+- [ ] **Simpler layout:** no Home tab; tabs Library, Browser, Updates, Browse, History, More; one "Add to library" button
+- [ ] **History double-tap:** tap History twice to resume the last episode
+- [ ] **Faster startup**
+- [ ] **Preferred video server per site,** with automatic fallback
+- [ ] **Private browser tabs** and an easy-to-find **app lock**
 
 ### Later
-- [ ] Separate collections, preferred video server per site with fallback, private tabs, app lock, profiles
+- [ ] **Collections:** your own lists, like "Ghibli" or "Rewatch"
+- [ ] **Profiles:** separate libraries and progress per person
 
-Progress and next steps: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) · design: [`ARCHITECTURE.md`](ARCHITECTURE.md) · changes: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
-`n## 🛠️ Building from source
+## 📝 Changelog
+
+- **0.8.0:** TMDB matches and ratings in backups; Popular / Latest / Trending for websites; new Updates widget
+- **0.7.0:** browser essentials and tab switcher; auto categories; ratings; TMDB info replaces the website's; clean titles; update check on every launch; tidier More
+- **0.6.0:** TMDB metadata (match a show for poster, cast, seasons)
+- **0.5.x:** Browser tab, teach mode, live/list view, seasons; Chrome-style address bar; app-only storage usage
+- **0.4.0:** website sources; English-only (smaller app)
+- **0.3.0:** browser with uBlock Origin, Play in Kanshō, Cloudflare pass reuse, Routines look, Home rows
+- **0.1.x:** Kanshō fork of Anikku, icons, Firebase removed
+
+## 🛠️ Building from source
 
 Requirements: JDK 17+ and the Android SDK (compile SDK 36). Gradle is downloaded by the wrapper.
 
@@ -108,17 +105,20 @@ cd kansho
 ```
 
 The debug APK lands in `app/build/outputs/apk/debug/`. Upstream Anikku's build notes are in [`CLAUDE.md`](CLAUDE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
-`n## 🧰 Built with
+
+## 🧰 Built with
 
 Kotlin · Jetpack Compose · Material 3 · Voyager · SQLDelight · Injekt · OkHttp · Jsoup · Coil · WorkManager · mpv-android · GeckoView *(planned)* · uBlock Origin *(planned)*
 
 ---
 
 <div align="center"><sub>Personal project. Not affiliated with Anikku, Aniyomi, Mihon, any extension author or any website. Kanshō hosts no content.</sub></div>
-`n## Credits
+
+## Credits
 
 Kanshō is a fork of [**Anikku**](https://github.com/komikku-app/anikku) by komikku-app, based on [Aniyomi](https://github.com/aniyomiorg/aniyomi), [Mihon](https://github.com/mihonapp/mihon), TachiyomiSY and Komikku. Thank you to all their contributors. The original Anikku README is kept in [`docs/upstream/ANIKKU_README.md`](docs/upstream/ANIKKU_README.md).
-`n## License
+
+## License
 
 ```
 Copyright © 2015 Javier Tomás
