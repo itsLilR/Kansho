@@ -12,6 +12,15 @@ fun interface PageFetcher {
     suspend fun fetch(url: String): FetchResult
 }
 
+/** [runCatching] for suspend calls: still lets cancellation through, so closing the dialog stops the detection. */
+internal inline fun <T> suspendCatching(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Result.failure(e)
+}
+
 /**
  * Detection pipeline: site identity → search → listing → one sample title page.
  * No per-site code. Never tries to get past a bot check: it reports [DetectionOutcome.Blocked] instead.
@@ -23,7 +32,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         fun report() = DetectionReport(steps.toList())
 
         val url = normaliseUrl(inputUrl) ?: return DetectionOutcome.Failed("That doesn't look like a web address.", report())
-        val home = runCatching { fetcher.fetch(url) }.getOrElse {
+        val home = suspendCatching { fetcher.fetch(url) }.getOrElse {
             steps += ReportStep("Load page", false, it.message ?: it.javaClass.simpleName)
             return DetectionOutcome.Failed("Couldn't load the page.", report())
         }
@@ -38,8 +47,13 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         steps += ReportStep("Load page", true, "HTTP ${home.code}")
 
         val doc = Jsoup.parse(home.body, home.finalUrl)
-        val base = originOf(home.finalUrl)
-        val host = URI(base).host.orEmpty()
+        // KANSHO -->
+        // A redirect to an address java.net.URI can't parse used to crash the whole detection.
+        val base = runCatching { originOf(home.finalUrl) }.getOrNull()
+            ?: return DetectionOutcome.Failed("The site redirected to an address Kanshō can't use.", report())
+        val host = runCatching { URI(base).host }.getOrNull().orEmpty()
+        if (host.isEmpty()) return DetectionOutcome.Failed("The site redirected to an address Kanshō can't use.", report())
+        // <-- KANSHO
 
         val name = PageAnalyzer.siteName(doc, host)
         val icon = PageAnalyzer.iconUrl(doc)
@@ -49,7 +63,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         var searchSource = if (search != null) "JSON-LD SearchAction or search form" else ""
         if (search == null) {
             PageAnalyzer.openSearchLink(doc)?.let { link ->
-                runCatching { fetcher.fetch(link) }.getOrNull()?.takeIf { it.code in 200..299 }?.let {
+                suspendCatching { fetcher.fetch(link) }.getOrNull()?.takeIf { it.code in 200..299 }?.let {
                     search = PageAnalyzer.openSearchTemplate(it.body)
                     searchSource = "OpenSearch"
                 }
@@ -80,7 +94,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         suspend fun verified(label: String, target: String?): String? {
             if (target == null || target == home.finalUrl) return null
             kotlinx.coroutines.delay(pauseMillis)
-            val res = runCatching { fetcher.fetch(target) }.getOrNull()
+            val res = suspendCatching { fetcher.fetch(target) }.getOrNull()
             val page = res?.takeIf { it.code in 200..299 && !PageAnalyzer.looksBlocked(it.code, it.body) }
                 ?.let { Jsoup.parse(it.body, it.finalUrl) }
             val list = page?.let { PageAnalyzer.parseListing(it, listing) }.orEmpty()
@@ -96,7 +110,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
 
         // One sample title page, politely after a pause.
         kotlinx.coroutines.delay(pauseMillis)
-        val sample = runCatching { fetcher.fetch(cards.first().url) }.getOrNull()
+        val sample = suspendCatching { fetcher.fetch(cards.first().url) }.getOrNull()
         if (sample == null || sample.code !in 200..299) {
             steps += ReportStep("Title page", false, "Couldn't load a sample title page")
         } else if (PageAnalyzer.looksBlocked(sample.code, sample.body)) {
