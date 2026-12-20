@@ -15,6 +15,7 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import dev.lilrajoo.kansho.discover.discoverTab
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.TabbedScreen
@@ -84,9 +85,13 @@ data object BrowseTab : Tab {
         // KMK <--
 
         // SY -->
+        // KANSHO -->
+        val discover = discoverTab()
+        // <-- KANSHO
         val tabs = when {
             hideFeedTab ->
                 persistentListOf(
+                    discover, // KANSHO
                     sourcesTab(),
                     extensionsTab(extensionsScreenModel),
                     migrateSourceTab(),
@@ -94,6 +99,7 @@ data object BrowseTab : Tab {
 
             feedTabInFront ->
                 persistentListOf(
+                    discover, // KANSHO
                     feedTab(
                         // KMK -->
                         feedScreenModel,
@@ -107,6 +113,7 @@ data object BrowseTab : Tab {
 
             else ->
                 persistentListOf(
+                    discover, // KANSHO
                     sourcesTab(),
                     feedTab(
                         // KMK -->
@@ -135,7 +142,7 @@ data object BrowseTab : Tab {
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(/* SY --> */2/* SY <-- */) }
+                .collectLatest { state.scrollToPage(/* SY --> */2/* SY <-- */ + /* KANSHO */ 1) }
         }
 
         LaunchedEffect(Unit) {

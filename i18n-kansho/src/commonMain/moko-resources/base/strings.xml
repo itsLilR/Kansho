@@ -193,4 +193,26 @@
     <string name="skip_cleared">Intro times cleared</string>
     <string name="skip_end_before_start">The end has to come after the start</string>
     <!-- KANSHO end -->
+    <string name="discover_title">Discover</string>
+    <string name="discover_kind_anime">Anime</string>
+    <string name="discover_kind_tv">TV shows</string>
+    <string name="discover_kind_movies">Movies</string>
+    <string name="discover_row_trending">Trending</string>
+    <string name="discover_row_popular">Popular</string>
+    <string name="discover_row_top_rated">Top rated</string>
+    <string name="discover_row_airing">Airing this week</string>
+    <string name="discover_row_cinemas">In cinemas</string>
+    <string name="discover_row_upcoming">Upcoming</string>
+    <string name="discover_no_key">Add your TMDB key in Settings to see what\'s trending, popular and coming soon.</string>
+    <string name="discover_open_settings">Open settings</string>
+    <string name="discover_row_failed">Couldn\'t load this row</string>
+    <string name="discover_retry">Retry</string>
+    <string name="discover_search_hint">Search TMDB, your sources and your sites</string>
+    <string name="discover_section_tmdb">TMDB</string>
+    <string name="discover_section_sources">Installed sources</string>
+    <string name="discover_section_websites">My websites</string>
+    <string name="discover_no_results">Nothing found</string>
+    <string name="discover_in_library">In library</string>
+    <string name="discover_find_on_sites">Find on my sites</string>
+    <string name="discover_also_in">Also in %1$s</string>
 </resources>
