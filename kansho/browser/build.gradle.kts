@@ -12,6 +12,8 @@ android {
 dependencies {
     api(projects.kansho.adblock)
     implementation(projects.core.common)
+    implementation(projects.i18nKansho)
+    implementation(projects.presentationCore)
 
     implementation(compose.activity)
     implementation(compose.foundation)
