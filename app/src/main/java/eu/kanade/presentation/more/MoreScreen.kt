@@ -91,15 +91,8 @@ fun MoreScreen(
             item {
                 LogoHeader()
             }
-            item {
-                SwitchPreferenceWidget(
-                    title = stringResource(MR.strings.label_downloaded_only),
-                    subtitle = stringResource(MR.strings.downloaded_only_summary),
-                    icon = Icons.Outlined.CloudOff,
-                    checked = downloadedOnly,
-                    onCheckedChanged = onDownloadedOnlyChange,
-                )
-            }
+            // KANSHO: removed from More (declutter): Downloaded only (Library filter has it)
+
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.pref_incognito_mode),
@@ -182,13 +175,8 @@ fun MoreScreen(
                 )
             }
             // KMK -->
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(KMR.strings.option_label_library_update_errors),
-                    icon = Icons.Outlined.NewReleases,
-                    onPreferenceClick = onClickLibraryUpdateErrors,
-                )
-            }
+            // KANSHO: removed from More (declutter): Library update errors
+
             // KMK <--
             item {
                 TextPreferenceWidget(
@@ -201,13 +189,8 @@ fun MoreScreen(
             item { HorizontalDivider() }
 
             // KANSHO -->
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AMR.strings.label_browser),
-                    icon = Icons.Outlined.Public,
-                    onPreferenceClick = onClickBrowser,
-                )
-            }
+            // KANSHO: removed from More (declutter): Browser (has its own tab)
+
             // <-- KANSHO
             item {
                 TextPreferenceWidget(
@@ -216,13 +199,8 @@ fun MoreScreen(
                     onPreferenceClick = onClickSettings,
                 )
             }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AYMR.strings.label_player_settings),
-                    icon = Icons.Outlined.VideoSettings,
-                    onPreferenceClick = onClickPlayerSettings,
-                )
-            }
+            // KANSHO: removed from More (declutter): Player settings (inside Settings)
+
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.pref_category_about),
@@ -230,13 +208,8 @@ fun MoreScreen(
                     onPreferenceClick = onClickAbout,
                 )
             }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_help),
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
-                )
-            }
+            // KANSHO: removed from More (declutter): Help (Anikku website)
+
             // KANSHO: Anikku's "Sponsor me" button removed
         }
     }
