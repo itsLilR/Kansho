@@ -6,3 +6,9 @@
 - Nudged all three to commit + push after each compiling step.
 - Next run: merge pushed branches into `kansho` (watch .sqm numbering), run spotlessApply + compileReleaseKotlin + testReleaseUnitTest, bump version, release.ps1, gh release. Then assign #12 / #12b.
 - Note: main checkout has an uncommitted MainActivity.kt edit (force update check on launch), not mine; left untouched.
+
+## Run 2026-12-21 (scheduled check)
+- No linked sessions are running. All claude/* branches on origin are fully merged into `kansho` (0 commits ahead). Nothing to merge.
+- Latest release is 0.12.0 (v0.12.0); working tree clean.
+- Only unchecked README roadmap item: "Test everything on the phone, then release 2.0.1". Needs the user's phone testing, so no 2.0.1 release was made.
+- Next: user tests 0.12.0 on the phone and reports issues; then release 2.0.1.
