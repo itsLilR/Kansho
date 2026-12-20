@@ -115,6 +115,12 @@ data object LibraryTab : Tab {
         val screenModel = rememberScreenModel { LibraryScreenModel() }
         val settingsScreenModel = rememberScreenModel { LibrarySettingsScreenModel() }
         val state by screenModel.state.collectAsState()
+        // KANSHO -->
+        val continueModel = rememberScreenModel { dev.lilrajoo.kansho.library.ContinueWatchingScreenModel() }
+        val continueItems by continueModel.state.collectAsState()
+        val showContinue by remember { Injekt.get<tachiyomi.domain.library.service.LibraryPreferences>().showContinueWatching() }
+            .changes().collectAsState(true)
+        // <-- KANSHO
 
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -343,6 +349,22 @@ data object LibraryTab : Tab {
                         getDisplayMode = { screenModel.getDisplayMode() },
                         getColumnsForOrientation = { screenModel.getColumnsForOrientation(it) },
                         getItemsForCategory = { state.getItemsForCategory(it) },
+                        // KANSHO -->
+                        header = {
+                            if (showContinue && state.selection.isEmpty() && state.searchQuery.isNullOrEmpty()) {
+                                dev.lilrajoo.kansho.library.ContinueWatchingRow(
+                                    items = continueItems,
+                                    onClick = { item ->
+                                        scope.launch {
+                                            val extPlayer = Injekt.get<PlayerPreferences>().alwaysUseExternalPlayer().get()
+                                            MainActivity.startPlayerActivity(context, item.mangaId, item.episodeId, extPlayer)
+                                        }
+                                    },
+                                    onRemove = continueModel::remove,
+                                )
+                            }
+                        },
+                        // <-- KANSHO
                     )
                 }
             }

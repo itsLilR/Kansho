@@ -48,6 +48,9 @@ fun LibraryContent(
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
+    // KANSHO -->
+    header: (@Composable () -> Unit)? = null,
+    // <-- KANSHO
 ) {
     Column(
         modifier = Modifier.padding(
@@ -56,6 +59,9 @@ fun LibraryContent(
             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
         ),
     ) {
+        // KANSHO -->
+        header?.invoke()
+        // <-- KANSHO
         val pagerState = rememberPagerState(currentPage) { categories.size }
 
         val scope = rememberCoroutineScope()

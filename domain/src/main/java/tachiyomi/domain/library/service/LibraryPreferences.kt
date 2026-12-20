@@ -120,6 +120,8 @@ class LibraryPreferences(
     )
 
     // KANSHO -->
+    fun showContinueWatching() = preferenceStore.getBoolean("kansho_show_continue_watching", true)
+
     /** Ids (as strings) of collections the Library is filtered to; empty = all. */
     fun filterCollections() = preferenceStore.getStringSet("pref_filter_library_collections", emptySet())
 

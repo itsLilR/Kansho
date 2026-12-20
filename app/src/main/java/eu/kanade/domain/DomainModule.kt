@@ -152,6 +152,9 @@ class DomainModule : InjektModule {
         addFactory { SetMangaCategories(get()) }
         // KANSHO -->
         addSingletonFactory { dev.lilrajoo.kansho.library.KanshoEntryRepository(get()) }
+        // KANSHO -->
+        addFactory { dev.lilrajoo.kansho.library.ContinueWatching(get(), get(), get()) }
+        // <-- KANSHO
         addSingletonFactory { dev.lilrajoo.kansho.library.CollectionRepository(get()) }
         addFactory { dev.lilrajoo.kansho.library.AutoCategorizer(get(), get(), get(), get(), get(), get(), get()) }
         addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbRepository(get(), get(), get(), get(), get()) }
