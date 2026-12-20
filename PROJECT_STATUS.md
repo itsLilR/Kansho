@@ -21,9 +21,9 @@ Last updated: 2026-12-20
 - [x] Library update default 12 h, Wi-Fi only; intro skip 85 s (upstream default)
 - [x] Release key in `~/.kansho` + `scripts/release.ps1`; icons via `scripts/make-icon-png.ps1`
 - [x] CI: upstream-only workflows disabled in repo settings; PR check runs without Anikku secrets
-- [ ] Bulk migration "confirm each" default
-- [ ] minSdk decision (26 vs 34)
-- [ ] README roadmap + `docs/CHANGELOG.md`; About screen links still point to Anikku
+- [x] Bulk migration "confirm each": already the upstream behaviour (no auto-accept exists); documented in ARCHITECTURE §2.4
+- [x] minSdk: keep upstream 26 (decided)
+- [x] README roadmap + `docs/CHANGELOG.md`; About screen points to lilrajoo/Kansho, Anikku website/Discord/Weblate/privacy links removed
 - [ ] Merge PR #1 into `main`
 
 ## Handoff to the local session (read first)
