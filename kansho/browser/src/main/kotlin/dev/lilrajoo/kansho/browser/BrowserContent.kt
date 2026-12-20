@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -63,7 +68,7 @@ private enum class Panel { None, Bookmarks, History, SiteSettings }
 
 /** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
 @Composable
-fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false) {
+fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false, applyInsets: Boolean = true) {
     val context = LocalContext.current
     val activity = context as? Activity
     KanshoBrowser.runtime(context)
@@ -124,7 +129,15 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // KANSHO -->
+    // Edge-to-edge: keep the bars out from under the status bar, camera cutout and navigation bar (not while fullscreen video).
+    val insets = if (applyInsets && !fullscreen) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+    } else {
+        Modifier
+    }
+    // <-- KANSHO
+    Column(Modifier.fillMaxSize().then(insets)) {
         if (!fullscreen && tab != null) {
             BrowserTopBar(tabs, tab, onSelect = { current = it }, onNew = { newTab(null) }, onClose = { t ->
                 t.close()
