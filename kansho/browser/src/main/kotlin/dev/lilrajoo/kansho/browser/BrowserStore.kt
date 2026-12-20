@@ -1,0 +1,69 @@
+package dev.lilrajoo.kansho.browser
+
+import android.content.Context
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+@Serializable
+data class Bookmark(val url: String, val title: String)
+
+@Serializable
+data class HistoryEntry(val url: String, val title: String, val time: Long)
+
+@Serializable
+data class SiteSettings(val desktopMode: Boolean = false)
+
+@Serializable
+private data class StoreData(
+    val bookmarks: List<Bookmark> = emptyList(),
+    val history: List<HistoryEntry> = emptyList(),
+    val sites: Map<String, SiteSettings> = emptyMap(),
+    val popupAllowed: Set<String> = emptySet(),
+    val desktopDefault: Boolean = false,
+)
+
+/** Bookmarks, history and per-site settings, kept in one small JSON file. */
+class BrowserStore(context: Context) {
+    private val file = File(context.filesDir, "kansho_browser.json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+    private var data: StoreData = runCatching { json.decodeFromString<StoreData>(file.readText()) }
+        .getOrDefault(StoreData())
+
+    val bookmarks get() = data.bookmarks
+    val history get() = data.history
+    val popupAllowed get() = data.popupAllowed
+
+    @Synchronized
+    private fun update(block: (StoreData) -> StoreData) {
+        data = block(data)
+        runCatching { file.writeText(json.encodeToString(StoreData.serializer(), data)) }
+    }
+
+    fun isBookmarked(url: String) = data.bookmarks.any { it.url == url }
+
+    fun toggleBookmark(url: String, title: String) = update {
+        if (isBookmarked(url)) {
+            it.copy(bookmarks = it.bookmarks.filterNot { b -> b.url == url })
+        } else {
+            it.copy(bookmarks = it.bookmarks + Bookmark(url, title.ifBlank { url }))
+        }
+    }
+
+    fun addHistory(url: String, title: String) = update {
+        if (!url.startsWith("http")) return@update it
+        val rest = it.history.filterNot { h -> h.url == url }
+        it.copy(history = (listOf(HistoryEntry(url, title, System.currentTimeMillis())) + rest).take(1000))
+    }
+
+    fun clearHistory() = update { it.copy(history = emptyList()) }
+
+    fun siteSettings(host: String): SiteSettings = data.sites[host] ?: SiteSettings(data.desktopDefault)
+
+    fun setSiteSettings(host: String, settings: SiteSettings) = update { it.copy(sites = it.sites + (host to settings)) }
+
+    fun setPopupAllowed(hosts: Set<String>) = update { it.copy(popupAllowed = hosts) }
+}

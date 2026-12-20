@@ -1,0 +1,387 @@
+package dev.lilrajoo.kansho.browser
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import dev.lilrajoo.kansho.adblock.AdblockManager
+import org.mozilla.geckoview.GeckoView
+
+private enum class Panel { None, Bookmarks, History, SiteSettings }
+
+/** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
+@Composable
+fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    KanshoBrowser.runtime(context)
+
+    var fullscreen by remember { mutableStateOf(false) }
+    val tabs = remember { mutableStateListOf<BrowserTab>() }
+    var current by remember { mutableStateOf<BrowserTab?>(null) }
+    var blockedPopup by remember { mutableStateOf<Pair<BrowserTab, String>?>(null) }
+    var cloudflareUrl by remember { mutableStateOf<String?>(null) }
+    var panel by remember { mutableStateOf(Panel.None) }
+    var menu by remember { mutableStateOf(false) }
+    var nextId by remember { mutableStateOf(1L) }
+
+    fun newTab(url: String?) {
+        val tab = BrowserTab(context, nextId++, { t, uri -> blockedPopup = t to uri }, { fullscreen = it })
+        tabs.add(tab)
+        current = tab
+        tab.load(url ?: "https://duckduckgo.com/")
+    }
+
+    LaunchedEffect(Unit) { if (tabs.isEmpty()) newTab(startUrl) }
+    DisposableEffect(Unit) { onDispose { tabs.forEach { it.close() } } }
+    LaunchedEffect(Unit) { KanshoBrowser.cloudflare.collect { cloudflareUrl = it } }
+
+    // Immersive mode while a video is fullscreen
+    LaunchedEffect(fullscreen) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (fullscreen) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
+        }
+    }
+
+    val tab = current
+    BackHandler {
+        when {
+            fullscreen -> tab?.session?.exitFullScreen()
+            panel != Panel.None -> panel = Panel.None
+            tab?.canGoBack == true -> tab.session.goBack()
+            tabs.size > 1 -> {
+                tab?.close()
+                tabs.remove(tab)
+                current = tabs.last()
+            }
+            else -> onExit()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (!fullscreen && tab != null) {
+            BrowserTopBar(tabs, tab, onSelect = { current = it }, onNew = { newTab(null) }, onClose = { t ->
+                t.close()
+                tabs.remove(t)
+                if (tabs.isEmpty()) {
+                    onExit()
+                } else if (current == t) {
+                    current = tabs.last()
+                }
+            }, onMenu = { menu = true })
+            Box {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(if (tab.desktop) "Mobile site" else "Desktop site") }, onClick = {
+                        menu = false
+                        tab.toggleDesktop()
+                    })
+                    DropdownMenuItem(text = { Text("Bookmarks") }, onClick = {
+                        menu = false
+                        panel = Panel.Bookmarks
+                    })
+                    DropdownMenuItem(text = { Text("History") }, onClick = {
+                        menu = false
+                        panel = Panel.History
+                    })
+                    DropdownMenuItem(text = { Text("Site settings") }, onClick = {
+                        menu = false
+                        panel = Panel.SiteSettings
+                    })
+                    DropdownMenuItem(text = { Text("uBlock Origin dashboard") }, onClick = {
+                        menu = false
+                        AdblockManager.extension?.metaData?.optionsPageUrl?.let { newTab(it) }
+                    })
+                    DropdownMenuItem(text = { Text("Downloads") }, onClick = {
+                        menu = false
+                        context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    })
+                    DropdownMenuItem(text = { Text("Open in external browser") }, onClick = {
+                        menu = false
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    })
+                    DropdownMenuItem(text = { Text("Save to library (soon)") }, onClick = {
+                        menu = false
+                        KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
+                    })
+                }
+            }
+            if (tab.loading) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth())
+            Banners(tab, blockedPopup, cloudflareUrl, onDismissPopup = { blockedPopup = null }, onAllowOnce = { (t, uri) ->
+                t.session.loadUri(uri)
+                blockedPopup = null
+            }, onAllowAlways = { (t, uri) ->
+                KanshoBrowser.popupPolicy.allowAlways(t.host)
+                t.session.loadUri(uri)
+                blockedPopup = null
+            }, onDismissCloudflare = { cloudflareUrl = null })
+        }
+
+        Box(Modifier.weight(1f)) {
+            if (tab != null) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { GeckoView(it) },
+                    update = { view -> if (view.session !== tab.session) view.setSession(tab.session) },
+                )
+            }
+            when (panel) {
+                Panel.Bookmarks -> ListPanel(
+                    "Bookmarks",
+                    KanshoBrowser.store.bookmarks.map { it.title to it.url },
+                    onPick = {
+                        tab?.load(it)
+                        panel = Panel.None
+                    },
+                    onClose = { panel = Panel.None },
+                )
+                Panel.History -> ListPanel(
+                    "History",
+                    KanshoBrowser.store.history.map { it.title.ifBlank { it.url } to it.url },
+                    onPick = {
+                        tab?.load(it)
+                        panel = Panel.None
+                    },
+                    onClose = { panel = Panel.None },
+                    onClear = {
+                        KanshoBrowser.store.clearHistory()
+                        panel = Panel.None
+                    },
+                )
+                Panel.SiteSettings -> if (tab != null) SiteSettingsDialog(tab) { panel = Panel.None }
+                Panel.None -> {}
+            }
+        }
+
+        if (!fullscreen && tab != null) {
+            BrowserBottomBar(tab)
+        }
+    }
+}
+
+@Composable
+private fun BrowserTopBar(
+    tabs: List<BrowserTab>,
+    tab: BrowserTab,
+    onSelect: (BrowserTab) -> Unit,
+    onNew: () -> Unit,
+    onClose: (BrowserTab) -> Unit,
+    onMenu: () -> Unit,
+) {
+    var text by remember(tab.id) { mutableStateOf(tab.url) }
+    // Follow navigation unless the user is typing
+    LaunchedEffect(tab.url) { text = tab.url }
+    Column {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+            items(tabs, key = { it.id }) { t ->
+                FilterChip(
+                    selected = t === tab,
+                    onClick = { onSelect(t) },
+                    label = { Text(t.title.ifBlank { t.host.ifBlank { "New tab" } }.take(18)) },
+                    trailingIcon = {
+                        Icon(Icons.Outlined.Close, "Close tab", Modifier.clickable { onClose(t) })
+                    },
+                )
+            }
+            item { IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, "New tab") } }
+        }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { tab.load(text) }),
+            )
+            IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu") }
+        }
+    }
+}
+
+@Composable
+private fun BrowserBottomBar(tab: BrowserTab) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        IconButton(onClick = { tab.session.goBack() }, enabled = tab.canGoBack) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
+        }
+        IconButton(onClick = { tab.session.goForward() }, enabled = tab.canGoForward) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Forward")
+        }
+        IconButton(onClick = { if (tab.loading) tab.session.stop() else tab.session.reload() }) {
+            Icon(if (tab.loading) Icons.Outlined.Close else Icons.Outlined.Refresh, "Refresh")
+        }
+        var bookmarked by remember(tab.url) { mutableStateOf(KanshoBrowser.store.isBookmarked(tab.url)) }
+        IconButton(onClick = {
+            KanshoBrowser.store.toggleBookmark(tab.url, tab.title)
+            bookmarked = KanshoBrowser.store.isBookmarked(tab.url)
+        }) {
+            Icon(if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, "Bookmark")
+        }
+    }
+}
+
+@Composable
+private fun Banners(
+    tab: BrowserTab,
+    popup: Pair<BrowserTab, String>?,
+    cloudflareUrl: String?,
+    onDismissPopup: () -> Unit,
+    onAllowOnce: (Pair<BrowserTab, String>) -> Unit,
+    onAllowAlways: (Pair<BrowserTab, String>) -> Unit,
+    onDismissCloudflare: () -> Unit,
+) {
+    val media by KanshoBrowser.media.collectAsState()
+    val here = media.filter { it.page == tab.url || (tab.host.isNotEmpty() && Uri.parse(it.page).host == tab.host) }
+
+    if (popup != null) {
+        Card(Modifier.fillMaxWidth().padding(8.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Pop-up blocked on ${popup.first.host}")
+                Row {
+                    TextButton(onClick = { onAllowOnce(popup) }) { Text("Allow once") }
+                    TextButton(onClick = { onAllowAlways(popup) }) { Text("Always for this site") }
+                    TextButton(onClick = onDismissPopup) { Text("Dismiss") }
+                }
+            }
+        }
+    }
+    if (cloudflareUrl != null) {
+        Card(Modifier.fillMaxWidth().padding(8.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("This site is showing a Cloudflare check. Complete it in the page below; Kanshō will reuse the result.")
+                TextButton(onClick = onDismissCloudflare) { Text("Dismiss") }
+            }
+        }
+    }
+    if (here.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth().padding(8.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Video found on this page", style = MaterialTheme.typography.labelLarge)
+                here.takeLast(3).forEach { m ->
+                    AssistChip(
+                        onClick = { KanshoBrowser.host?.playMedia(m) },
+                        label = { Text("Play in Kanshō: ${m.url.substringAfterLast('/').substringBefore('?').take(28)}") },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListPanel(
+    title: String,
+    entries: List<Pair<String, String>>,
+    onPick: (String) -> Unit,
+    onClose: () -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    Card(Modifier.fillMaxSize()) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Row {
+                    if (onClear != null) TextButton(onClick = onClear) { Text("Clear") }
+                    TextButton(onClick = onClose) { Text("Close") }
+                }
+            }
+            LazyColumn {
+                items(entries) { (name, url) ->
+                    Column(Modifier.fillMaxWidth().clickable { onPick(url) }.padding(12.dp)) {
+                        Text(name, maxLines = 1)
+                        Text(url, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SiteSettingsDialog(tab: BrowserTab, onDismiss: () -> Unit) {
+    val host = tab.host
+    var popups by remember { mutableStateOf(host in KanshoBrowser.popupPolicy.alwaysAllowedHosts()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        title = { Text(host.ifBlank { "Site settings" }) },
+        text = {
+            Column {
+                Row(Modifier.clickable { tab.toggleDesktop() }.padding(vertical = 8.dp)) {
+                    Text(if (tab.desktop) "Desktop site: on (tap to switch off)" else "Desktop site: off (tap to switch on)")
+                }
+                Row(
+                    Modifier.clickable {
+                        if (popups) KanshoBrowser.popupPolicy.revoke(host) else KanshoBrowser.popupPolicy.allowAlways(host)
+                        popups = !popups
+                    }.padding(vertical = 8.dp),
+                ) {
+                    Text(if (popups) "Pop-ups: allowed (tap to block)" else "Pop-ups: blocked (tap to allow)")
+                }
+                Text("Ad blocking for this site: use the uBlock Origin dashboard.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+    )
+}

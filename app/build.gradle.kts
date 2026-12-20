@@ -226,6 +226,9 @@ dependencies {
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
     implementation(projects.telemetry)
+    // KANSHO -->
+    implementation(projects.kansho.browser)
+    // <-- KANSHO
 
     // Compose
     implementation(compose.activity)
