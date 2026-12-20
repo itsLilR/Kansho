@@ -48,6 +48,7 @@ fun Screen.sourcesTab(
     // KANSHO -->
     val liveScope = androidx.compose.runtime.rememberCoroutineScope()
     var showAddWebsite by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var orderFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<dev.lilrajoo.kansho.websource.SiteConfig?>(null) }
     var reportFor by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf<dev.lilrajoo.kansho.websource.SiteConfig?>(null)
     }
@@ -138,19 +139,30 @@ fun Screen.sourcesTab(
                     onTeach = { navigator.push(eu.kanade.tachiyomi.ui.browser.KanshoBrowserPageScreen(it, teach = true)) },
                 )
             }
+            orderFor?.let { site ->
+                dev.lilrajoo.kansho.servers.ServerOrderDialog(site.id, site.name) { orderFor = null }
+            }
             reportFor?.let { site ->
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { reportFor = null },
                     title = { androidx.compose.material3.Text(site.name) },
                     text = { androidx.compose.material3.Text(site.report.render()) },
                     dismissButton = {
-                        androidx.compose.material3.TextButton(onClick = {
-                            uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().save(site.copy(live = !site.useLive()))
-                            reportFor = null
-                        }) {
-                            androidx.compose.material3.Text(
-                                stringResource(if (site.useLive()) dev.lilrajoo.kansho.i18n.KSR.strings.website_view_list else dev.lilrajoo.kansho.i18n.KSR.strings.website_view_live),
-                            )
+                        androidx.compose.foundation.layout.Row {
+                            androidx.compose.material3.TextButton(onClick = {
+                                orderFor = site
+                                reportFor = null
+                            }) {
+                                androidx.compose.material3.Text(stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.server_order))
+                            }
+                            androidx.compose.material3.TextButton(onClick = {
+                                uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().save(site.copy(live = !site.useLive()))
+                                reportFor = null
+                            }) {
+                                androidx.compose.material3.Text(
+                                    stringResource(if (site.useLive()) dev.lilrajoo.kansho.i18n.KSR.strings.website_view_list else dev.lilrajoo.kansho.i18n.KSR.strings.website_view_live),
+                                )
+                            }
                         }
                     },
                     confirmButton = {

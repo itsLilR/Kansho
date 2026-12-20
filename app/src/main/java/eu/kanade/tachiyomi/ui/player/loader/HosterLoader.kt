@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.player.loader
 
+import dev.lilrajoo.kansho.servers.ServerOrder
+import dev.lilrajoo.kansho.servers.ServerPreferences
+import dev.lilrajoo.kansho.servers.ServerRanking
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -27,6 +30,9 @@ class HosterLoader {
          * @return the indices of the hoster & video
          */
         fun selectBestVideo(hosterState: List<HosterState>): Pair<Int, Int> {
+            // KANSHO -->
+            ServerPreferences.active?.let { ranking -> pickRanked(hosterState, ranking)?.let { return it } }
+            // <-- KANSHO
             val availableHosters = hosterState.withIndex()
                 .filter { (_, state) -> state is HosterState.Ready }
 
@@ -69,6 +75,30 @@ class HosterLoader {
             // No success
             return Pair(-1, -1)
         }
+
+        // KANSHO -->
+        /** What the user knows a video by: the hoster when there are several, else the video's own label. */
+        fun serverNameOf(hosterState: List<HosterState>, hosterIdx: Int, videoIdx: Int): String? {
+            val ready = hosterState.getOrNull(hosterIdx) as? HosterState.Ready ?: return null
+            return if (hosterState.size > 1) ready.name else ready.videoList.getOrNull(videoIdx)?.videoTitle
+        }
+
+        private fun pickRanked(hosterState: List<HosterState>, ranking: ServerRanking): Pair<Int, Int>? {
+            val where = ArrayList<Pair<Int, Int>>()
+            val names = ArrayList<String>()
+            val usable = ArrayList<Boolean>()
+            hosterState.forEachIndexed { h, state ->
+                if (state !is HosterState.Ready) return@forEachIndexed
+                state.videoList.forEachIndexed { v, video ->
+                    where += h to v
+                    names += serverNameOf(hosterState, h, v).orEmpty()
+                    val s = state.videoState[v]
+                    usable += video.videoUrl.isNotEmpty() && (s == Video.State.Ready || s == Video.State.Queue)
+                }
+            }
+            return ServerOrder.pick(names, usable, ranking)?.let { where[it] }
+        }
+        // <-- KANSHO
 
         class EarlyReturnException(val video: Video) : Exception()
 

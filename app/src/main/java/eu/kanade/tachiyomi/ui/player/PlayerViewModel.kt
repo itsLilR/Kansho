@@ -168,6 +168,7 @@ class PlayerViewModel @JvmOverloads constructor(
     // KANSHO -->
     private val getSeriesLanguage: GetSeriesLanguage = Injekt.get(),
     private val setSeriesLanguage: SetSeriesLanguage = Injekt.get(),
+    private val serverPrefs: dev.lilrajoo.kansho.servers.ServerPreferences = Injekt.get(),
     // <-- KANSHO
     private val getNextChapters: GetNextChapters = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
@@ -1362,6 +1363,9 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        // KANSHO -->
+        dev.lilrajoo.kansho.servers.ServerPreferences.active = null
+        // <-- KANSHO
         if (currentEpisode.value != null) {
             saveWatchingProgress(currentEpisode.value!!)
             episodeToDownload?.let {
@@ -1812,6 +1816,11 @@ class PlayerViewModel @JvmOverloads constructor(
 
         getHosterVideoLinksJob?.cancel()
         getHosterVideoLinksJob = viewModelScope.launchIO {
+            // KANSHO -->
+            dev.lilrajoo.kansho.servers.ServerPreferences.active = anime?.let { a ->
+                runCatching { serverPrefs.ranking(source.id, a.id) }.getOrNull()
+            }
+            // <-- KANSHO
             _hosterState.update { _ ->
                 hosterList.map { hoster ->
                     if (hoster.lazy) {
@@ -1941,6 +1950,10 @@ class PlayerViewModel @JvmOverloads constructor(
                 if (!loadVideo(source, newVideo, hosterIdx, videoIdx)) {
                     // loadVideo() bailed out because other hosters are still resolving
                     recordPendingVideoFallback(source)
+                } else {
+                    // KANSHO -->
+                    announceSwitch(hosterIdx, videoIdx)
+                    // <-- KANSHO
                 }
             } catch (e: ExceptionWithStringResource) {
                 eventChannel.send(Event.SetVideoLoadError(e))
@@ -1990,6 +2003,9 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
 
                 val newVideo = (hosterState.value[newHosterIdx] as HosterState.Ready).videoList[newVideoIdx]
+                // KANSHO -->
+                announceSwitch(newHosterIdx, newVideoIdx)
+                // <-- KANSHO
 
                 return loadVideo(source, newVideo, newHosterIdx, newVideoIdx)
             } else {
@@ -2018,9 +2034,45 @@ class PlayerViewModel @JvmOverloads constructor(
         hasPendingVideoFallback.set(false)
         // ANK <--
 
+        // KANSHO -->
+        startServerWatchdog()
+        // <-- KANSHO
         eventChannel.send(Event.SetVideo(resolvedVideo))
         return true
     }
+
+    // KANSHO -->
+    private var serverWatchdog: kotlinx.coroutines.Job? = null
+    private val serverTimeoutMs = 25_000L
+
+    private fun rememberServer(hosterIndex: Int, videoIndex: Int) {
+        val name = HosterLoader.serverNameOf(hosterState.value, hosterIndex, videoIndex) ?: return
+        val animeId = anime?.id ?: return
+        viewModelScope.launchIO { runCatching { serverPrefs.remember(animeId, name) } }
+    }
+
+    private fun announceSwitch(hosterIndex: Int, videoIndex: Int) {
+        val name = HosterLoader.serverNameOf(hosterState.value, hosterIndex, videoIndex) ?: return
+        eventChannel.trySend(
+            Event.ShowToastString(
+                context.applicationContext.stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.server_switched, name),
+            ),
+        )
+    }
+
+    /** No playable stream within [serverTimeoutMs]: treat the server as failed and move to the next one. */
+    private fun startServerWatchdog() {
+        serverWatchdog?.cancel()
+        if (!playerPreferences.switchOnFailure().get()) return
+        serverWatchdog = viewModelScope.launchIO {
+            kotlinx.coroutines.delay(serverTimeoutMs)
+            if (_isLoadingEpisode.value) {
+                setCurrentVideoError()
+                loadBestVideo()
+            }
+        }
+    }
+    // <-- KANSHO
 
     fun onVideoClicked(hosterIndex: Int, videoIndex: Int) {
         val hosterState = _hosterState.value[hosterIndex] as? HosterState.Ready
@@ -2039,6 +2091,9 @@ class PlayerViewModel @JvmOverloads constructor(
         viewModelScope.launchIO {
             val success = loadVideo(currentSource.value, video, hosterIndex, videoIndex)
             if (success) {
+                // KANSHO -->
+                rememberServer(hosterIndex, videoIndex)
+                // <-- KANSHO
                 if (sheetShown.value == Sheets.QualityTracks) {
                     dismissSheet()
                 }
