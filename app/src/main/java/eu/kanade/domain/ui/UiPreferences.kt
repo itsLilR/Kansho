@@ -86,7 +86,7 @@ class UiPreferences(
 
     fun showNavUpdates() = preferenceStore.getBoolean("pref_show_updates_button", /* KANSHO --> */ true /* <-- KANSHO */)
 
-    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", /* KANSHO --> */ false /* <-- KANSHO */)
+    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", /* KANSHO --> */ true /* <-- KANSHO */)
 
     // SY <--
 

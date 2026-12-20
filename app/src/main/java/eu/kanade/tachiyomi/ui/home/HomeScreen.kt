@@ -86,14 +86,15 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val TABS = listOf(
-        LibraryTab,
-        UpdatesTab,
-        HistoryTab,
-        BrowseTab,
         // KANSHO -->
+        // Order: Library, Browser, Updates, Browse, History, More.
+        LibraryTab,
         eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
-        // <-- KANSHO
+        UpdatesTab,
+        BrowseTab,
+        HistoryTab,
         MoreTab,
+        // <-- KANSHO
     )
 
     private val uiPreferences: UiPreferences by injectLazy()
