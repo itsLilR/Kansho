@@ -3,6 +3,11 @@
     <!-- Kanshō-only strings. Kept out of the upstream i18n modules. -->
     <string name="theme_kansho">Kanshō</string>
     <string name="theme_routines">Routines</string>
+    <string name="profile_switch">Switch profile (separate library and progress)</string>
+    <string name="profile_new">New profile</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_delete">Delete</string>
+    <string name="profile_switching_note">The app restarts to open the other profile.</string>
     <string name="collections">Collections</string>
     <string name="add_to_collection">Add to collection</string>
     <string name="new_collection">New collection</string>

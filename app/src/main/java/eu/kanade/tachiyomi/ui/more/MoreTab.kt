@@ -74,6 +74,10 @@ data object MoreTab : Tab {
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // <-- KANSHO
         val screenModel = rememberScreenModel { MoreScreenModel() }
+        // KANSHO -->
+        val profileStore = androidx.compose.runtime.remember { uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.profile.ProfileStore>() }
+        var showProfiles by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        // <-- KANSHO
         val downloadQueueState by screenModel.downloadQueueState.collectAsState()
         MoreScreen(
             downloadQueueStateProvider = { downloadQueueState },
@@ -104,7 +108,16 @@ data object MoreTab : Tab {
             // KMK -->
             onClickLibraryUpdateErrors = { navigator.push(LibraryUpdateErrorScreen()) },
             // KMK <--
+            // KANSHO -->
+            profileLabel = "${profileStore.active.avatar} ${profileStore.active.name}",
+            onClickProfile = { showProfiles = true },
+            // <-- KANSHO
         )
+        // KANSHO -->
+        if (showProfiles) {
+            dev.lilrajoo.kansho.profile.ProfileDialog(profileStore) { showProfiles = false }
+        }
+        // <-- KANSHO
 
         // AM (DISCORD) -->
         LaunchedEffect(Unit) {
