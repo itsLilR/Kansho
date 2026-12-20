@@ -15,7 +15,7 @@ import org.mozilla.geckoview.WebResponse
 
 /** One browser tab: a [GeckoSession] and the state the UI shows for it. */
 class BrowserTab(
-    private val context: Context,
+    context: Context,
     val id: Long,
     private val onPopupBlocked: (tab: BrowserTab, uri: String) -> Unit,
     private val onFullScreen: (Boolean) -> Unit,
@@ -24,6 +24,10 @@ class BrowserTab(
     val private: Boolean = false,
     // <-- KANSHO
 ) {
+    // KANSHO -->
+    // Tabs outlive the activity that opened them, so never hold that activity.
+    private val context: Context = context.applicationContext
+    // <-- KANSHO
     val session = GeckoSession(
         GeckoSessionSettings.Builder().usePrivateMode(private).build(),
     )
@@ -37,6 +41,12 @@ class BrowserTab(
     var desktop by mutableStateOf(false)
 
     // KANSHO -->
+    /** The address asked for, kept until the first location arrives, so tab restore doesn't lose a tab still loading. */
+    var requested by mutableStateOf("")
+        private set
+    // <-- KANSHO
+
+    // KANSHO -->
     /** True after scrolling down the page; the top bar comes back on scrolling up. */
     var barsHidden by mutableStateOf(false)
     private var lastScrollY = 0
@@ -48,6 +58,9 @@ class BrowserTab(
     val host: String get() = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
 
     init {
+        // KANSHO -->
+        val runtime = KanshoBrowser.runtime(this.context) // also creates the store
+        // <-- KANSHO
         val store = KanshoBrowser.store
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(
@@ -140,7 +153,7 @@ class BrowserTab(
                 download(response.uri, response.headers["Content-Disposition"], response.headers["Content-Type"])
             }
         }
-        session.open(KanshoBrowser.runtime(context))
+        session.open(runtime)
     }
 
     fun applyDesktop(enabled: Boolean, reload: Boolean) {
@@ -154,7 +167,11 @@ class BrowserTab(
 
     fun toggleDesktop() {
         val enabled = !desktop
-        KanshoBrowser.store.setSiteSettings(host, KanshoBrowser.store.siteSettings(host).copy(desktopMode = enabled))
+        // KANSHO -->
+        if (host.isNotEmpty()) {
+            KanshoBrowser.store.setSiteSettings(host, KanshoBrowser.store.siteSettings(host).copy(desktopMode = enabled))
+        }
+        // <-- KANSHO
         applyDesktop(enabled, reload = true)
     }
 
@@ -168,20 +185,34 @@ class BrowserTab(
             else -> (SEARCH_ENGINES[KanshoBrowser.store.searchEngine] ?: SEARCH_ENGINES.getValue("duckduckgo")).second + Uri.encode(text)
             // <-- KANSHO
         }
+        // KANSHO -->
+        requested = target
+        // <-- KANSHO
         session.loadUri(target)
     }
 
+    // KANSHO -->
+    /** DownloadManager only takes http(s); a blob: or data: link used to throw out of the Gecko callback. */
     fun download(uri: String, disposition: String? = null, mime: String? = null) {
-        val name = android.webkit.URLUtil.guessFileName(uri, disposition, mime)
-        val request = DownloadManager.Request(Uri.parse(uri))
-            .setTitle(name)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-        mime?.let { request.setMimeType(it) }
-        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        if (!isDownloadable(uri)) return
+        runCatching {
+            val name = android.webkit.URLUtil.guessFileName(uri, disposition, mime)
+            val request = DownloadManager.Request(Uri.parse(uri))
+                .setTitle(name)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            mime?.let { request.setMimeType(it) }
+            (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        }
     }
+    // <-- KANSHO
 
     fun close() {
         session.close()
     }
 }
+
+// KANSHO -->
+internal fun isDownloadable(uri: String): Boolean =
+    uri.startsWith("http://", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)
+// <-- KANSHO

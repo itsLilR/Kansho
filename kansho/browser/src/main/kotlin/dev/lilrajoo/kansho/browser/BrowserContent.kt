@@ -104,6 +104,11 @@ object BrowserHolder {
     // <-- KANSHO
     var privateUnlocked by mutableStateOf(false)
     var nextId = 1L
+
+    // KANSHO -->
+    /** Set once the tabs saved before the app was killed have been brought back (or skipped). */
+    var tabsRestored = false
+    // <-- KANSHO
     var lastKey = 0L
 
     /** A page another screen wants shown (e.g. a website source in Live view); the Browser tab opens it. */
@@ -112,6 +117,10 @@ object BrowserHolder {
         openRequest = System.nanoTime() to url
     }
 }
+// <-- KANSHO
+
+// KANSHO -->
+private const val MAX_RESTORED_TABS = 6
 // <-- KANSHO
 
 private enum class Panel { None, Tabs, Settings, Bookmarks, History, SiteSettings }
@@ -146,9 +155,29 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     LaunchedEffect(tabs.isEmpty()) {
         if (tabs.isEmpty()) {
             if (openKey != 0L) h.lastKey = openKey
-            newTab(startUrl)
+            // KANSHO -->
+            val saved = if (startUrl == null && !h.tabsRestored) KanshoBrowser.store.openTabs.take(MAX_RESTORED_TABS) else emptyList()
+            val selected = KanshoBrowser.store.selectedTab
+            h.tabsRestored = true
+            if (saved.isEmpty()) {
+                newTab(startUrl)
+            } else {
+                saved.forEach { newTab(it, select = false) }
+                current = tabs.getOrNull(selected) ?: tabs.last()
+            }
+            // <-- KANSHO
         }
     }
+    // KANSHO -->
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow {
+            val normal = tabs.filter { !it.private }
+                .map { it to it.url.ifEmpty { it.requested } }
+                .filter { it.second.startsWith("http") }
+            normal.map { it.second } to normal.indexOfFirst { it.first === current }.coerceAtLeast(0)
+        }.collect { (urls, selected) -> if (h.tabsRestored) KanshoBrowser.store.saveTabs(urls, selected) }
+    }
+    // <-- KANSHO
     // Opening a specific page from elsewhere (e.g. a website source in Live view) uses a new tab.
     LaunchedEffect(openKey) {
         if (openKey != 0L && startUrl != null && h.lastKey != openKey) {
