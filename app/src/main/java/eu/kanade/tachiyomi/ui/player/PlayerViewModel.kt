@@ -1817,6 +1817,7 @@ class PlayerViewModel @JvmOverloads constructor(
         getHosterVideoLinksJob?.cancel()
         getHosterVideoLinksJob = viewModelScope.launchIO {
             // KANSHO -->
+            dev.lilrajoo.kansho.servers.ServerPreferences.activeSource = source.id
             dev.lilrajoo.kansho.servers.ServerPreferences.active = anime?.let { a ->
                 runCatching { serverPrefs.ranking(source.id, a.id) }.getOrNull()
             }
