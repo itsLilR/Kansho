@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.12.1-blue)
+![Status](https://img.shields.io/badge/version-0.13.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -80,12 +80,12 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 ### 2.0.1: Features
 - [ ] First stable release: version 2.0.1 once the phone test pass is clean
 
-- [ ] Continue Watching row at the top of Library: shows you're partway through, with progress; one tap resumes
-- [ ] New-episode alerts per show: a bell on each show's page, so only the ones you pick notify you
-- [ ] Skip intro for any show: mark the opening once, then a Skip button appears for every episode (AniSkip still used for anime)
+- [x] Continue Watching row at the top of Library: shows you're partway through, with progress; one tap resumes
+- [x] New-episode alerts per show: a bell on each show's page, so only the ones you pick notify you
+- [x] Skip intro for any show: mark the opening once, then a Skip button appears for every episode (AniSkip still used for anime)
 
 ### 2.0.1: Improvements
-- [ ] Automatic backups keep the last 5 and Settings shows when the last one ran
+- [x] Automatic backups keep the last 5 and Settings shows when the last one ran
 - [ ] Faster in-app updates through Android's own installer (in 0.12.1, to confirm on the phone)
 - [ ] Polish from the phone test pass: layout, wording and anything that feels off
 
@@ -94,6 +94,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **0.13.0:** Continue Watching row in Library; per-show new-episode alerts (bell); skip intro/outro for any show; automatic backups keep the last 5 and show when the last one ran
 - **0.12.1:** Update now opens Android's own installer, which installs in seconds instead of minutes
 - **0.12.0:** Updates and History share one tab (tap it again to resume); four Library tabs: Anime, Anime movies, TV shows, Movies
 - **0.11.0:** update screen shows download progress, then Update now; Cancel really stops the download; faster installs; edit profiles; server list suggests a site's servers
