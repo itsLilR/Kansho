@@ -22,6 +22,9 @@ Priority order. Each item: implement, back up the phone, install, test, release.
 11. **What's coming screen:** grouped by the README's `###` headings with bullets; no stale cache.
 12. **Popular / Latest / Trending filters that work on websites** (site's own pages, else TMDB lists matched to the site).
 
+## New
+12b. **Better "Updates" home-screen widget:** Anikku's existing widget feels plain. Make a Kanshō Glance widget: a compact list/grid of shows with new episodes (poster, title, "Ep 7 new", time ago), tap opens the episode/details; a header with count and refresh; sizes 2×2 (count + top 2 posters), 4×2 (row of posters with badges), 4×4 (list). Material You colours that follow the app theme. Replace or sit beside the old one.
+
 ## Improvements (paused sessions — resume after the above)
 13. **Modern browser look** (`claude/browser-modern-*`): tab switcher, slim top bar, toolbars hide on scroll; library live view; episode-progress card. Coordinate with #2–#6, which touch the same `:kansho:browser` files: do #2–#6 in THIS session.
 14. **Safer migration + Items per row** (`claude/migration-grid-*`).

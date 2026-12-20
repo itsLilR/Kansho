@@ -85,6 +85,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [ ] **Clean titles:** no "- SiteName" endings on website titles
 - [ ] **What's coming:** grouped by Fixes / Features / Improvements
 - [ ] **Popular / Latest / Trending** filters that work on websites
+- [ ] **Updates widget:** glance at new episodes from your home screen
 
 ### Improvements
 - [ ] **Modern browser:** tab switcher, slim top bar, toolbars that hide on scroll, episode-progress card on live sites
