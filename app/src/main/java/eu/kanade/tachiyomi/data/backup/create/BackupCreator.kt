@@ -83,7 +83,7 @@ class BackupCreator(
                 dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
                     .orEmpty()
                     .sortedByDescending { it.name }
-                    .drop(MAX_AUTO_BACKUPS - 1)
+                    .drop(Injekt.get<BackupPreferences>().maxAutoBackups().get().coerceAtLeast(1) - 1) // KANSHO max auto backups
                     .forEach { it.delete() }
 
                 // Create new file to place backup
@@ -234,9 +234,6 @@ class BackupCreator(
     }
 
     companion object {
-        // KANSHO --> keep the last 5
-        private const val MAX_AUTO_BACKUPS: Int = 5
-        // <-- KANSHO
         private val FILENAME_REGEX = """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}.tachibk""".toRegex()
 
         fun getFilename(): String {
