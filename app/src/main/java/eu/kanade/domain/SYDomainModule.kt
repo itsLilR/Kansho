@@ -115,7 +115,7 @@ class SYDomainModule : InjektModule {
         addFactory { ReorderFeed(get()) }
         // KMK <--
 
-        addSingletonFactory<CustomMangaRepository> { CustomMangaRepositoryImpl(get<Application>()) }
+        addSingletonFactory<CustomMangaRepository> { CustomMangaRepositoryImpl(get<Application>(), /* KANSHO */ get<dev.lilrajoo.kansho.profile.ProfileStore>().suffix) }
         addFactory { GetCustomMangaInfo(get()) }
         addFactory { SetCustomMangaInfo(get()) }
     }

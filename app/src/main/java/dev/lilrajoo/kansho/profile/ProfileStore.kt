@@ -58,6 +58,16 @@ class ProfileStore(private val prefs: SharedPreferences) {
         }
     }
 
+    /** Removes the files a deleted profile left behind: custom covers/backgrounds and its edits file. */
+    fun deleteFiles(context: Context, id: String) {
+        if (id == DEFAULT_ID || id == activeId) return
+        listOf("covers/custom_$id", "backgrounds/custom_$id").forEach { dir ->
+            runCatching { context.getExternalFilesDir(dir)?.deleteRecursively() }
+            runCatching { java.io.File(context.filesDir, dir).deleteRecursively() }
+        }
+        runCatching { java.io.File(context.getExternalFilesDir(null), "edits_$id.json").delete() }
+    }
+
     /** Saves the active id; returns false if [id] is unknown or already active. */
     fun setActive(id: String): Boolean {
         if (id == activeId || profiles().none { it.id == id }) return false
