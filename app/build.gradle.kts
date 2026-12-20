@@ -26,10 +26,14 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.anikku"
+        // KANSHO -->
+        applicationId = "dev.lilrajoo.kansho"
+        // <-- KANSHO
 
-        versionCode = 8
-        versionName = "0.2.0"
+        // KANSHO -->
+        versionCode = 1
+        versionName = "0.1.0"
+        // <-- KANSHO
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
