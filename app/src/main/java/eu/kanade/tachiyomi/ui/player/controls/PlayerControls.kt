@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.core.graphics.toColorInt
+import dev.lilrajoo.kansho.skipintro.IntroTimesSection
 import eu.kanade.presentation.theme.playerRippleConfiguration
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.DebandSettings
@@ -510,7 +511,11 @@ fun PlayerControls(
                     )
                 }
                 // Bottom right controls
-                val skipIntroButton by viewModel.skipIntroText.collectAsState()
+                // KANSHO -->
+                val aniSkipButton by viewModel.skipIntroText.collectAsState()
+                val manualSkipButton by viewModel.manualSkipText.collectAsState(null)
+                val skipIntroButton = aniSkipButton ?: manualSkipButton
+                // <-- KANSHO
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
@@ -536,7 +541,9 @@ fun PlayerControls(
                         customButton = customButton,
                         customButtonTitle = customButtonTitle,
                         skipIntroButton = skipIntroButton,
-                        onPressSkipIntroButton = viewModel::onSkipIntro,
+                        // KANSHO -->
+                        onPressSkipIntroButton = if (aniSkipButton != null) viewModel::onSkipIntro else viewModel::onManualSkip,
+                        // <-- KANSHO
                         isPipAvailable = activity.isPipSupportedAndEnabled,
                         onPipClick = {
                             if (!viewModel.isLoadingEpisode.value) {
@@ -632,6 +639,9 @@ fun PlayerControls(
 
         PlayerSheets(
             sheetShown = sheetShown,
+            // KANSHO -->
+            moreExtra = { IntroTimesSection(viewModel) },
+            // <-- KANSHO
             subtitles = subtitles.toImmutableList(),
             onAddSubtitle = viewModel::addSubtitle,
             onSelectSubtitle = viewModel::userSelectSub, // KANSHO

@@ -89,6 +89,9 @@ fun MoreSheet(
     onEnterFiltersPanel: () -> Unit,
     customButtons: ImmutableList<CustomButton>,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    extra: @Composable () -> Unit = {},
+    // <-- KANSHO
 ) {
     PlayerSheet(
         onDismissRequest = onDismissRequest,
@@ -224,6 +227,9 @@ fun MoreSheet(
                     }
                 }
             }
+            // KANSHO -->
+            extra()
+            // <-- KANSHO
             Text(text = stringResource(AYMR.strings.pref_audio_channels))
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),

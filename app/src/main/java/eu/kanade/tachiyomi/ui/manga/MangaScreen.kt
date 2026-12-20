@@ -390,6 +390,13 @@ class MangaScreen(
             onSkipIntroClicked = screenModel::showAnimeSkipIntroDialog.takeIf {
                 successState.manga.favorite /* AY --> */ && successState.manga.fetchType == FetchType.Episodes /* <-- AY */
             },
+            // KANSHO -->
+            onClearIntroTimes = {
+                uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.skipintro.SkipIntroPreferences>().clear(successState.manga.id)
+                context.toast(dev.lilrajoo.kansho.i18n.KSR.strings.skip_cleared)
+                Unit
+            }.takeIf { successState.manga.favorite && successState.manga.fetchType == FetchType.Episodes },
+            // <-- KANSHO
             // SY -->
             onEditInfoClicked = screenModel::showEditMangaInfoDialog,
             // KANSHO -->

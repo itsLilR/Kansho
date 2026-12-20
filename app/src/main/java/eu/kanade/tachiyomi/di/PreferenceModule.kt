@@ -52,6 +52,7 @@ class PreferenceModule(val app: Application) : InjektModule {
         // KANSHO -->
         addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbPreferences(get()) }
         addSingletonFactory { dev.lilrajoo.kansho.servers.ServerPreferences(get(), get()) }
+        addSingletonFactory { dev.lilrajoo.kansho.skipintro.SkipIntroPreferences(get()) }
         // <-- KANSHO
         addSingletonFactory {
             SecurityPreferences(get())

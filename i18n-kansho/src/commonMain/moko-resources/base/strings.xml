@@ -176,4 +176,18 @@
     <string name="notify_for_bell">Only shows with the bell on</string>
     <string name="alerts_on">Alerts on</string>
     <string name="alerts_off">Alerts off</string>
+    <!-- KANSHO start -->
+    <string name="skip_intro_title">Intro and outro</string>
+    <string name="skip_mark_intro_start">Mark intro start</string>
+    <string name="skip_mark_intro_end">Mark intro end</string>
+    <string name="skip_mark_outro_start">Mark outro start</string>
+    <string name="skip_mark_outro_end">Mark outro end</string>
+    <string name="skip_marked">Saved %1$s for this show</string>
+    <string name="skip_auto">Skip automatically</string>
+    <string name="skip_button_intro">Skip intro</string>
+    <string name="skip_button_outro">Skip outro</string>
+    <string name="skip_clear">Clear intro times</string>
+    <string name="skip_cleared">Intro times cleared</string>
+    <string name="skip_end_before_start">The end has to come after the start</string>
+    <!-- KANSHO end -->
 </resources>

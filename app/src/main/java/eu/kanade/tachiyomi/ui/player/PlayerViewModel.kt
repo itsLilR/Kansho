@@ -24,12 +24,19 @@ package eu.kanade.tachiyomi.ui.player
 
 import android.app.Application
 import android.net.Uri
+import android.text.format.DateUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
+import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.skipintro.IntroTimes
+import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
+import dev.lilrajoo.kansho.skipintro.SkipKind
+import dev.lilrajoo.kansho.skipintro.SkipPicker
+import dev.lilrajoo.kansho.skipintro.SkipWindow
 import eu.kanade.domain.anime.interactor.GetSeriesLanguage
 import eu.kanade.domain.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.anime.interactor.SetSeriesLanguage
@@ -893,6 +900,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun addTimestamps(timestamps: List<TimeStamp>) {
         if (timestamps.isEmpty()) return
+        // KANSHO -->
+        aniSkipApplied = true
+        // <-- KANSHO
         val current = (
             mpv.getPropertyNode("chapter-list")
                 ?.toObject<List<ChapterNode>>(json) ?: emptyList()
@@ -2190,6 +2200,9 @@ class PlayerViewModel @JvmOverloads constructor(
         if (episodeId == -1L) return
         val dur = duration ?: return
         if (dur == 0) return
+        // KANSHO -->
+        checkManualSkip(position.toInt())
+        // <-- KANSHO
 
         // Set netflix-style timeout
         netflixTimeout.value?.let {
@@ -2659,6 +2672,83 @@ class PlayerViewModel @JvmOverloads constructor(
     private val netflixStyle = playerPreferences.enableNetflixStyleIntroSkip().get()
 
     private val defaultWaitingTime = playerPreferences.waitingTimeIntroSkip().get()
+
+    // KANSHO -->
+    private val skipIntroPrefs: SkipIntroPreferences = Injekt.get()
+    private var aniSkipApplied = false
+    private val autoSkipped = mutableSetOf<SkipKind>()
+
+    private val _introTimes = MutableStateFlow(IntroTimes())
+    val introTimes = _introTimes.asStateFlow()
+
+    private val manualSkipWindow = MutableStateFlow<SkipWindow?>(null)
+
+    /** The label of the manual skip button, or null when none is due. AniSkip's own button comes first. */
+    val manualSkipText = manualSkipWindow.map { w ->
+        w?.let {
+            context.applicationContext.stringResource(
+                if (it.kind == SkipKind.Intro) KSR.strings.skip_button_intro else KSR.strings.skip_button_outro,
+            )
+        }
+    }
+
+    /** Called once per file load, before AniSkip is asked. */
+    fun loadIntroTimes() {
+        aniSkipApplied = false
+        autoSkipped.clear()
+        manualSkipWindow.value = null
+        _introTimes.value = anime?.let { skipIntroPrefs.get(it.id) } ?: IntroTimes()
+    }
+
+    fun markIntro(kind: SkipKind, start: Boolean) {
+        val id = anime?.id ?: return
+        val now = pos ?: return
+        val cur = skipIntroPrefs.get(id)
+        val (s, e) = if (kind == SkipKind.Intro) cur.introStart to cur.introEnd else cur.outroStart to cur.outroEnd
+        val newStart = if (start) now else s
+        val newEnd = if (start) e else now
+        if (newStart != null && newEnd != null && newEnd <= newStart) {
+            eventChannel.trySend(
+                Event.ShowToastString(context.applicationContext.stringResource(KSR.strings.skip_end_before_start)),
+            )
+            return
+        }
+        _introTimes.value = skipIntroPrefs.update(id) {
+            if (kind == SkipKind.Intro) it.copy(introStart = newStart, introEnd = newEnd) else it.copy(outroStart = newStart, outroEnd = newEnd)
+        }
+        eventChannel.trySend(
+            Event.ShowToastString(
+                context.applicationContext.stringResource(KSR.strings.skip_marked, DateUtils.formatElapsedTime(now.toLong())),
+            ),
+        )
+    }
+
+    fun setAutoSkipIntro(enabled: Boolean) {
+        val id = anime?.id ?: return
+        _introTimes.value = skipIntroPrefs.update(id) { it.copy(auto = enabled) }
+    }
+
+    fun onManualSkip() {
+        val window = manualSkipWindow.value ?: return
+        manualSkipWindow.value = null
+        seekTo(window.end)
+    }
+
+    private fun checkManualSkip(position: Int) {
+        // AniSkip results win whenever they are present.
+        if (aniSkipApplied) {
+            manualSkipWindow.value = null
+            return
+        }
+        val window = SkipPicker.pick(_introTimes.value, position)
+        if (window != null && _introTimes.value.auto) {
+            if (autoSkipped.add(window.kind)) seekTo(window.end)
+            manualSkipWindow.value = null
+        } else {
+            manualSkipWindow.value = window
+        }
+    }
+    // <-- KANSHO
 
     fun onChapterChanged(chapterIndex: Int?) {
         if (chapterIndex == null) return
