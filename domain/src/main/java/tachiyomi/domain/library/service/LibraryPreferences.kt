@@ -39,7 +39,9 @@ class LibraryPreferences(
     fun landscapeColumns() = preferenceStore.getInt("pref_animelib_columns_landscape_key", 0)
 
     fun lastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
-    fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 0)
+    // KANSHO --> default 12 h
+    fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 12)
+    // <-- KANSHO
 
     // KMK -->
     fun showUpdatingProgressBanner() = preferenceStore.getBoolean(
