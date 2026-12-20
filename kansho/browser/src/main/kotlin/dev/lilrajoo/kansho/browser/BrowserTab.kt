@@ -179,7 +179,10 @@ class BrowserTab(
         val text = input.trim()
         if (text.isEmpty()) return
         val target = when {
-            text.startsWith("http://") || text.startsWith("https://") || text.startsWith("about:") -> text
+            // KANSHO -->
+            // moz-extension: pages (the uBlock dashboard) were turned into "https://moz-extension://..." and went nowhere.
+            text.startsWith("http://") || text.startsWith("https://") || text.startsWith("about:") || text.startsWith("moz-extension:") -> text
+            // <-- KANSHO
             "." in text && " " !in text -> "https://$text"
             // KANSHO -->
             else -> (SEARCH_ENGINES[KanshoBrowser.store.searchEngine] ?: SEARCH_ENGINES.getValue("duckduckgo")).second + Uri.encode(text)
