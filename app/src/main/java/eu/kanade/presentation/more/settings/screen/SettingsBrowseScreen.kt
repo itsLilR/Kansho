@@ -49,7 +49,6 @@ object SettingsBrowseScreen : SearchableSettings {
 
         // SY -->
         val scope = rememberCoroutineScope()
-        val hideFeedTab by remember { Injekt.get<UiPreferences>().hideFeedTab().asState(scope) }
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
         // SY <--
         // KMK -->
@@ -115,16 +114,7 @@ object SettingsBrowseScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(SYMR.strings.feed),
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = uiPreferences.hideFeedTab(),
-                        title = stringResource(SYMR.strings.pref_hide_feed),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = uiPreferences.feedTabInFront(),
-                        title = stringResource(SYMR.strings.pref_feed_position),
-                        subtitle = stringResource(SYMR.strings.pref_feed_position_summery),
-                        enabled = hideFeedTab.not(),
-                    ),
+                    // KANSHO: the Feed tab is gone, so its hide/position switches are too.
                     // KMK -->
                     Preference.PreferenceItem.SwitchPreference(
                         preference = sourcePreferences.hideInLibraryFeedItems(),

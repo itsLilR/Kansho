@@ -52,3 +52,44 @@ fun Screen.migrateSourceTab(): TabContent {
         },
     )
 }
+
+// KANSHO -->
+/** Migration as its own screen, opened from Browse's overflow menu. */
+class MigrateSourcesScreen : eu.kanade.presentation.util.Screen() {
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val screenModel = rememberScreenModel { MigrateSourceScreenModel() }
+        val state by screenModel.state.collectAsState()
+        val uriHandler = LocalUriHandler.current
+        tachiyomi.presentation.core.components.material.Scaffold(
+            topBar = {
+                eu.kanade.presentation.components.AppBar(
+                    title = stringResource(MR.strings.label_migration),
+                    navigateUp = { navigator.pop() },
+                    actions = {
+                        eu.kanade.presentation.components.AppBarActions(
+                            persistentListOf(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.migration_help_guide),
+                                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    onClick = { uriHandler.openUri("https://anikku-app.github.io/docs/guides/source-migration") },
+                                ),
+                            ),
+                        )
+                    },
+                )
+            },
+        ) { contentPadding ->
+            MigrateSourceScreen(
+                state = state,
+                contentPadding = contentPadding,
+                onClickItem = { source -> navigator.push(MigrateMangaScreen(source.id)) },
+                onToggleSortingDirection = screenModel::toggleSortingDirection,
+                onToggleSortingMode = screenModel::toggleSortingMode,
+                onChangeSearchQuery = screenModel::search,
+            )
+        }
+    }
+}
+// <-- KANSHO

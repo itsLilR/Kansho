@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -64,6 +65,9 @@ fun SourcesScreen(
     onClickItem: (Source, Listing) -> Unit,
     onClickPin: (Source) -> Unit,
     onLongClickItem: (Source) -> Unit,
+    // KANSHO -->
+    onAddSite: (() -> Unit)? = null,
+    // <-- KANSHO
     // KMK -->
     @Suppress("UNUSED_PARAMETER") modifier: Modifier = Modifier,
     onChangeSearchQuery: (String?) -> Unit,
@@ -98,8 +102,32 @@ fun SourcesScreen(
                 contentPadding = PaddingValues(top = searchBoxHeight),
                 // KMK <--
             ) {
+                // KANSHO -->
+                if (onAddSite != null) {
+                    item(key = "kansho-add-site", contentType = "add-site") { AddSiteRow(onAddSite) }
+                }
+                // <-- KANSHO
                 state.items.forEach { model ->
                     when (model) {
+                        // KANSHO -->
+                        is SourceUiModel.Section -> {
+                            stickyHeader(
+                                key = "$STICKY_HEADER_KEY_PREFIX-section-${model.pinned}",
+                                contentType = "header",
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (model.pinned) dev.lilrajoo.kansho.i18n.KSR.strings.sources_pinned else dev.lilrajoo.kansho.i18n.KSR.strings.sources_all,
+                                    ),
+                                    modifier = Modifier
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
+                                    style = MaterialTheme.typography.header,
+                                )
+                            }
+                        }
+                        // <-- KANSHO
                         is SourceUiModel.Header -> {
                             stickyHeader(
                                 key = "$STICKY_HEADER_KEY_PREFIX-header-${model.hashCode()}",
@@ -127,8 +155,12 @@ fun SourcesScreen(
                                     source = model.source,
                                     // SY -->
                                     showLatest = state.showLatest,
-                                    showPin = state.showPin,
+                                    showPin = state.showPin && !state.mySources, // KANSHO: long-press pins in My sources
                                     // SY <--
+                                    // KANSHO -->
+                                    lastUsed = state.lastUsed[model.source.id],
+                                    mySources = state.mySources,
+                                    // <-- KANSHO
                                     onClickItem = onClickItem,
                                     onLongClickItem = onLongClickItem,
                                     onClickPin = onClickPin,
@@ -195,12 +227,23 @@ private fun SourceItem(
     onLongClickItem: (Source) -> Unit,
     onClickPin: (Source) -> Unit,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    lastUsed: Long? = null,
+    mySources: Boolean = false,
+    // <-- KANSHO
 ) {
     BaseSourceItem(
         modifier = modifier,
         source = source,
         onClickItem = { onClickItem(source, Listing.Popular) },
         onLongClickItem = { onLongClickItem(source) },
+        // KANSHO -->
+        content = if (mySources) {
+            { s, _, _ -> MySourceText(s, lastUsed) }
+        } else {
+            defaultSourceContent
+        },
+        // <-- KANSHO
         action = {
             if (source.supportsLatest /* SY --> */ && showLatest /* SY <-- */) {
                 TextButton(onClick = { onClickItem(source, Listing.Latest) }) {
@@ -334,6 +377,10 @@ fun SourceOptionsDialog(
 }
 
 sealed interface SourceUiModel {
+    // KANSHO -->
+    /** A header of the flat My sources list. */
+    data class Section(val pinned: Boolean) : SourceUiModel
+    // <-- KANSHO
     data class Item(val source: Source) : SourceUiModel
     data class Header(val language: String, val isCategory: Boolean) : SourceUiModel
 }
@@ -379,3 +426,47 @@ fun SourceCategoriesDialog(
     )
 }
 // SY <--
+
+// KANSHO -->
+/** The default text block of a source row (name, language, flags). */
+private val defaultSourceContent = eu.kanade.presentation.browse.components.defaultSourceContent
+
+@Composable
+private fun AddSiteRow(onClick: () -> Unit) {
+    androidx.compose.material3.ListItem(
+        headlineContent = { Text(stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.source_add_site)) },
+        supportingContent = { Text(stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.source_add_site_summary)) },
+        leadingContent = { Icon(Icons.Outlined.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** Name, then a small "Site" or language tag and when the source was last used. */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.MySourceText(source: Source, lastUsed: Long?) {
+    val context = LocalContext.current
+    val tag = if (source.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG) {
+        stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.source_tag_site)
+    } else {
+        LocaleHelper.getSourceDisplayName(source.lang, context)
+    }
+    val whenUsed = lastUsed?.let {
+        android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    Column(Modifier.padding(horizontal = MaterialTheme.padding.medium).weight(1f)) {
+        Text(
+            text = source.name + (source.installedExtension?.let { e -> " (${e.name})".takeIf { e.name != source.name } } ?: ""),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = listOfNotNull(tag, whenUsed).joinToString(" · "),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+// <-- KANSHO

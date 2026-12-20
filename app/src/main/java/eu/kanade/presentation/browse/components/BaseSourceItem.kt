@@ -49,6 +49,10 @@ private val defaultIcon: @Composable RowScope.(Source) -> Unit = { source ->
     SourceIcon(source = source)
 }
 
+// KANSHO -->
+internal val defaultSourceContent get() = defaultContent
+// <-- KANSHO
+
 private val defaultContent: @Composable RowScope.(
     Source,
     String?,
