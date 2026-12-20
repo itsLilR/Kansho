@@ -95,12 +95,10 @@ class AppUpdateChecker(
 
 val GITHUB_REPO: String by lazy { getGithubRepo() }
 
-fun getGithubRepo(peekIntoPreview: Boolean = false): String =
-    if (isPreviewBuildType || peekIntoPreview) {
-        "komikku-app/anikku-preview"
-    } else {
-        "komikku-app/anikku"
-    }
+// KANSHO --> release notes ("What's new" / "What's coming") come from Kanshō's own releases
+@Suppress("UNUSED_PARAMETER")
+fun getGithubRepo(peekIntoPreview: Boolean = false): String = "lilrajoo/Kansho"
+// <-- KANSHO
 
 val RELEASE_TAG: String by lazy { getReleaseTag() }
 
