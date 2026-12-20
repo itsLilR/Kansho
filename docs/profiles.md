@@ -25,5 +25,4 @@ Swapping the database driver and every cached singleton is cross-cutting (DI, wo
 - The database name is read when the process starts; switching saves the new id and restarts the app (alarm + exit), so no singleton ever points at the wrong database and background workers always use the active profile.
 - Per-profile: library, progress, categories, collections, ratings, TMDB data, custom covers/backgrounds (folder suffix). Shared across profiles: app settings, preferences, tracker logins, downloads, extensions, the TMDB key.
 - Backups and restores operate on the active profile's database, so they keep working unchanged.
-- UI: More > profile row opens a dialog to switch, create (name + emoji avatar) and delete profiles. Renaming and editing an avatar after creation are not in the UI yet (`ProfileStore.update` exists).
-- Not covered by tests: the store needs an Android context; verify on a device (create, switch, add a show, switch back, restore a backup).
+- UI: More > profile row opens a dialog to switch, create, edit (name and emoji avatar) and delete profiles.
