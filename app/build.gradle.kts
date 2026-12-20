@@ -26,8 +26,8 @@ android {
         // <-- KANSHO
 
         // KANSHO -->
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.3.0"
         // <-- KANSHO
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
@@ -115,6 +115,9 @@ android {
 
     packaging {
         jniLibs {
+            // KANSHO --> compress native libs (GeckoView's libxul is ~150 MB uncompressed)
+            useLegacyPackaging = true
+            // <-- KANSHO
             keepDebugSymbols += listOf(
                 "libandroidx.graphics.path",
                 "libarchive-jni",

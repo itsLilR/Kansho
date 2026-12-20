@@ -27,7 +27,7 @@ Last updated: 2026-12-20
 - [ ] Merge PR #1 into `main`
 
 ## Handoff to the local session (read first)
-- Working branch: `claude/trusting-noether-2z43mu` (no `main` yet; ask the user before creating one).
+- Working branch: `kansho` (no `main` yet; ask the user before creating one).
 - Add the upstream remote after cloning: `git remote add upstream https://github.com/komikku-app/anikku` then `git fetch upstream`.
 - Upstream `CLAUDE.md` / `AGENTS.md` describe Anikku's build; Kanshō rules are in `ARCHITECTURE.md` (§5 upstream strategy, §7 testing etiquette).
 - User preferences: brief explanations; explain each feature, list files, build, fix errors, give phone test steps, and wait for approval before major stages. Never claim untested things work.

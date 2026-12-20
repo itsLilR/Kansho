@@ -194,30 +194,9 @@ class AboutScreen : Screen() {
                                     )
                                 }
                             },
-                            onPreferenceClick = {
-                                if (!isCheckingWhatsComing) {
-                                    scope.launch {
-                                        isCheckingWhatsComing = true
-
-                                        checkVersion(
-                                            context = context,
-                                            onAvailableUpdate = { result ->
-                                                val updateScreen = ComingUpdatesScreen(
-                                                    versionName = result.release.version,
-                                                    changelogInfo = result.release.info,
-                                                    releaseLink = result.release.releaseLink,
-                                                    downloadLink = result.release.downloadLink,
-                                                )
-                                                navigator.push(updateScreen)
-                                            },
-                                            onFinish = {
-                                                isCheckingWhatsComing = false
-                                            },
-                                            peekIntoPreview = true,
-                                        )
-                                    }
-                                }
-                            },
+                            // KANSHO --> roadmap from the README, top priority first
+                            onPreferenceClick = { navigator.push(eu.kanade.tachiyomi.ui.more.KanshoRoadmapScreen()) },
+                            // <-- KANSHO
                         )
                     }
                 }

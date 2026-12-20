@@ -66,8 +66,10 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 - [x] **Planning:** requirements, test-site checklist, architecture (fork of Anikku)
 - [x] **M0 Fork & build:** rebrand to Kanshō, your defaults, Kanshō icons, Firebase removed, signed releases 0.1.0–0.1.3
-- [ ] **M1 Look:** Routines themes, Home tab with Continue Watching, Recently Added, Favourites and Recommendations rows
-- [ ] **M2 Browser:** GeckoView browser tab with uBlock Origin, tabs, bookmarks, history, downloads, pop-up control, "Play in Kanshō" and "Save to library"
+- [x] **M1 Look:** Routines themes, Home tab with Continue Watching, Recently Added, Favourites and Recommendations rows
+- [x] **M2 Browser:** GeckoView browser tab with uBlock Origin, tabs, bookmarks, history, downloads, pop-up control, "Play in Kanshō" and "Save to library"
+- [ ] **M2 follow-ups:** "Play in Kanshō" inside Kanshō's own player, Cloudflare pass reused by sources
+- [ ] **English-only:** drop other languages to shrink the app
 - [ ] **M3 Website sources:** add TV and movie sites by URL with automatic detection and teach-once
 - [ ] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
 
