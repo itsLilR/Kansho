@@ -1,0 +1,165 @@
+package dev.lilrajoo.kansho.websource
+
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.AnimesPage
+import eu.kanade.tachiyomi.animesource.model.FetchType
+import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.network.GET
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.jsoup.Jsoup
+import java.util.concurrent.ConcurrentHashMap
+
+// KANSHO -->
+/**
+ * One built-in source class that speaks the extension API, configured per site by [SiteConfig].
+ * Because it is an ordinary [AnimeHttpSource], library, search, feeds, history and backups work unchanged.
+ */
+class WebSource(
+    val config: SiteConfig,
+    private val httpClient: OkHttpClient,
+) : AnimeHttpSource() {
+
+    override val name: String = config.name
+    override val lang: String = WEBSITE_LANG
+    override val baseUrl: String = config.baseUrl
+    override val supportsLatest: Boolean = false
+    override val id: Long = config.id
+    override val client: OkHttpClient get() = httpClient
+
+    /** Next-page URLs discovered while paging: "key#page" → url. Paging is sequential, so this is enough. */
+    private val nextPages = ConcurrentHashMap<String, String>()
+
+    private fun requestFor(url: String): Request = GET(url, headers)
+
+    private suspend fun load(url: String): org.jsoup.nodes.Document {
+        client.newCall(requestFor(url)).execute().use { resp ->
+            val body = resp.body.string()
+            if (PageAnalyzer.looksBlocked(resp.code, body)) {
+                throw WebSourceException("${config.name} shows a bot check. Open it in the browser, pass the check yourself, then try again.")
+            }
+            if (!resp.isSuccessful) throw WebSourceException("${config.name} answered HTTP ${resp.code}")
+            return Jsoup.parse(body, resp.request.url.toString())
+        }
+    }
+
+    private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null): AnimesPage {
+        val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
+        val doc = load(url)
+        val next = PageAnalyzer.nextPageUrl(doc)
+        if (next != null && next != url) nextPages["$key#${page + 1}"] = next
+        var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
+        if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
+        return AnimesPage(
+            cards.map { c -> SAnime.create().apply { this.url = c.url; title = c.title; thumbnail_url = c.thumbnail } },
+            next != null && next != url,
+        )
+    }
+
+    override suspend fun getPopularAnime(page: Int): AnimesPage = listingPage("popular", page, config.listingUrl)
+
+    override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage {
+        val tpl = config.searchTemplate
+            ?: return listingPage("filter:$query", page, config.listingUrl, filterQuery = query)
+        val url = PageAnalyzer.fillTemplate(tpl, query).let { if (it.startsWith("http")) it else baseUrl + it }
+        return listingPage("search:$query", page, url)
+    }
+
+    override suspend fun getLatestUpdates(page: Int): AnimesPage = getPopularAnime(page)
+
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
+        val doc = load(anime.url)
+        val meta = PageAnalyzer.pageMeta(doc)
+        return anime.copy().apply {
+            meta.title?.let { title = it.take(200) }
+            description = meta.description
+            meta.image?.let { thumbnail_url = it }
+            genre = meta.genres.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            status = SAnime.UNKNOWN
+            fetch_type = FetchType.Episodes
+            initialized = true
+        }
+    }
+
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
+        val doc = load(anime.url)
+        val eps = PageAnalyzer.detectEpisodes(doc)
+        if (eps.isEmpty()) {
+            // A movie or single video: the page itself is the one episode.
+            return listOf(
+                SEpisode.create().apply {
+                    url = anime.url
+                    name = PageAnalyzer.pageMeta(doc).title ?: anime.title
+                    episode_number = 1f
+                },
+            )
+        }
+        return eps.map { e ->
+            SEpisode.create().apply {
+                url = e.url
+                name = e.name
+                episode_number = e.number
+            }
+        }
+    }
+
+    override suspend fun getSeasonList(anime: SAnime): List<SAnime> = emptyList()
+
+    override suspend fun getVideoList(episode: SEpisode): List<Video> {
+        val url = episode.url
+        client.newCall(requestFor(url)).execute().use { resp ->
+            val body = resp.body.string()
+            if (PageAnalyzer.looksBlocked(resp.code, body)) {
+                throw WebSourceException("${config.name} shows a bot check. Open it in the browser and pass it yourself.")
+            }
+            if (PageAnalyzer.looksDrmProtected(body)) {
+                throw WebSourceException("This video is DRM-protected. Kanshō can't play it; use the site's own player in the browser.")
+            }
+            val doc = Jsoup.parse(body, resp.request.url.toString())
+            val playHeaders = Headers.Builder().addAll(headers).add("Referer", url).build()
+            val direct = PageAnalyzer.detectVideos(doc, body).filter { it.kind != VideoKind.EMBED }
+            if (direct.isEmpty()) {
+                throw WebSourceException("No directly playable video found on this page. Open it in the browser to watch it there.")
+            }
+            return direct.mapIndexed { i, v ->
+                Video(
+                    videoUrl = v.url,
+                    videoTitle = listOf(v.kind.name, v.label).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Video ${i + 1}" },
+                    headers = playHeaders,
+                    preferred = i == 0,
+                    initialized = true,
+                )
+            }
+        }
+    }
+
+    // The request/parse pairs below are only used by the RxJava fallbacks, which this source overrides above.
+    override fun popularAnimeRequest(page: Int): Request = requestFor(config.listingUrl)
+    override fun popularAnimeParse(response: Response): AnimesPage = throw UnsupportedOperationException()
+    override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request = requestFor(config.listingUrl)
+    override fun searchAnimeParse(response: Response): AnimesPage = throw UnsupportedOperationException()
+    override fun latestUpdatesRequest(page: Int): Request = requestFor(config.listingUrl)
+    override fun latestUpdatesParse(response: Response): AnimesPage = throw UnsupportedOperationException()
+    override fun animeDetailsParse(response: Response): SAnime = throw UnsupportedOperationException()
+    override fun episodeListParse(response: Response): List<SEpisode> = throw UnsupportedOperationException()
+    override fun episodeVideoParse(response: Response): SEpisode = throw UnsupportedOperationException()
+    override fun seasonListParse(response: Response): List<SAnime> = emptyList()
+    override fun hosterListParse(response: Response): List<Hoster> = throw UnsupportedOperationException()
+    override fun videoListParse(response: Response, hoster: Hoster): List<Video> = throw UnsupportedOperationException()
+    override fun videoListParse(response: Response): List<Video> = throw UnsupportedOperationException()
+    override fun videoUrlParse(response: Response): String = throw UnsupportedOperationException()
+
+    companion object {
+        /** Pseudo-language that groups website sources in Browse under "Websites". */
+        const val WEBSITE_LANG = "kansho-web"
+    }
+}
+
+class WebSourceException(message: String) : Exception(message)
+// <-- KANSHO
