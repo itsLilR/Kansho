@@ -71,13 +71,19 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 ### Fixes
 - [ ] **Home layout:** "Recently added" no longer hides under the status bar
 - [ ] **Browser start page:** blank new tab with the address bar ready to type
-- [ ] **What's coming:** grouped by Fixes / Features / Improvements
+- [ ] **Browser settings stay** after restarting the app
+
+### Browser essentials
+- [ ] **Search suggestions** from your history, bookmarks and the search engine as you type
+- [ ] **Long-press links:** open in new tab, copy, share, download
+- [ ] **⋮ menu:** new tab, bookmarks, history, downloads, find in page, desktop site
 
 ### Features
 - [ ] **Auto categories:** Anime, TV shows and Movies sorted for you
-- [ ] **Real favourites:** heart a show; Home's Favourites row shows only those
+- [ ] **Add to Home + ratings:** pin shows to Home; rate them (Not for me / Like / Love) next to the TMDB rating
 - [ ] **TMDB info:** TMDB title, poster, description and cast instead of the website's
 - [ ] **Clean titles:** no "- SiteName" endings on website titles
+- [ ] **What's coming:** grouped by Fixes / Features / Improvements
 - [ ] **Popular / Latest / Trending** filters that work on websites
 
 ### Improvements
