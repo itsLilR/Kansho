@@ -19,6 +19,10 @@
     <string name="items_per_row_portrait">Portrait</string>
     <string name="items_per_row_landscape">Landscape</string>
     <string name="items_per_row_auto">Auto</string>
+    <string name="continue_watching">Continue watching</string>
+    <string name="continue_watching_episode">Episode %1$s</string>
+    <string name="continue_watching_remove">Remove from Continue Watching</string>
+    <string name="pref_show_continue_watching">Show Continue Watching</string>
     <string name="action_rate">Rate</string>
     <string name="rating_not_for_me">Not for me</string>
     <string name="rating_like">I like this</string>

@@ -403,6 +403,13 @@ private fun ColumnScope.DisplayPage(
         )
     }
 
+    // KANSHO -->
+    CheckboxItem(
+        label = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.pref_show_continue_watching),
+        pref = screenModel.libraryPreferences.showContinueWatching(),
+    )
+    // <-- KANSHO
+
     HeadingItem(MR.strings.overlay_header)
     CheckboxItem(
         label = stringResource(AYMR.strings.action_display_download_badge_anime),
