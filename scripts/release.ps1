@@ -14,7 +14,10 @@ $bt = Get-ChildItem (Join-Path $sdk 'build-tools') | Sort-Object { [version]$_.N
 
 Push-Location $root
 try {
+    # Gradle prints warnings on stderr; don't treat them as failures (exit code decides).
+    $ErrorActionPreference = 'Continue'
     & .\gradlew.bat assembleRelease --console=plain
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed.' }
 
     $version = (Select-String -Path app\build.gradle.kts -Pattern 'versionName = "(.+)"').Matches[0].Groups[1].Value
