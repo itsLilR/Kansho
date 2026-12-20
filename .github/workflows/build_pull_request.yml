@@ -62,19 +62,23 @@ jobs:
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Check code format
-        run: ./gradlew spotlessCheck
+        run: |  # KANSHO: retry on transient download errors (e.g. HTTP 429 from Maven Central)
+          ./gradlew spotlessCheck || (sleep 60 && ./gradlew spotlessCheck) || (sleep 180 && ./gradlew spotlessCheck)
 
       - name: Build app
         if: github.repository == 'komikku-app/anikku' && github.repository == github.event.pull_request.head.repo.full_name # KANSHO: our repo has no upstream secrets
-        run: ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater
+        run: |  # KANSHO: retry on transient download errors (e.g. HTTP 429 from Maven Central)
+          ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater || (sleep 60 && ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater) || (sleep 180 && ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater)
 
       - name: Build app
         if: github.repository != 'komikku-app/anikku' || github.repository != github.event.pull_request.head.repo.full_name # KANSHO
-        run: ./gradlew assemblePreview
+        run: |  # KANSHO: retry on transient download errors (e.g. HTTP 429 from Maven Central)
+          ./gradlew assemblePreview || (sleep 60 && ./gradlew assemblePreview) || (sleep 180 && ./gradlew assemblePreview)
 
       - name: Run unit tests
         id: unit_tests
-        run: ./gradlew testReleaseUnitTest
+        run: |  # KANSHO: retry on transient download errors (e.g. HTTP 429 from Maven Central)
+          ./gradlew testReleaseUnitTest || (sleep 60 && ./gradlew testReleaseUnitTest) || (sleep 180 && ./gradlew testReleaseUnitTest)
 
       - name: Upload test report
         if: steps.unit_tests.outcome == 'failure'
