@@ -3,6 +3,7 @@ package dev.lilrajoo.kansho.library
 // KANSHO -->
 enum class ShowKind(val categoryName: String) {
     Anime("Anime"),
+    AnimeMovies("Anime movies"),
     Tv("TV shows"),
     Movies("Movies"),
 }
@@ -20,15 +21,24 @@ object LibraryCategorizer {
     fun classify(h: CategorizerHints): ShowKind {
         val src = h.sourceGenres.map { it.trim().lowercase() }
         val sourceSaysAnime = src.any { it == "anime" }
-        if (h.tmdbIsMovie != null) {
+        val isAnime = if (h.tmdbIsMovie != null) {
             val animation = h.tmdbGenres.any { it.equals("Animation", ignoreCase = true) }
             // Animation from Japan is anime; unknown origin falls back to the source's own hint.
-            if (animation && (h.originJapan == true || (h.originJapan == null && sourceSaysAnime))) return ShowKind.Anime
-            return if (h.tmdbIsMovie) ShowKind.Movies else ShowKind.Tv
+            animation && (h.originJapan == true || (h.originJapan == null && sourceSaysAnime))
+        } else {
+            sourceSaysAnime
         }
-        if (sourceSaysAnime) return ShowKind.Anime
-        if (src.any { it == "movie" || it == "movies" || it == "film" } || h.episodeCount == 1L) return ShowKind.Movies
-        return ShowKind.Tv
+        val isMovie = h.tmdbIsMovie
+            ?: (src.any { it == "movie" || it == "movies" || it == "film" } || h.episodeCount == 1L)
+        return when {
+            isAnime && isMovie -> ShowKind.AnimeMovies
+            isAnime -> ShowKind.Anime
+            isMovie -> ShowKind.Movies
+            else -> ShowKind.Tv
+        }
     }
+
+    /** The category the earlier three-way categoriser would have used (for the one-time re-sort). */
+    fun legacy(kind: ShowKind): ShowKind = if (kind == ShowKind.AnimeMovies) ShowKind.Anime else kind
 }
 // <-- KANSHO

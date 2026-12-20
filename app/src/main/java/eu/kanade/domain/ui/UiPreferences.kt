@@ -84,10 +84,6 @@ class UiPreferences(
 
     fun bottomBarLabels() = preferenceStore.getBoolean("pref_show_bottom_bar_labels", true)
 
-    fun showNavUpdates() = preferenceStore.getBoolean("pref_show_updates_button", /* KANSHO --> */ true /* <-- KANSHO */)
-
-    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", /* KANSHO --> */ true /* <-- KANSHO */)
-
     // SY <--
 
     fun startScreen() = preferenceStore.getEnum("start_screen", /* KANSHO --> */ StartScreen.LIBRARY /* <-- KANSHO */)
