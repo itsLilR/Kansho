@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.14.1-blue)
+![Status](https://img.shields.io/badge/version-0.14.2-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -94,6 +94,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **0.14.2:** sites you add show their own icon in Browse and Library
 - **0.14.1:** smooth update screen while downloading; failed update downloads retry automatically; tabs now Library, Updates, Browser, Browse, More
 - **0.14.0:** bug sweep (updater, backups, profiles, library, browser); uBlock Origin dashboard opens; tidier browser menu
 - **0.13.1:** fixed in-app updates failing with "There's a problem with the app file" (an old download was being resumed)

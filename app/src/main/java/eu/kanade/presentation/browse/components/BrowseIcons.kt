@@ -31,9 +31,11 @@ import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.source.model.Source
 import tachiyomi.source.local.isLocal
+import uy.kohesive.injekt.api.get
 
 private val defaultModifier = Modifier
     .height(40.dp)
@@ -45,6 +47,23 @@ fun SourceIcon(
     modifier: Modifier = Modifier,
 ) {
     val icon = source.icon
+    // KANSHO --> sites the user added: their saved icon, else the site's own /favicon.ico
+    val site = if (icon == null) kanshoSiteIcon(source.id) else null
+    if (site != null) {
+        coil3.compose.SubcomposeAsyncImage(
+            model = site,
+            contentDescription = null,
+            modifier = modifier.then(defaultModifier),
+            error = {
+                Image(
+                    painter = painterResource(R.mipmap.ic_default_source),
+                    contentDescription = null,
+                )
+            },
+        )
+        return
+    }
+    // <-- KANSHO
 
     when {
         source.isStub && icon == null -> {
@@ -146,3 +165,13 @@ sealed class Result<out T> {
     data object Error : Result<Nothing>()
     data class Success<out T>(val value: T) : Result<T>()
 }
+
+// KANSHO -->
+private fun kanshoSiteIcon(sourceId: Long): String? {
+    val store = runCatching { uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>() }.getOrNull()
+        ?: return null
+    val site = store.sites.value.firstOrNull { it.id == sourceId } ?: return null
+    return site.iconUrl?.takeIf { it.isNotBlank() }
+        ?: site.baseUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}/favicon.ico" }
+}
+// <-- KANSHO
