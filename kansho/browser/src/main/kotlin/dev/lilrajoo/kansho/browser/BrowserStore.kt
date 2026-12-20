@@ -22,6 +22,7 @@ private data class StoreData(
     val popupAllowed: Set<String> = emptySet(),
     val desktopDefault: Boolean = false,
     val searchEngine: String = "duckduckgo",
+    val closePrivateInBackground: Boolean = true,
 )
 
 /** Bookmarks, history and per-site settings, kept in one small JSON file. */
@@ -41,6 +42,8 @@ class BrowserStore(context: Context) {
     // KANSHO -->
     val searchEngine get() = data.searchEngine
     val desktopDefault get() = data.desktopDefault
+    val closePrivateInBackground get() = data.closePrivateInBackground
+    fun setClosePrivateInBackground(on: Boolean) = update { it.copy(closePrivateInBackground = on) }
     fun setSearchEngine(id: String) = update { it.copy(searchEngine = id) }
     fun setDesktopDefault(on: Boolean) = update { it.copy(desktopDefault = on) }
     // <-- KANSHO
