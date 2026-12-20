@@ -42,4 +42,9 @@
     <string name="migration_confirmed">Confirmed</string>
     <string name="migration_unconfirmed_note">%1$d not confirmed yet and will be left untouched. Confirm each match from its menu first.</string>
     <string name="migration_none_confirmed">Confirm at least one match from its menu before migrating.</string>
+    <!-- TMDB -->
+    <string name="tmdb_header">TMDB metadata</string>
+    <string name="tmdb_key">TMDB API key or read token</string>
+    <string name="tmdb_key_summary">Free at themoviedb.org → Settings → API. Leave empty to keep TMDB off.</string>
+    <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
 </resources>

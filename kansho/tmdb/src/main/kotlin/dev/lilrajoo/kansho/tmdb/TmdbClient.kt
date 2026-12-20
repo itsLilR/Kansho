@@ -7,17 +7,33 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
 // KANSHO -->
+/** Raw-response cache supplied by the app; the client stays storage-agnostic. */
+interface TmdbCache {
+    suspend fun get(key: String): String?
+    suspend fun put(key: String, body: String)
+}
+
 class TmdbException(message: String, val code: Int = 0) : Exception(message)
 
 /**
  * TMDB v3 client. [credential] is the user's own key: a 32-char v3 API key or a long v4 read token
  * (sent as a Bearer header). Nothing is bundled.
  */
-class TmdbClient(private val network: NetworkHelper, private val credential: String) {
+class TmdbClient(
+    private val network: NetworkHelper,
+    private val credential: String,
+    private val cache: TmdbCache? = null,
+) {
 
     private fun isToken() = credential.length > 60
 
     private suspend fun get(path: String, params: Map<String, String> = emptyMap()): String {
+        val cacheKey = path + params.entries.sortedBy { it.key }.joinToString("&", "?") { "${it.key}=${it.value}" }
+        cache?.get(cacheKey)?.let { return it }
+        return fetch(path, params).also { cache?.put(cacheKey, it) }
+    }
+
+    private suspend fun fetch(path: String, params: Map<String, String>): String {
         val url = "https://api.themoviedb.org/3/$path".toHttpUrl().newBuilder().apply {
             params.forEach { (k, v) -> addQueryParameter(k, v) }
             if (!isToken()) addQueryParameter("api_key", credential)
