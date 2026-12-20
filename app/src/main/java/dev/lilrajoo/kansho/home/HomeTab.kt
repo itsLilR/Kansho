@@ -88,7 +88,6 @@ data object HomeTab : Tab {
             row(KSR.strings.home_continue_watching, state.continueWatching) { navigator.push(MangaScreen(it)) }
             row(KSR.strings.home_recently_added, state.recentlyAdded) { navigator.push(MangaScreen(it)) }
             // KANSHO -->
-            row(KSR.strings.home_pinned, state.pinned) { navigator.push(MangaScreen(it)) }
             row(KSR.strings.home_cat_anime, state.anime) { navigator.push(MangaScreen(it)) }
             row(KSR.strings.home_cat_tv, state.tv) { navigator.push(MangaScreen(it)) }
             row(KSR.strings.home_cat_movies, state.movies) { navigator.push(MangaScreen(it)) }

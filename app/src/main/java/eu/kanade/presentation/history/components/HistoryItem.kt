@@ -216,7 +216,7 @@ fun HistoryItem(
             IconButton(onClick = onClickFavorite) {
                 Icon(
                     imageVector = Icons.Outlined.FavoriteBorder,
-                    contentDescription = stringResource(MR.strings.add_to_library),
+                    contentDescription = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_add_to_home),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }

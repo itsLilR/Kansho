@@ -66,7 +66,7 @@ fun BulkSelectionToolbar(
                         } else {
                             add(
                                 AppBar.Action(
-                                    title = stringResource(MR.strings.add_to_library),
+                                    title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_add_to_home),
                                     icon = Icons.Filled.Favorite,
                                     onClick = {
                                         if (selectedCount > 0) {

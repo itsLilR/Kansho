@@ -293,9 +293,11 @@ fun MangaActionRow(
     Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
         MangaActionButton(
             title = if (favorite) {
-                stringResource(MR.strings.in_library)
+                // KANSHO -->
+                stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_on_home)
             } else {
-                stringResource(MR.strings.add_to_library)
+                stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_add_to_home)
+                // <-- KANSHO
             },
             icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
