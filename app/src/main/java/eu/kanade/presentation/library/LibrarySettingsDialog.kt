@@ -347,7 +347,7 @@ private fun ColumnScope.DisplayPage(
     if (displayMode == LibraryDisplayMode.List) {
         SliderItem(
             value = columns,
-            valueRange = 0..10,
+            valueRange = 0..8, // KANSHO: Auto, 1-8
             label = stringResource(AMR.strings.pref_library_items_per_screen),
             valueString = if (columns > 0) {
                 columns.toString()
@@ -360,7 +360,7 @@ private fun ColumnScope.DisplayPage(
     } else {
         SliderItem(
             value = columns,
-            valueRange = 0..10,
+            valueRange = 0..8, // KANSHO: Auto, 1-8
             label = stringResource(AMR.strings.pref_library_items_per_row),
             valueString = if (columns > 0) {
                 columns.toString()
