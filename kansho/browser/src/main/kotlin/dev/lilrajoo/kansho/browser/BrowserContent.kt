@@ -63,7 +63,7 @@ private enum class Panel { None, Bookmarks, History, SiteSettings }
 
 /** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
 @Composable
-fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
+fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false) {
     val context = LocalContext.current
     val activity = context as? Activity
     KanshoBrowser.runtime(context)
@@ -85,6 +85,10 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
     }
 
     LaunchedEffect(Unit) { if (tabs.isEmpty()) newTab(startUrl) }
+    // KANSHO -->
+    LaunchedEffect(Unit) { if (teach && startUrl != null) Teach.begin(startUrl) }
+    DisposableEffect(Unit) { onDispose { Teach.cancel() } }
+    // <-- KANSHO
     DisposableEffect(Unit) { onDispose { tabs.forEach { it.close() } } }
     LaunchedEffect(Unit) { KanshoBrowser.cloudflare.collect { cloudflareUrl = it } }
 
@@ -161,12 +165,18 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
                         menu = false
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
-                    DropdownMenuItem(text = { Text("Save to library (soon)") }, onClick = {
+                    DropdownMenuItem(text = { Text("Save to library") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
                     })
                 }
             }
+            // KANSHO -->
+            TeachBanner(onDone = { picks ->
+                KanshoBrowser.host?.teachDone(Teach.state.value?.startUrl ?: tab.url, picks)
+                onExit()
+            })
+            // <-- KANSHO
             if (tab.loading) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth())
             Banners(tab, blockedPopup, cloudflareUrl, onDismissPopup = { blockedPopup = null }, onAllowOnce = { (t, uri) ->
                 t.session.loadUri(uri)
@@ -219,6 +229,38 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
         }
     }
 }
+
+// KANSHO -->
+/** Teach-mode controls: which tap is wanted now, what was captured, and Next / Skip / Cancel. */
+@Composable
+private fun TeachBanner(onDone: (TeachPicks) -> Unit) {
+    val state by Teach.state.collectAsState()
+    val s = state ?: return
+    val what = when (s.step) {
+        TeachStep.SHOW -> "Tap one show in the list of shows"
+        TeachStep.EPISODE -> "Open a show, then tap one episode in its episode list"
+        TeachStep.VIDEO -> "Open an episode, then tap the video player"
+    }
+    Card(Modifier.fillMaxWidth().padding(8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Teach Kanshō · step ${s.step.ordinal + 1} of 3", style = MaterialTheme.typography.labelLarge)
+            Text(if (s.paused) "Taps are passed to the page. Resume when you're on the right page." else what)
+            s.currentPick?.let { Text("Got it: ${it.count} match" + (if (it.count == 1) "" else "es") + (if (it.sample.isNotBlank()) " (\"${it.sample}\")" else ""), style = MaterialTheme.typography.bodySmall) }
+            Row {
+                TextButton(onClick = { Teach.setPaused(!s.paused) }) { Text(if (s.paused) "Resume picking" else "Browse (pause picking)") }
+                TextButton(onClick = { Teach.next()?.let(onDone) }, enabled = s.currentPick != null) {
+                    Text(if (s.step == TeachStep.VIDEO) "Finish" else "Next")
+                }
+            }
+            Row {
+                if (s.step != TeachStep.SHOW) TextButton(onClick = { Teach.next()?.let(onDone) }) { Text("Skip") }
+                if (s.step != TeachStep.VIDEO && s.picks.isNotEmpty()) TextButton(onClick = { Teach.finishNow()?.let(onDone) }) { Text("Finish now") }
+                TextButton(onClick = { Teach.cancel() }) { Text("Cancel") }
+            }
+        }
+    }
+}
+// <-- KANSHO
 
 @Composable
 private fun BrowserTopBar(

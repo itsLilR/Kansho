@@ -42,7 +42,7 @@ private sealed interface AddState {
 
 /** Add a TV/movie website by URL. If detection fails, says so and offers to open the page in the browser. */
 @Composable
-fun AddWebsiteDialog(onDismiss: () -> Unit, onOpenInBrowser: (String) -> Unit) {
+fun AddWebsiteDialog(onDismiss: () -> Unit, onOpenInBrowser: (String) -> Unit, onTeach: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var state by remember { mutableStateOf<AddState>(AddState.Input) }
@@ -115,6 +115,13 @@ fun AddWebsiteDialog(onDismiss: () -> Unit, onOpenInBrowser: (String) -> Unit) {
             }
         },
         dismissButton = {
+            // Detection failed: teach Kanshō by tapping a show, an episode and the video once.
+            (state as? AddState.Failed)?.let { f ->
+                TextButton(onClick = {
+                    onTeach(f.url)
+                    onDismiss()
+                }) { Text(stringResource(KSR.strings.website_teach)) }
+            }
             if (state !is AddState.Working && state !is AddState.Saved) {
                 TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_cancel)) }
             }

@@ -11,5 +11,8 @@
     "cookies",
     "<all_urls>"
   ],
-  "background": { "scripts": ["background.js"] }
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["teach.js"], "run_at": "document_idle", "all_frames": false }
+  ]
 }

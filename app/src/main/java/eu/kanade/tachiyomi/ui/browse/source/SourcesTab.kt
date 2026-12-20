@@ -122,6 +122,7 @@ fun Screen.sourcesTab(
                 AddWebsiteDialog(
                     onDismiss = { showAddWebsite = false },
                     onOpenInBrowser = { navigator.push(eu.kanade.tachiyomi.ui.browser.KanshoBrowserPageScreen(it)) },
+                    onTeach = { navigator.push(eu.kanade.tachiyomi.ui.browser.KanshoBrowserPageScreen(it, teach = true)) },
                 )
             }
             reportFor?.let { site ->

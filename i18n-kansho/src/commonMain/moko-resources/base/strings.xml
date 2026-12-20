@@ -22,5 +22,13 @@
     <string name="website_report">Detection report</string>
     <string name="website_remove">Remove website</string>
     <string name="website_save">Add</string>
+    <string name="website_teach">Teach Kanshō</string>
+    <string name="teach_saved">Saved what you taught Kanshō for %1$s. Browse it under Websites.</string>
+    <string name="library_save_no_page">Open a web page first.</string>
+    <string name="library_saved">Saved "%1$s" to your library.</string>
+    <string name="library_already">"%1$s" is already in your library.</string>
+    <string name="library_add_site_title">Add this website?</string>
+    <string name="library_add_site_body">%1$s isn\'t one of your websites yet. Add it, then save this page to your library?</string>
+    <string name="library_add_site_confirm">Add and save</string>
     <!-- KANSHO end -->
 </resources>
