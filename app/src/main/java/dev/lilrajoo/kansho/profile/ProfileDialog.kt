@@ -29,6 +29,7 @@ fun ProfileDialog(store: ProfileStore, onDismiss: () -> Unit) {
     var version by remember { mutableStateOf(0) }
     var newName by remember { mutableStateOf("") }
     var avatar by remember { mutableStateOf(ProfileStore.AVATARS.first()) }
+    var editing by remember { mutableStateOf<String?>(null) }
     val profiles = remember(version) { store.profiles() }
     val activeId = remember(version) { store.activeId }
     AlertDialog(
@@ -43,9 +44,16 @@ fun ProfileDialog(store: ProfileStore, onDismiss: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text("${p.avatar}  ${p.name}" + if (p.id == activeId) "  ✓" else "")
+                        TextButton(
+                            onClick = {
+                                editing = p.id
+                                newName = p.name
+                                avatar = p.avatar
+                            },
+                        ) { Text(stringResource(KSR.strings.profile_edit)) }
                         if (p.id != ProfileStore.DEFAULT_ID && p.id != activeId) {
                             TextButton(onClick = {
-                                store.delete(context, p.id)
+                                store.delete(p.id) { context.deleteDatabase(it) }
                                 version++
                             }) {
                                 Text(stringResource(KSR.strings.profile_delete))
@@ -74,7 +82,8 @@ fun ProfileDialog(store: ProfileStore, onDismiss: () -> Unit) {
             TextButton(
                 onClick = {
                     if (newName.isNotBlank()) {
-                        store.add(newName, avatar)
+                        editing?.let { store.update(it, newName, avatar) } ?: store.add(newName, avatar)
+                        editing = null
                         newName = ""
                         version++
                     } else {

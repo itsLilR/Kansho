@@ -4,10 +4,14 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import org.json.JSONArray
-import org.json.JSONObject
+import android.content.SharedPreferences
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 // KANSHO -->
+@Serializable
 data class Profile(val id: String, val name: String, val avatar: String)
 
 /**
@@ -15,20 +19,14 @@ data class Profile(val id: String, val name: String, val avatar: String)
  * active id and restarts the app. The default profile keeps the original database file untouched.
  * Plain SharedPreferences are used on purpose: the database name is needed before DI is up.
  */
-class ProfileStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("kansho_profiles", Context.MODE_PRIVATE)
+class ProfileStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(
+        context.applicationContext.getSharedPreferences("kansho_profiles", Context.MODE_PRIVATE),
+    )
 
     fun profiles(): List<Profile> {
         val raw = prefs.getString(KEY_LIST, null)
-        val parsed = raw?.let {
-            runCatching {
-                JSONArray(it).let { arr ->
-                    (0 until arr.length()).map { i ->
-                        arr.getJSONObject(i).let { o -> Profile(o.getString("id"), o.getString("name"), o.getString("avatar")) }
-                    }
-                }
-            }.getOrNull()
-        }.orEmpty()
+        val parsed = raw?.let { runCatching { Json.decodeFromString<List<Profile>>(it) }.getOrNull() }.orEmpty()
         return if (parsed.any { it.id == DEFAULT_ID }) parsed else listOf(Profile(DEFAULT_ID, "Me", "🙂")) + parsed
     }
 
@@ -52,18 +50,24 @@ class ProfileStore(context: Context) {
         save(profiles().map { if (it.id == id) it.copy(name = name.trim().ifEmpty { it.name }, avatar = avatar) else it })
 
     /** Removes a non-default, non-active profile and its database files. */
-    fun delete(context: Context, id: String) {
+    fun delete(id: String, deleteDatabase: (String) -> Unit) {
         if (id == DEFAULT_ID || id == activeId) return
         save(profiles().filterNot { it.id == id })
         listOf("tachiyomi.animedb", "tachiyomiEncrypted.animedb").forEach {
-            context.deleteDatabase(it.replace(".animedb", "_$id.animedb"))
+            deleteDatabase(it.replace(".animedb", "_$id.animedb"))
         }
+    }
+
+    /** Saves the active id; returns false if [id] is unknown or already active. */
+    fun setActive(id: String): Boolean {
+        if (id == activeId || profiles().none { it.id == id }) return false
+        prefs.edit().putString(KEY_ACTIVE, id).commit()
+        return true
     }
 
     /** Makes [id] active and restarts the app so the matching database is opened. */
     fun switchTo(context: Context, id: String) {
-        if (id == activeId || profiles().none { it.id == id }) return
-        prefs.edit().putString(KEY_ACTIVE, id).commit()
+        if (!setActive(id)) return
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val pending = PendingIntent.getActivity(
@@ -78,9 +82,7 @@ class ProfileStore(context: Context) {
     }
 
     private fun save(list: List<Profile>) {
-        val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("avatar", it.avatar)) }
-        prefs.edit().putString(KEY_LIST, arr.toString()).apply()
+        prefs.edit().putString(KEY_LIST, Json.encodeToString(list)).apply()
     }
 
     companion object {
