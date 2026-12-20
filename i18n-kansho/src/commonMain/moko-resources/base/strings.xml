@@ -76,4 +76,10 @@
     <string name="widget_updates_count">%1$d with new episodes</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_nothing_new">Nothing new yet</string>
+    <string name="server_switched">Switched to %1$s</string>
+    <string name="server_order">Video server order</string>
+    <string name="server_order_summary">Servers are tried top to bottom; the one you pick for a series is remembered.</string>
+    <string name="server_order_empty">No servers listed yet. Add one by name, for example the name shown in the player\'s quality menu.</string>
+    <string name="server_add">Add server</string>
+    <string name="server_name_hint">Server name</string>
 </resources>

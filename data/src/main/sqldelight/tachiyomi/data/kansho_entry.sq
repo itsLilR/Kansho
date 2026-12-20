@@ -4,6 +4,7 @@ CREATE TABLE kansho_entry(
     auto_done INTEGER NOT NULL DEFAULT 0,
     pinned INTEGER NOT NULL DEFAULT 0,
     rating INTEGER NOT NULL DEFAULT 0,
+    server TEXT,
     FOREIGN KEY(anime_id) REFERENCES animes (_id)
     ON DELETE CASCADE
 );
@@ -25,6 +26,12 @@ UPDATE kansho_entry SET pinned = :pinned WHERE anime_id = :animeId;
 
 setRating:
 UPDATE kansho_entry SET rating = :rating WHERE anime_id = :animeId;
+
+getServer:
+SELECT server FROM kansho_entry WHERE anime_id = :animeId;
+
+setServer:
+UPDATE kansho_entry SET server = :server WHERE anime_id = :animeId;
 -- <-- KANSHO
 
 -- KANSHO -->

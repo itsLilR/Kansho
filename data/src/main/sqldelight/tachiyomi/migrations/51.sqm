@@ -1,0 +1,4 @@
+-- KANSHO -->
+-- The video server the user last chose for this series.
+ALTER TABLE kansho_entry ADD COLUMN server TEXT;
+-- <-- KANSHO
