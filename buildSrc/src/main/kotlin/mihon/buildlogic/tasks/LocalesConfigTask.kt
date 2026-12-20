@@ -18,6 +18,9 @@ fun Project.getLocalesConfigTask(outputResourceDir: File): TaskProvider<Task> {
                     .replace("-r", "-")
                     .replace("+", "-")
             }
+            // KANSHO --> English-only
+            .filter { it == "en" }
+            // <-- KANSHO
             .sorted()
             .joinToString("\n") { "|   <locale android:name=\"$it\"/>" }
 
