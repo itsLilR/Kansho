@@ -3,7 +3,9 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
+import eu.kanade.tachiyomi.data.backup.models.BackupKanshoEntry
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupTmdbInfo
 import eu.kanade.tachiyomi.data.backup.models.backupChapterMapper
 import eu.kanade.tachiyomi.data.backup.models.backupMergedMangaReferenceMapper
 import eu.kanade.tachiyomi.data.backup.models.backupTrackMapper
@@ -51,6 +53,10 @@ class MangaBackupCreator(
             }
         }
         // SY <--
+
+        // KANSHO -->
+        mangaObject.kansho = backupKansho(manga.id)
+        // <-- KANSHO
 
         mangaObject.excludedScanlators = handler.awaitList {
             excluded_scanlatorsQueries.getExcludedScanlatorsByAnimeId(manga.id)
@@ -103,6 +109,37 @@ class MangaBackupCreator(
 
         return mangaObject
     }
+
+    // KANSHO -->
+    private suspend fun backupKansho(animeId: Long): BackupKanshoEntry? {
+        val entry = handler.awaitOneOrNull { kansho_entryQueries.get(animeId) }
+        val link = handler.awaitOneOrNull { tmdbQueries.getLink(animeId) }
+        val info = handler.awaitOneOrNull { tmdbQueries.getInfo(animeId) }
+        if (entry == null && link == null && info == null) return null
+        return BackupKanshoEntry(
+            autoDone = entry?.auto_done == 1L,
+            pinned = entry?.pinned == 1L,
+            rating = entry?.rating?.toInt() ?: 0,
+            tmdbId = link?.tmdb_id,
+            tmdbType = link?.media_type,
+            info = info?.let {
+                BackupTmdbInfo(
+                    backdropUrl = it.backdrop_url,
+                    year = it.year,
+                    rating = it.rating,
+                    voteCount = it.vote_count,
+                    originCountry = it.origin_country,
+                    castNames = it.cast_names,
+                    applied = it.applied != 0L,
+                    prevTitle = it.prev_title,
+                    prevThumbnail = it.prev_thumbnail,
+                    prevDescription = it.prev_description,
+                    prevGenre = it.prev_genre,
+                )
+            },
+        )
+    }
+    // <-- KANSHO
 }
 
 private fun Manga.toBackupManga(/* SY --> */customMangaInfo: CustomMangaInfo?/* SY <-- */) =
