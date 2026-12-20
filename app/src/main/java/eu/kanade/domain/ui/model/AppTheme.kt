@@ -1,6 +1,7 @@
 package eu.kanade.domain.ui.model
 
 import dev.icerock.moko.resources.StringResource
+import dev.lilrajoo.kansho.i18n.KSR
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.ank.AMR
@@ -9,6 +10,11 @@ import tachiyomi.i18n.kmk.KMR
 enum class AppTheme(val titleRes: StringResource?) {
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
+
+    // KANSHO -->
+    KANSHO(KSR.strings.theme_kansho),
+    ROUTINES(KSR.strings.theme_routines),
+    // <-- KANSHO
 
     // Kuukiyomi themes
     CUSTOM(KMR.strings.theme_custom),

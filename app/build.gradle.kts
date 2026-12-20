@@ -206,6 +206,9 @@ dependencies {
     // KMK -->
     implementation(projects.i18nKmk)
     implementation(projects.i18nAnk)
+    // KANSHO -->
+    implementation(projects.i18nKansho)
+    // <-- KANSHO
     // KMK <--
     // SY -->
     implementation(projects.i18nSy)

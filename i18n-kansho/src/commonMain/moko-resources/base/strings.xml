@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kanshō-only strings. Kept out of the upstream i18n modules. -->
+    <string name="theme_kansho">Kanshō</string>
+    <string name="theme_routines">Routines</string>
+    <string name="label_home">Home</string>
+    <string name="home_continue_watching">Continue watching</string>
+    <string name="home_recently_added">Recently added</string>
+    <string name="home_favourites">Favourites</string>
+    <string name="home_recommendations">Recommendations</string>
+    <string name="home_empty">Nothing here yet. Add something to your library from Browse.</string>
+</resources>

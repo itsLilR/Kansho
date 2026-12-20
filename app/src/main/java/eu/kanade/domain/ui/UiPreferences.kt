@@ -21,7 +21,9 @@ class UiPreferences(
 
     fun appTheme() = preferenceStore.getEnum(
         "pref_app_theme",
-        AppTheme.MONET,
+        // KANSHO --> Kanshō theme is the default (was MONET)
+        AppTheme.KANSHO,
+        // <-- KANSHO
     )
 
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
@@ -82,13 +84,13 @@ class UiPreferences(
 
     fun bottomBarLabels() = preferenceStore.getBoolean("pref_show_bottom_bar_labels", true)
 
-    fun showNavUpdates() = preferenceStore.getBoolean("pref_show_updates_button", true)
+    fun showNavUpdates() = preferenceStore.getBoolean("pref_show_updates_button", /* KANSHO --> */ false /* <-- KANSHO */)
 
-    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", true)
+    fun showNavHistory() = preferenceStore.getBoolean("pref_show_history_button", /* KANSHO --> */ false /* <-- KANSHO */)
 
     // SY <--
 
-    fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.LIBRARY)
+    fun startScreen() = preferenceStore.getEnum("start_screen", /* KANSHO --> */ StartScreen.HOME /* <-- KANSHO */)
 
     companion object {
         fun dateFormat(format: String): DateTimeFormatter = when (format) {
