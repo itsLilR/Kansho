@@ -324,6 +324,12 @@ private fun Banners(
                         onClick = { KanshoBrowser.host?.playMedia(m) },
                         label = { Text("Play in Kanshō: ${m.url.substringAfterLast('/').substringBefore('?').take(28)}") },
                     )
+                    // KANSHO -->
+                    AssistChip(
+                        onClick = { KanshoBrowser.host?.playMediaExternal(m) },
+                        label = { Text("Other player") },
+                    )
+                    // <-- KANSHO
                 }
             }
         }

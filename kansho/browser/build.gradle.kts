@@ -19,4 +19,7 @@ dependencies {
     implementation(compose.material.icons)
     implementation(compose.ui.util)
     implementation(kotlinx.coroutines.android)
+
+    testImplementation(libs.bundles.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

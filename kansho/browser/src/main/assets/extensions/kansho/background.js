@@ -17,7 +17,7 @@ browser.webRequest.onSendHeaders.addListener(
     const h = {};
     for (const x of d.requestHeaders || []) {
       const n = x.name.toLowerCase();
-      if (n === "referer" || n === "user-agent" || n === "origin") h[x.name] = x.value;
+      if (n === "referer" || n === "user-agent" || n === "origin" || n === "cookie") h[x.name] = x.value;
     }
     post({ type: "media", url: d.url, page: d.documentUrl || d.originUrl || "", headers: h });
   },

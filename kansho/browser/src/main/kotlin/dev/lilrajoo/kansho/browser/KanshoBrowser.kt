@@ -1,9 +1,9 @@
 package dev.lilrajoo.kansho.browser
 
 import android.content.Context
-import android.webkit.CookieManager
 import dev.lilrajoo.kansho.adblock.AdblockManager
 import dev.lilrajoo.kansho.adblock.PopupPolicy
+import eu.kanade.tachiyomi.network.ClearanceUserAgents
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,6 +24,11 @@ interface KanshoBrowserHost {
     /** "Play in Kanshō": hand a captured stream, with the headers it needs, to the player. */
     fun playMedia(media: CapturedMedia)
 
+    // KANSHO -->
+    /** Secondary choice: hand the stream to another installed video player. */
+    fun playMediaExternal(media: CapturedMedia)
+    // <-- KANSHO
+
     /** "Save to library": a stub until M3 (website sources). */
     fun saveToLibrary(url: String, title: String)
 }
@@ -36,6 +41,10 @@ object KanshoBrowser {
     private var geckoRuntime: GeckoRuntime? = null
     lateinit var store: BrowserStore
         private set
+    // KANSHO -->
+    lateinit var clearance: ClearanceStore
+        private set
+    // <-- KANSHO
     lateinit var popupPolicy: PopupPolicy
         private set
 
@@ -52,6 +61,10 @@ object KanshoBrowser {
         geckoRuntime?.let { return it }
         appContext = context.applicationContext
         store = BrowserStore(appContext)
+        // KANSHO -->
+        clearance = ClearanceStore(appContext)
+        ClearanceUserAgents.provider = { host -> clearance.userAgentFor(host) }
+        // <-- KANSHO
         popupPolicy = PopupPolicy(store.popupAllowed) { store.setPopupAllowed(it) }
         val rt = GeckoRuntime.create(
             appContext,
@@ -90,23 +103,25 @@ object KanshoBrowser {
         }
     }
 
+    // KANSHO -->
     /**
      * Copies the `cf_clearance` cookie the user earned by completing a check in the browser into Android's
-     * CookieManager, which OkHttp (and so extensions) use. [verify] Cloudflare ties a clearance to the user agent that
-     * earned it, and Gecko's differs from the WebView's, so it may not be accepted for extension requests.
+     * CookieManager, which OkHttp (and so extensions) use, and records the user agent that earned it.
      */
     private fun bridgeClearance(c: JSONObject) {
-        val domain = c.optString("domain").removePrefix(".")
-        if (domain.isBlank()) return
-        val cookie = buildString {
-            append(c.optString("name")).append('=').append(c.optString("value"))
-            append("; Domain=").append(c.optString("domain"))
-            append("; Path=").append(c.optString("path", "/"))
-            if (c.optBoolean("secure")) append("; Secure")
-        }
-        CookieManager.getInstance().setCookie("https://$domain/", cookie)
-        CookieManager.getInstance().flush()
+        clearance.apply(
+            ClearanceCookie(
+                name = c.optString("name"),
+                value = c.optString("value"),
+                domain = c.optString("domain"),
+                path = c.optString("path", "/"),
+                secure = c.optBoolean("secure", true),
+                expires = c.optDouble("expires", 0.0),
+                userAgent = c.optString("ua"),
+            ),
+        )
     }
+    // <-- KANSHO
 
     private const val KANSHO_URI = "resource://android/assets/extensions/kansho/"
     private const val KANSHO_ID = "kansho@lilrajoo.dev"
