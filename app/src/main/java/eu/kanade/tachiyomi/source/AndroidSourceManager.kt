@@ -3,9 +3,12 @@
 package eu.kanade.tachiyomi.source
 
 import android.content.Context
+import dev.lilrajoo.kansho.websource.WebSource
+import dev.lilrajoo.kansho.websource.WebsiteStore
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import exh.source.BlacklistedSources
@@ -55,14 +58,23 @@ class AndroidSourceManager(
     // SY -->
     private val sourcePreferences: SourcePreferences by injectLazy()
     // SY <--
+    // KANSHO -->
+    private val websiteStore: WebsiteStore by injectLazy()
+    private val network: NetworkHelper by injectLazy()
+    // <-- KANSHO
     // KMK -->
     private val getMergedReferencesById: GetMergedReferencesById by injectLazy()
     // KMK <--
 
     init {
         scope.launch {
-            extensionManager.installedExtensionsFlow
-                .collectLatest { extensions ->
+            // KANSHO -->
+            kotlinx.coroutines.flow.combine(
+                extensionManager.installedExtensionsFlow,
+                websiteStore.sites,
+            ) { extensions, sites -> extensions to sites }
+                // <-- KANSHO
+                .collectLatest { (extensions, websites) ->
                     val mutableMap = ConcurrentHashMap<Long, Source>(
                         mapOf(
                             LocalSource.ID to LocalSource(
@@ -90,6 +102,11 @@ class AndroidSourceManager(
                             registerStubSource(StubSource.from(it))
                         }
                     }
+                    // KANSHO -->
+                    websites.forEach { site ->
+                        runCatching { WebSource(site, network.client) }.getOrNull()?.let { mutableMap[it.id] = it }
+                    }
+                    // <-- KANSHO
                     sourcesMapFlow.value = mutableMap
                     _isInitialized.value = true
                 }

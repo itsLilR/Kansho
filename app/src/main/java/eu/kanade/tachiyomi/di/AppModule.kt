@@ -161,6 +161,9 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { NetworkHelper(app, get(), isDebugBuildType) }
         addSingletonFactory { JavaScriptEngine(app) }
 
+        // KANSHO -->
+        addSingletonFactory { dev.lilrajoo.kansho.websource.WebsiteStore(app) }
+        // <-- KANSHO
         addSingletonFactory<SourceManager> { AndroidSourceManager(app, get(), get()) }
         addSingletonFactory { ExtensionManager(app) }
 

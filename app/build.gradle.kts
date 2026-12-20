@@ -237,6 +237,9 @@ dependencies {
     implementation(projects.telemetry)
     // KANSHO -->
     implementation(projects.kansho.browser)
+    // KANSHO -->
+    implementation(projects.kansho.websource)
+    // <-- KANSHO
     // <-- KANSHO
 
     // Compose

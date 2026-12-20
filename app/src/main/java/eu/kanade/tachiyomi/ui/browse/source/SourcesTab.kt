@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.source
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.LocalContentColor
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -34,6 +36,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun Screen.sourcesTab(
@@ -42,6 +45,12 @@ fun Screen.sourcesTab(
     val navigator = LocalNavigator.currentOrThrow
     val screenModel = rememberScreenModel { SourcesScreenModel(smartSearchConfig = smartSearchConfig) }
     val state by screenModel.state.collectAsState()
+    // KANSHO -->
+    var showAddWebsite by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var reportFor by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<dev.lilrajoo.kansho.websource.SiteConfig?>(null)
+    }
+    // <-- KANSHO
 
     return TabContent(
         // SY -->
@@ -55,6 +64,13 @@ fun Screen.sourcesTab(
                 icon = Icons.Outlined.TravelExplore,
                 onClick = { navigator.push(GlobalSearchScreen(smartSearchConfig?.origTitle ?: "")) },
             ),
+            // KANSHO -->
+            AppBar.Action(
+                title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.website_add),
+                icon = Icons.Outlined.Language,
+                onClick = { showAddWebsite = true },
+            ),
+            // <-- KANSHO
             // KMK -->
             AppBar.Action(
                 title = stringResource(KMR.strings.action_toggle_nsfw_only),
@@ -101,6 +117,27 @@ fun Screen.sourcesTab(
                 // KMK <--
             )
 
+            // KANSHO -->
+            if (showAddWebsite) {
+                AddWebsiteDialog(
+                    onDismiss = { showAddWebsite = false },
+                    onOpenInBrowser = { navigator.push(eu.kanade.tachiyomi.ui.browser.KanshoBrowserPageScreen(it)) },
+                )
+            }
+            reportFor?.let { site ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { reportFor = null },
+                    title = { androidx.compose.material3.Text(site.name) },
+                    text = { androidx.compose.material3.Text(site.report.render()) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { reportFor = null }) {
+                            androidx.compose.material3.Text(stringResource(MR.strings.action_ok))
+                        }
+                    },
+                )
+            }
+            // <-- KANSHO
+
             when (val dialog = state.dialog) {
                 is SourcesScreenModel.Dialog.SourceLongClick -> {
                     val source = dialog.source
@@ -128,6 +165,17 @@ fun Screen.sourcesTab(
                             screenModel.closeDialog()
                         },
                         // KMK <--
+                        // KANSHO -->
+                        onClickReport = {
+                            reportFor = uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>()
+                                .sites.value.firstOrNull { it.id == source.id }
+                            screenModel.closeDialog()
+                        }.takeIf { source.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG },
+                        onClickRemoveWebsite = {
+                            uy.kohesive.injekt.Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().remove(source.id)
+                            screenModel.closeDialog()
+                        }.takeIf { source.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG },
+                        // <-- KANSHO
                     )
                 }
                 is SourcesScreenModel.Dialog.SourceCategories -> {

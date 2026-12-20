@@ -1,0 +1,60 @@
+package dev.lilrajoo.kansho.websource
+
+import kotlinx.serialization.Serializable
+
+// KANSHO -->
+/** One step of the detection run, shown in the source's detection report. */
+@Serializable
+data class ReportStep(val name: String, val ok: Boolean, val detail: String)
+
+@Serializable
+data class DetectionReport(val steps: List<ReportStep> = emptyList()) {
+    fun render(): String = steps.joinToString("\n") { (if (it.ok) "✓ " else "✗ ") + it.name + ": " + it.detail }
+}
+
+/** How listing pages are read: a CSS selector for the repeated item; link/title/image are found inside it. */
+@Serializable
+data class ListingSelectors(val item: String)
+
+/** Everything the generic source needs to know about one site. Stored as JSON. */
+@Serializable
+data class SiteConfig(
+    val id: Long,
+    val name: String,
+    val baseUrl: String,
+    val iconUrl: String? = null,
+    /** Contains `{query}`; absolute or relative to [baseUrl]. Null when no search was found. */
+    val searchTemplate: String? = null,
+    val listingUrl: String,
+    val listing: ListingSelectors? = null,
+    val report: DetectionReport = DetectionReport(),
+)
+
+data class Card(val url: String, val title: String, val thumbnail: String?)
+
+data class EpisodeLink(val url: String, val name: String, val number: Float)
+
+enum class VideoKind { DIRECT, HLS, DASH, EMBED }
+
+data class VideoCandidate(val url: String, val kind: VideoKind, val label: String = "")
+
+data class PageMeta(
+    val title: String?,
+    val description: String?,
+    val image: String?,
+    val genres: List<String>,
+    /** "Movie", "TVSeries", "Episode" … from JSON-LD, if any. */
+    val type: String?,
+)
+
+enum class PageKind { LISTING, SERIES, MOVIE_OR_EPISODE, UNKNOWN }
+
+sealed interface DetectionOutcome {
+    data class Success(val config: SiteConfig) : DetectionOutcome
+
+    /** A bot check or login wall: the user has to pass it in the browser themselves. */
+    data class Blocked(val report: DetectionReport) : DetectionOutcome
+
+    data class Failed(val reason: String, val report: DetectionReport) : DetectionOutcome
+}
+// <-- KANSHO

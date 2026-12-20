@@ -9,4 +9,18 @@
     <string name="home_favourites">Favourites</string>
     <string name="home_recommendations">Recommendations</string>
     <string name="home_empty">Nothing here yet. Add something to your library from Browse.</string>
+    <!-- KANSHO start -->
+    <string name="websites_header">Websites</string>
+    <string name="website_add">Add website</string>
+    <string name="website_add_hint">Address of a TV or movie website</string>
+    <string name="website_detect">Detect</string>
+    <string name="website_detecting">Looking at the site…</string>
+    <string name="website_saved">Added %1$s to Browse → Websites.</string>
+    <string name="website_blocked">This site shows a bot check. Open it in the browser, pass the check yourself, then add it again.</string>
+    <string name="website_failed">Couldn\'t detect how this site is laid out. You can still use it in the browser.</string>
+    <string name="website_open_browser">Open in browser</string>
+    <string name="website_report">Detection report</string>
+    <string name="website_remove">Remove website</string>
+    <string name="website_save">Add</string>
+    <!-- KANSHO end -->
 </resources>
