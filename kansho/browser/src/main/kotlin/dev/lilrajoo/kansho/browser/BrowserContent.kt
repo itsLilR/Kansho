@@ -77,8 +77,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
+import dev.lilrajoo.kansho.i18n.KSR
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoView
+import tachiyomi.presentation.core.i18n.stringResource
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 // KANSHO -->
@@ -238,74 +240,74 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         IconButton(onClick = {
                             menu = false
                             tab.session.goBack()
-                        }, enabled = tab.canGoBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                        }, enabled = tab.canGoBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(KSR.strings.browser_back)) }
                         IconButton(onClick = {
                             menu = false
                             tab.session.goForward()
-                        }, enabled = tab.canGoForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Forward") }
+                        }, enabled = tab.canGoForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(KSR.strings.browser_forward)) }
                         IconButton(onClick = {
                             menu = false
                             if (tab.loading) tab.session.stop() else tab.session.reload()
-                        }) { Icon(if (tab.loading) Icons.Outlined.Close else Icons.Outlined.Refresh, "Refresh") }
+                        }) { Icon(if (tab.loading) Icons.Outlined.Close else Icons.Outlined.Refresh, stringResource(KSR.strings.browser_refresh)) }
                         var bookmarked by remember(tab.url, menu) { mutableStateOf(KanshoBrowser.store.isBookmarked(tab.url)) }
                         IconButton(onClick = {
                             KanshoBrowser.store.toggleBookmark(tab.url, tab.title)
                             bookmarked = KanshoBrowser.store.isBookmarked(tab.url)
-                        }) { Icon(if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, "Bookmark") }
+                        }) { Icon(if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, stringResource(KSR.strings.browser_bookmark)) }
                     }
-                    DropdownMenuItem(text = { Text("New tab") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_new_tab)) }, onClick = {
                         menu = false
                         newTab(null)
                     })
-                    DropdownMenuItem(text = { Text("New private tab") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_new_private_tab)) }, onClick = {
                         menu = false
                         newTab(null, private = true)
                     })
-                    DropdownMenuItem(text = { Text("Bookmarks") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_bookmarks)) }, onClick = {
                         menu = false
                         panel = Panel.Bookmarks
                     })
-                    DropdownMenuItem(text = { Text("History") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_history)) }, onClick = {
                         menu = false
                         panel = Panel.History
                     })
-                    DropdownMenuItem(text = { Text("Downloads") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_downloads)) }, onClick = {
                         menu = false
                         context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
-                    DropdownMenuItem(text = { Text("Find in page") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_find_in_page)) }, onClick = {
                         menu = false
                         findOpen = true
                     })
-                    DropdownMenuItem(text = { Text(if (tab.desktop) "Mobile site" else "Desktop site") }, onClick = {
+                    DropdownMenuItem(text = { Text(if (tab.desktop) stringResource(KSR.strings.browser_mobile_site) else stringResource(KSR.strings.browser_desktop_site)) }, onClick = {
                         menu = false
                         tab.toggleDesktop()
                     })
-                    DropdownMenuItem(text = { Text("Share") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_share)) }, onClick = {
                         menu = false
                         shareText(context, tab.url)
                     })
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_settings)) }, onClick = {
                         menu = false
                         panel = Panel.Settings
                     })
-                    DropdownMenuItem(text = { Text("This site's settings") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_this_site_s_settings)) }, onClick = {
                         menu = false
                         panel = Panel.SiteSettings
                     })
-                    DropdownMenuItem(text = { Text("uBlock Origin dashboard") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_ublock_origin_dashboard)) }, onClick = {
                         menu = false
                         AdblockManager.extension?.metaData?.optionsPageUrl?.let { newTab(it) }
                     })
-                    DropdownMenuItem(text = { Text("Open in external browser") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_open_in_external_browser)) }, onClick = {
                         menu = false
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
-                    DropdownMenuItem(text = { Text("Add this site to Kanshō") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_add_this_site_to_kansh)) }, onClick = {
                         menu = false
                         KanshoBrowser.host?.addSiteFromPage(tab.url)
                     })
-                    DropdownMenuItem(text = { Text("Add to library") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_add_to_library)) }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
                     })
@@ -372,7 +374,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 Panel.Settings -> BrowserSettingsDialog { panel = Panel.None }
                 // <-- KANSHO
                 Panel.Bookmarks -> ListPanel(
-                    "Bookmarks",
+                    stringResource(KSR.strings.browser_bookmarks),
                     KanshoBrowser.store.bookmarks.map { it.title to it.url },
                     onPick = {
                         tab?.load(it)
@@ -381,7 +383,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     onClose = { panel = Panel.None },
                 )
                 Panel.History -> ListPanel(
-                    "History",
+                    stringResource(KSR.strings.browser_history),
                     KanshoBrowser.store.history.map { it.title.ifBlank { it.url } to it.url },
                     onPick = {
                         tab?.load(it)
@@ -405,11 +407,11 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 ) {
                     Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(48.dp), tint = androidx.compose.ui.graphics.Color(0xFFE6E6EC))
-                    Text("Private tabs are locked", color = androidx.compose.ui.graphics.Color(0xFFE6E6EC), modifier = Modifier.padding(16.dp))
+                    Text(stringResource(KSR.strings.browser_private_tabs_are_locked), color = androidx.compose.ui.graphics.Color(0xFFE6E6EC), modifier = Modifier.padding(16.dp))
                     androidx.compose.material3.Button(onClick = {
                         val a = activity ?: return@Button
                         scope.launch { if (KanshoBrowser.host?.authenticate(a, "Private tabs") == true) h.privateUnlocked = true }
-                    }) { Text("Unlock") }
+                    }) { Text(stringResource(KSR.strings.browser_unlock)) }
                 }
             }
             if (tab != null && addr.focused && addr.field.text.isNotBlank()) {
@@ -448,25 +450,25 @@ private fun TeachBanner(onDone: (TeachPicks) -> Unit) {
     val state by Teach.state.collectAsState()
     val s = state ?: return
     val what = when (s.step) {
-        TeachStep.SHOW -> "Tap one show in the list of shows"
-        TeachStep.EPISODE -> "Open a show, then tap one episode in its episode list"
-        TeachStep.VIDEO -> "Open an episode, then tap the video player"
+        TeachStep.SHOW -> stringResource(KSR.strings.browser_tap_one_show_in_the_list_of_shows)
+        TeachStep.EPISODE -> stringResource(KSR.strings.browser_open_a_show_then_tap_one_episode_in_its)
+        TeachStep.VIDEO -> stringResource(KSR.strings.browser_open_an_episode_then_tap_the_video_playe)
     }
     Card(Modifier.fillMaxWidth().padding(8.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text("Teach Kanshō · step ${s.step.ordinal + 1} of 3", style = MaterialTheme.typography.labelLarge)
-            Text(if (s.paused) "Taps are passed to the page. Resume when you're on the right page." else what)
-            s.currentPick?.let { Text("Got it: ${it.count} match" + (if (it.count == 1) "" else "es") + (if (it.sample.isNotBlank()) " (\"${it.sample}\")" else ""), style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(KSR.strings.browser_teach_step, s.step.ordinal + 1), style = MaterialTheme.typography.labelLarge)
+            Text(if (s.paused) stringResource(KSR.strings.browser_taps_passed) else what)
+            s.currentPick?.let { Text(stringResource(KSR.strings.browser_got_it, it.count) + (if (it.sample.isNotBlank()) " (\"${it.sample}\")" else ""), style = MaterialTheme.typography.bodySmall) }
             Row {
-                TextButton(onClick = { Teach.setPaused(!s.paused) }) { Text(if (s.paused) "Resume picking" else "Browse (pause picking)") }
+                TextButton(onClick = { Teach.setPaused(!s.paused) }) { Text(if (s.paused) stringResource(KSR.strings.browser_resume_picking) else stringResource(KSR.strings.browser_browse_pause_picking)) }
                 TextButton(onClick = { Teach.next()?.let(onDone) }, enabled = s.currentPick != null) {
-                    Text(if (s.step == TeachStep.VIDEO) "Finish" else "Next")
+                    Text(if (s.step == TeachStep.VIDEO) stringResource(KSR.strings.browser_finish) else stringResource(KSR.strings.browser_next))
                 }
             }
             Row {
-                if (s.step != TeachStep.SHOW) TextButton(onClick = { Teach.next()?.let(onDone) }) { Text("Skip") }
-                if (s.step != TeachStep.VIDEO && s.picks.isNotEmpty()) TextButton(onClick = { Teach.finishNow()?.let(onDone) }) { Text("Finish now") }
-                TextButton(onClick = { Teach.cancel() }) { Text("Cancel") }
+                if (s.step != TeachStep.SHOW) TextButton(onClick = { Teach.next()?.let(onDone) }) { Text(stringResource(KSR.strings.browser_skip)) }
+                if (s.step != TeachStep.VIDEO && s.picks.isNotEmpty()) TextButton(onClick = { Teach.finishNow()?.let(onDone) }) { Text(stringResource(KSR.strings.browser_finish_now)) }
+                TextButton(onClick = { Teach.cancel() }) { Text(stringResource(KSR.strings.browser_cancel)) }
             }
         }
     }
@@ -559,14 +561,14 @@ private fun BrowserTopBar(
                     androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
                         if ((addr.field.text.isEmpty() && addr.focused) || (tab.url.isEmpty() && !addr.focused)) {
-                            Text("Search or type web address", style = MaterialTheme.typography.bodyMedium, color = fgDim)
+                            Text(stringResource(KSR.strings.browser_search_or_type_web_address), style = MaterialTheme.typography.bodyMedium, color = fgDim)
                         }
                         inner()
                     }
                     if (addr.focused && addr.field.text.isNotEmpty()) {
                         Icon(
                             Icons.Outlined.Close,
-                            "Clear",
+                            stringResource(KSR.strings.browser_clear),
                             Modifier.size(18.dp).clickable { addr.field = androidx.compose.ui.text.input.TextFieldValue("") },
                             tint = fgDim,
                         )
@@ -584,7 +586,7 @@ private fun BrowserTopBar(
                 Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall, color = fg)
             }
         }
-        IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu", tint = fg) }
+        IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, stringResource(KSR.strings.browser_menu), tint = fg) }
     }
 }
 
@@ -633,7 +635,7 @@ private fun Suggestions(query: String, onPick: (String) -> Unit, onFill: (String
                         Text(sg.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         sg.sub?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    IconButton(onClick = { onFill(sg.target) }) { Icon(Icons.AutoMirrored.Outlined.CallMade, "Fill in", Modifier.size(18.dp).rotate(-90f)) }
+                    IconButton(onClick = { onFill(sg.target) }) { Icon(Icons.AutoMirrored.Outlined.CallMade, stringResource(KSR.strings.browser_fill_in), Modifier.size(18.dp).rotate(-90f)) }
                 }
             }
         }
@@ -691,21 +693,21 @@ private fun ContextMenuDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(KSR.strings.browser_cancel)) } },
         title = { Text((link ?: image).orEmpty(), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall) },
         text = {
             Column {
                 if (link != null) {
-                    row("Open in new tab") { onNewTab(link) }
-                    row("Open in background tab") { onBackgroundTab(link) }
-                    row("Copy link") { copyText(context, link) }
-                    row("Share link") { shareText(context, link) }
-                    row("Download link") { tab.download(link) }
+                    row(stringResource(KSR.strings.browser_open_in_new_tab)) { onNewTab(link) }
+                    row(stringResource(KSR.strings.browser_open_in_background_tab)) { onBackgroundTab(link) }
+                    row(stringResource(KSR.strings.browser_copy_link)) { copyText(context, link) }
+                    row(stringResource(KSR.strings.browser_share_link)) { shareText(context, link) }
+                    row(stringResource(KSR.strings.browser_download_link)) { tab.download(link) }
                 }
                 if (image != null) {
-                    row("Open image in new tab") { onNewTab(image) }
-                    row("Save image") { tab.download(image) }
-                    row("Copy image link") { copyText(context, image) }
+                    row(stringResource(KSR.strings.browser_open_image_in_new_tab)) { onNewTab(image) }
+                    row(stringResource(KSR.strings.browser_save_image)) { tab.download(image) }
+                    row(stringResource(KSR.strings.browser_copy_image_link)) { copyText(context, image) }
                 }
             }
         },
@@ -717,6 +719,7 @@ private fun ContextMenuDialog(
 private fun FindBar(tab: BrowserTab, onClose: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
+    val noMatches = stringResource(KSR.strings.browser_no_matches)
     fun find(back: Boolean) {
         if (text.isEmpty()) {
             tab.session.finder.clear()
@@ -724,7 +727,7 @@ private fun FindBar(tab: BrowserTab, onClose: () -> Unit) {
             return
         }
         tab.session.finder.find(text, if (back) org.mozilla.geckoview.GeckoSession.FINDER_FIND_BACKWARDS else 0).accept({ r ->
-            result = if (r == null || r.total == 0) "No matches" else "${r.current}/${r.total}"
+            result = if (r == null || r.total == 0) noMatches else "${r.current}/${r.total}"
         }, { })
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -735,13 +738,13 @@ private fun FindBar(tab: BrowserTab, onClose: () -> Unit) {
                 find(false)
             },
             singleLine = true,
-            placeholder = { Text("Find in page") },
+            placeholder = { Text(stringResource(KSR.strings.browser_find_in_page)) },
             modifier = Modifier.weight(1f),
         )
         Text(result, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
-        IconButton(onClick = { find(true) }) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous") }
-        IconButton(onClick = { find(false) }) { Icon(Icons.Outlined.KeyboardArrowDown, "Next") }
-        IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") }
+        IconButton(onClick = { find(true) }) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(KSR.strings.browser_previous)) }
+        IconButton(onClick = { find(false) }) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(KSR.strings.browser_next)) }
+        IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(KSR.strings.browser_close)) }
     }
 }
 
@@ -753,11 +756,11 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
     var desktop by remember { mutableStateOf(store.desktopDefault) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        title = { Text("Browser settings") },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(KSR.strings.browser_done)) } },
+        title = { Text(stringResource(KSR.strings.browser_browser_settings)) },
         text = {
             Column {
-                Text("Search engine", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(KSR.strings.browser_search_engine), style = MaterialTheme.typography.labelLarge)
                 SEARCH_ENGINES.forEach { (id, v) ->
                     Row(
                         Modifier.fillMaxWidth().clickable {
@@ -774,7 +777,7 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Desktop site by default", Modifier.weight(1f))
+                    Text(stringResource(KSR.strings.browser_desktop_site_by_default), Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = desktop, onCheckedChange = {
                         desktop = it
                         store.setDesktopDefault(it)
@@ -782,7 +785,7 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                 }
                 var lockPrivate by remember { mutableStateOf(store.lockPrivateTabs) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Lock private tabs separately (ask for fingerprint or PIN)", Modifier.weight(1f))
+                    Text(stringResource(KSR.strings.browser_lock_private_tabs_separately_ask_for_fin), Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = lockPrivate, onCheckedChange = {
                         lockPrivate = it
                         store.setLockPrivateTabs(it)
@@ -790,13 +793,13 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                 }
                 var closePrivate by remember { mutableStateOf(store.closePrivateInBackground) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Close private tabs when the app goes to the background", Modifier.weight(1f))
+                    Text(stringResource(KSR.strings.browser_close_private_tabs_when_the_app_goes_to), Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = closePrivate, onCheckedChange = {
                         closePrivate = it
                         store.setClosePrivateInBackground(it)
                     })
                 }
-                Text("Pop-up and desktop choices per site are in Site settings. Everything here is kept across restarts.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(KSR.strings.browser_pop_up_and_desktop_choices_per_site_are), style = MaterialTheme.typography.bodySmall)
             }
         },
     )
@@ -819,16 +822,16 @@ private fun TabSwitcher(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Text("${tabs.size} tabs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(stringResource(KSR.strings.browser_tabs_count, tabs.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onNewPrivate) {
                 Icon(Icons.Outlined.VisibilityOff, null)
-                Text("Private")
+                Text(stringResource(KSR.strings.browser_private))
             }
             TextButton(onClick = onNew) {
                 Icon(Icons.Outlined.Add, null)
-                Text("New tab")
+                Text(stringResource(KSR.strings.browser_new_tab))
             }
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(KSR.strings.browser_done)) }
         }
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
@@ -851,14 +854,14 @@ private fun TabSwitcher(
                     Column(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 14.dp, end = 4.dp).height(96.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(
-                                (if (t.private) "\uD83D\uDD76 " else "") + t.title.ifBlank { t.host.ifBlank { if (t.private) "Private tab" else "New tab" } },
+                                (if (t.private) "\uD83D\uDD76 " else "") + t.title.ifBlank { t.host.ifBlank { if (t.private) stringResource(KSR.strings.browser_private_tab) else stringResource(KSR.strings.browser_new_tab) } },
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { onClose(t) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Outlined.Close, "Close tab", Modifier.size(18.dp))
+                                Icon(Icons.Outlined.Close, stringResource(KSR.strings.browser_close_tab), Modifier.size(18.dp))
                             }
                         }
                         Text(
@@ -892,11 +895,11 @@ private fun Banners(
     if (popup != null) {
         Card(Modifier.fillMaxWidth().padding(8.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("Pop-up blocked on ${popup.first.host}")
+                Text(stringResource(KSR.strings.browser_popup_blocked, popup.first.host))
                 Row {
-                    TextButton(onClick = { onAllowOnce(popup) }) { Text("Allow once") }
-                    TextButton(onClick = { onAllowAlways(popup) }) { Text("Always for this site") }
-                    TextButton(onClick = onDismissPopup) { Text("Dismiss") }
+                    TextButton(onClick = { onAllowOnce(popup) }) { Text(stringResource(KSR.strings.browser_allow_once)) }
+                    TextButton(onClick = { onAllowAlways(popup) }) { Text(stringResource(KSR.strings.browser_always_for_this_site)) }
+                    TextButton(onClick = onDismissPopup) { Text(stringResource(KSR.strings.browser_dismiss)) }
                 }
             }
         }
@@ -904,24 +907,24 @@ private fun Banners(
     if (cloudflareUrl != null) {
         Card(Modifier.fillMaxWidth().padding(8.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("This site is showing a Cloudflare check. Complete it in the page below; Kanshō will reuse the result.")
-                TextButton(onClick = onDismissCloudflare) { Text("Dismiss") }
+                Text(stringResource(KSR.strings.browser_this_site_is_showing_a_cloudflare_check))
+                TextButton(onClick = onDismissCloudflare) { Text(stringResource(KSR.strings.browser_dismiss)) }
             }
         }
     }
     if (here.isNotEmpty()) {
         Card(Modifier.fillMaxWidth().padding(8.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("Video found on this page", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(KSR.strings.browser_video_found_on_this_page), style = MaterialTheme.typography.labelLarge)
                 here.takeLast(3).forEach { m ->
                     AssistChip(
                         onClick = { KanshoBrowser.host?.playMedia(m) },
-                        label = { Text("Play in Kanshō: ${m.url.substringAfterLast('/').substringBefore('?').take(28)}") },
+                        label = { Text(stringResource(KSR.strings.browser_play_in, m.url.substringAfterLast('/').substringBefore('?').take(28))) },
                     )
                     // KANSHO -->
                     AssistChip(
                         onClick = { KanshoBrowser.host?.playMediaExternal(m) },
-                        label = { Text("Other player") },
+                        label = { Text(stringResource(KSR.strings.browser_other_player)) },
                     )
                     // <-- KANSHO
                 }
@@ -943,8 +946,8 @@ private fun ListPanel(
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Row {
-                    if (onClear != null) TextButton(onClick = onClear) { Text("Clear") }
-                    TextButton(onClick = onClose) { Text("Close") }
+                    if (onClear != null) TextButton(onClick = onClear) { Text(stringResource(KSR.strings.browser_clear)) }
+                    TextButton(onClick = onClose) { Text(stringResource(KSR.strings.browser_close)) }
                 }
             }
             LazyColumn {
@@ -965,8 +968,8 @@ private fun SiteSettingsDialog(tab: BrowserTab, onDismiss: () -> Unit) {
     var popups by remember { mutableStateOf(host in KanshoBrowser.popupPolicy.alwaysAllowedHosts()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        title = { Text(host.ifBlank { "Site settings" }) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(KSR.strings.browser_done)) } },
+        title = { Text(host.ifBlank { stringResource(KSR.strings.browser_site_settings) }) },
         text = {
             Column {
                 Row(Modifier.clickable { tab.toggleDesktop() }.padding(vertical = 8.dp)) {
@@ -980,7 +983,7 @@ private fun SiteSettingsDialog(tab: BrowserTab, onDismiss: () -> Unit) {
                 ) {
                     Text(if (popups) "Pop-ups: allowed (tap to block)" else "Pop-ups: blocked (tap to allow)")
                 }
-                Text("Ad blocking for this site: use the uBlock Origin dashboard.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(KSR.strings.browser_ad_blocking_for_this_site_use_the_ublock), style = MaterialTheme.typography.bodySmall)
             }
         },
     )

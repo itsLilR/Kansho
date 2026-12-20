@@ -146,9 +146,9 @@ fun Screen.sourcesTab(
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { reportFor = null },
                     title = { androidx.compose.material3.Text(site.name) },
-                    text = { androidx.compose.material3.Text(site.report.render()) },
-                    dismissButton = {
-                        androidx.compose.foundation.layout.Row {
+                    text = {
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.Text(site.report.render(), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                             androidx.compose.material3.TextButton(onClick = {
                                 orderFor = site
                                 reportFor = null

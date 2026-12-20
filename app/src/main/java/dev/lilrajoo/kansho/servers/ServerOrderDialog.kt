@@ -38,6 +38,7 @@ import uy.kohesive.injekt.api.get
 fun ServerOrderDialog(sourceId: Long, siteName: String, onDismiss: () -> Unit) {
     val prefs = remember { Injekt.get<ServerPreferences>() }
     var order by remember { mutableStateOf(prefs.order(sourceId)) }
+    val seen = remember { prefs.seen(sourceId) }
     var draft by remember { mutableStateOf("") }
     fun commit(new: List<String>) {
         order = new
@@ -71,6 +72,19 @@ fun ServerOrderDialog(sourceId: Long, siteName: String, onDismiss: () -> Unit) {
                             Icon(Icons.Filled.ArrowDownward, null)
                         }
                         IconButton(onClick = { commit(order - name) }) { Icon(Icons.Filled.Close, null) }
+                    }
+                }
+                val suggestions = seen.filter { s -> order.none { it.equals(s, true) } }
+                if (suggestions.isNotEmpty()) {
+                    Text(
+                        stringResource(KSR.strings.server_seen),
+                        Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        suggestions.forEach { name ->
+                            androidx.compose.material3.AssistChip(onClick = { commit(order + name) }, label = { Text(name) })
+                        }
                     }
                 }
                 OutlinedTextField(

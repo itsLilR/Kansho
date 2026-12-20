@@ -16,6 +16,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.withContext
 import tachiyomi.i18n.aniyomi.AYMR
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import kotlin.coroutines.cancellation.CancellationException
 
 class HosterLoader {
@@ -95,6 +97,9 @@ class HosterLoader {
                     val s = state.videoState[v]
                     usable += video.videoUrl.isNotEmpty() && (s == Video.State.Ready || s == Video.State.Queue)
                 }
+            }
+            if (ServerPreferences.activeSource != 0L) {
+                runCatching { Injekt.get<ServerPreferences>().recordSeen(ServerPreferences.activeSource, names) }
             }
             return ServerOrder.pick(names, usable, ranking)?.let { where[it] }
         }

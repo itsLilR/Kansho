@@ -100,14 +100,9 @@ fun AddWebsiteDialog(onDismiss: () -> Unit, onOpenInBrowser: (String) -> Unit, o
                 }
                 AddState.Working -> Unit
                 is AddState.Saved -> TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_ok)) }
-                is AddState.Blocked -> TextButton(onClick = {
-                    onOpenInBrowser(s.url)
-                    onDismiss()
-                }) {
-                    Text(stringResource(KSR.strings.website_open_browser))
-                }
-                is AddState.Failed -> TextButton(onClick = {
-                    onOpenInBrowser(s.url)
+                // Blocked by a bot check, or couldn't be read: either way the page is opened in the browser.
+                is AddState.Blocked, is AddState.Failed -> TextButton(onClick = {
+                    onOpenInBrowser(if (s is AddState.Blocked) s.url else (s as AddState.Failed).url)
                     onDismiss()
                 }) {
                     Text(stringResource(KSR.strings.website_open_browser))
