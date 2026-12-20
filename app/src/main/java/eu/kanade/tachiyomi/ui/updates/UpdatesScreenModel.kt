@@ -209,6 +209,12 @@ class UpdatesScreenModel(
             }
     }
 
+    // KANSHO -->
+    fun updateSearchQuery(query: String?) {
+        mutableState.update { it.copy(searchQuery = query) }
+    }
+    // <-- KANSHO
+
     fun updateLibrary(): Boolean {
         val started = LibraryUpdateJob.startNow(Injekt.get<Application>())
         screenModelScope.launch {
@@ -618,13 +624,22 @@ class UpdatesScreenModel(
         val expandedState: Set<String> = persistentSetOf(),
         // KMK <--
         val dialog: Dialog? = null,
+        // KANSHO -->
+        val searchQuery: String? = null,
+        // <-- KANSHO
     ) {
+        // KANSHO -->
+        /** [items] narrowed to the search query (matched on the show's title). */
+        val visibleItems: List<UpdatesItem> = searchQuery?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { q -> items.filter { it.update.mangaTitle.contains(q, ignoreCase = true) } }
+            ?: items
+        // <-- KANSHO
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
         fun getUiModel(): List<UpdatesUiModel> {
             // KMK -->
-            return items
+            return visibleItems
                 .groupBy { it.update.dateFetch.toLocalDate() }
                 .flatMap { (date, mangas) ->
                     val header = UpdatesUiModel.Header(date, mangas.size)

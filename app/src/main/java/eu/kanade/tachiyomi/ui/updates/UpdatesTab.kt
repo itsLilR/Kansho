@@ -5,7 +5,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +38,7 @@ import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel.Event
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import mihon.feature.upcoming.UpcomingScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -79,10 +80,26 @@ data object UpdatesTab : Tab {
     // <-- KANSHO
 
     // KANSHO -->
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
+        val updatesModel = rememberScreenModel { UpdatesScreenModel() }
+        val historyModel = rememberScreenModel { eu.kanade.tachiyomi.ui.history.HistoryScreenModel() }
+        val updatesState by updatesModel.state.collectAsState()
+        val historyState by historyModel.state.collectAsState()
+
         val side by sidePref.collectAsState()
+        // The saved side is the single source of truth: it survives rotation and process death.
+        val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = side.coerceIn(0, 1)) { 2 }
+        LaunchedEffect(side) {
+            if (pager.currentPage != side.coerceIn(0, 1)) pager.animateScrollToPage(side.coerceIn(0, 1))
+        }
+        LaunchedEffect(pager) {
+            androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { sidePref.set(it) }
+        }
         LaunchedEffect(Unit) {
             var last = 0L
             for (event in resumeEvent) {
@@ -93,34 +110,76 @@ data object UpdatesTab : Tab {
                 eu.kanade.tachiyomi.ui.history.HistoryTab.resumeLastWatched(context)
             }
         }
-        androidx.compose.foundation.layout.Column(
-            androidx.compose.ui.Modifier.fillMaxSize().statusBarsPadding(),
-        ) {
-            androidx.compose.material3.TabRow(selectedTabIndex = side) {
-                listOf(MR.strings.label_recent_updates, MR.strings.label_recent_manga).forEachIndexed { i, title ->
-                    androidx.compose.material3.Tab(
-                        selected = side == i,
-                        onClick = { sidePref.set(i) },
-                        text = { androidx.compose.material3.Text(stringResource(title)) },
+
+        val selecting = updatesState.selectionMode || historyState.selectionMode
+        tachiyomi.presentation.core.components.material.Scaffold(
+            topBar = { scrollBehavior ->
+                if (pager.currentPage == SIDE_HISTORY) {
+                    eu.kanade.presentation.history.HistoryTopBar(
+                        state = historyState,
+                        onSearchQueryChange = historyModel::updateSearchQuery,
+                        onDialogChange = historyModel::setDialog,
+                        toggleSelectionMode = historyModel::toggleSelectionMode,
+                        onSelectAll = historyModel::toggleAllSelection,
+                        onInvertSelection = historyModel::invertSelection,
+                        onFilterClicked = historyModel::showFilterDialog,
+                        hasActiveFilters = historyState.hasActiveFilters,
+                        scrollBehavior = scrollBehavior,
+                    )
+                } else {
+                    eu.kanade.presentation.updates.UpdatesAppBar(
+                        onCalendarClicked = { navigator.push(UpcomingScreen()) },
+                        onUpdateLibrary = { updatesModel.updateLibrary() },
+                        onFilterClicked = updatesModel::showFilterDialog,
+                        hasFilters = updatesState.hasActiveFilters,
+                        actionModeCounter = updatesState.selected.size,
+                        onSelectAll = { updatesModel.toggleAllSelection(true) },
+                        onInvertSelection = updatesModel::invertSelection,
+                        onCancelActionMode = { updatesModel.toggleAllSelection(false) },
+                        scrollBehavior = scrollBehavior,
+                        searchQuery = updatesState.searchQuery,
+                        onSearchQueryChange = updatesModel::updateSearchQuery,
                     )
                 }
-            }
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                if (side == SIDE_HISTORY) {
-                    eu.kanade.tachiyomi.ui.history.HistoryTab.HistoryContent()
-                } else {
-                    UpdatesContent()
+            },
+        ) { contentPadding ->
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.fillMaxSize().padding(contentPadding),
+            ) {
+                androidx.compose.material3.PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+                    listOf(MR.strings.label_recent_updates, MR.strings.label_recent_manga).forEachIndexed { i, title ->
+                        androidx.compose.material3.Tab(
+                            selected = pager.currentPage == i,
+                            onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                            text = { androidx.compose.material3.Text(stringResource(title)) },
+                            unselectedContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pager,
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    userScrollEnabled = !selecting,
+                    verticalAlignment = androidx.compose.ui.Alignment.Top,
+                ) { page ->
+                    if (page == SIDE_HISTORY) {
+                        eu.kanade.tachiyomi.ui.history.HistoryTab.HistoryContent(embedded = true, screenModel = historyModel)
+                    } else {
+                        UpdatesContent(embedded = true, screenModel = updatesModel)
+                    }
                 }
             }
         }
     }
 
     @Composable
-    fun UpdatesContent() {
+    fun UpdatesContent(
+        embedded: Boolean = false,
+        screenModel: UpdatesScreenModel = rememberScreenModel { UpdatesScreenModel() },
+    ) {
         // <-- KANSHO
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        val screenModel = rememberScreenModel { UpdatesScreenModel() }
         val settingsScreenModel = rememberScreenModel { UpdatesSettingsScreenModel() }
         val state by screenModel.state.collectAsState()
         val scope = rememberCoroutineScope()
@@ -162,6 +221,9 @@ data object UpdatesTab : Tab {
             usePanoramaCover = usePanoramaCover,
             collapseToggle = screenModel::toggleExpandedState,
             // KMK <--
+            // KANSHO -->
+            embedded = embedded,
+            // <-- KANSHO
         )
 
         val onDismissDialog = { screenModel.setDialog(null) }

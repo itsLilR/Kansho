@@ -68,7 +68,6 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel.UpdateSelectionOptions
 import eu.kanade.tachiyomi.ui.updates.groupByDateAndManga
 import exh.debug.DebugToggles
 import me.saket.swipe.SwipeableActionsBox
-import mihon.feature.upcoming.DateHeading
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.service.SourceManager
@@ -137,12 +136,14 @@ internal fun LazyListScope.updatesUiItems(
         when (item) {
             is UpdatesUiModel.Header -> {
                 // KMK -->
-                DateHeading(
-                    modifier = Modifier.animateItemFastScroll()
-                        .padding(top = MaterialTheme.padding.extraSmall),
-                    date = item.date,
-                    mangaCount = item.mangaCount,
+                // KANSHO -->
+                // Same header as the History page.
+                tachiyomi.presentation.core.components.ListGroupHeader(
+                    modifier = Modifier.animateItemFastScroll(),
+                    text = eu.kanade.presentation.components.relativeDateText(item.date),
+                    count = item.mangaCount,
                 )
+                // <-- KANSHO
                 // KMK <--
             }
             is UpdatesUiModel.Item -> {
@@ -312,11 +313,11 @@ private fun UpdatesUiItem(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                 )
-                .padding(top = if (isLeader) MaterialTheme.padding.small else 0.dp)
+                // KANSHO -->
+                // Same vertical rhythm as History rows.
                 .padding(
-                    // KMK -->
-                    vertical = if (isLeader) MaterialTheme.padding.extraSmall else 0.dp,
-                    // KMK <--
+                    vertical = if (isLeader) MaterialTheme.padding.small else 0.dp,
+                    // <-- KANSHO
                     horizontal = MaterialTheme.padding.medium,
                 ),
             verticalAlignment = Alignment.CenterVertically,
