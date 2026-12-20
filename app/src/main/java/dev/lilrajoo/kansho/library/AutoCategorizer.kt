@@ -19,8 +19,10 @@ class AutoCategorizer(
     private val createCategory: CreateCategoryWithName,
     private val setMangaCategories: SetMangaCategories,
     private val tmdb: TmdbRepository,
+    private val preferenceStore: tachiyomi.core.common.preference.PreferenceStore,
 ) {
     suspend fun run() {
+        resortOnce()
         val done = entries.subscribeAll().first().filterValues { it.autoDone }.keys
         val pending = getLibraryManga.await().filter { it.manga.id !in done }
         if (pending.isEmpty()) return
@@ -37,6 +39,38 @@ class AutoCategorizer(
                 // Retried on next launch.
             }
         }
+    }
+
+    /**
+     * One-time: split anime films out of "Anime" into "Anime movies". Only entries still sitting in exactly
+     * the category the old categoriser would have chosen are moved; a manual change is left alone.
+     */
+    private suspend fun resortOnce() {
+        val flag = preferenceStore.getBoolean("kansho_four_categories_done", false)
+        if (flag.get()) return
+        val done = entries.subscribeAll().first().filterValues { it.autoDone }.keys
+        val library = getLibraryManga.await().filter { it.manga.id in done }
+        if (library.isEmpty()) {
+            flag.set(true)
+            return
+        }
+        val ids = ensureCategories()
+        val autoIds = ids.values.toSet()
+        for (item in library) {
+            try {
+                val kind = LibraryCategorizer.classify(hints(item))
+                val current = item.categories.filter { it in autoIds }
+                val legacyId = ids[LibraryCategorizer.legacy(kind)] ?: continue
+                val targetId = ids[kind] ?: continue
+                if (targetId != legacyId && current == listOf(legacyId)) {
+                    setMangaCategories.await(item.manga.id, (item.categories - legacyId + targetId).distinct().filter { it != 0L })
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+        flag.set(true)
     }
 
     private suspend fun ensureCategories(): Map<ShowKind, Long> {

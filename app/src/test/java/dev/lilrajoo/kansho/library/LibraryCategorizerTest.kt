@@ -16,10 +16,19 @@ class LibraryCategorizerTest {
     }
 
     @Test
-    fun `animation from japan is anime even for a movie`() {
+    fun `animation from japan is anime, films are anime movies`() {
+        LibraryCategorizer.classify(
+            CategorizerHints(tmdbIsMovie = false, tmdbGenres = listOf("Animation"), originJapan = true),
+        ) shouldBe ShowKind.Anime
         LibraryCategorizer.classify(
             CategorizerHints(tmdbIsMovie = true, tmdbGenres = listOf("Animation"), originJapan = true),
-        ) shouldBe ShowKind.Anime
+        ) shouldBe ShowKind.AnimeMovies
+    }
+
+    @Test
+    fun `legacy mapping collapses anime movies into anime`() {
+        LibraryCategorizer.legacy(ShowKind.AnimeMovies) shouldBe ShowKind.Anime
+        LibraryCategorizer.legacy(ShowKind.Tv) shouldBe ShowKind.Tv
     }
 
     @Test
@@ -39,6 +48,7 @@ class LibraryCategorizerTest {
     @Test
     fun `source hints without tmdb`() {
         LibraryCategorizer.classify(CategorizerHints(sourceGenres = listOf("Anime"))) shouldBe ShowKind.Anime
+        LibraryCategorizer.classify(CategorizerHints(sourceGenres = listOf("Anime"), episodeCount = 1)) shouldBe ShowKind.AnimeMovies
         LibraryCategorizer.classify(CategorizerHints(sourceGenres = listOf("Film"))) shouldBe ShowKind.Movies
         LibraryCategorizer.classify(CategorizerHints(episodeCount = 1)) shouldBe ShowKind.Movies
         LibraryCategorizer.classify(CategorizerHints(episodeCount = 12)) shouldBe ShowKind.Tv
