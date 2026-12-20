@@ -1,5 +1,6 @@
 package eu.kanade.domain.source.interactor
 
+import dev.lilrajoo.kansho.websource.WebSource
 import eu.kanade.domain.source.service.SourcePreferences
 import exh.source.BlacklistedSources
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +44,9 @@ class GetEnabledSources(
             }
             val sourcesInSourceCategories = sourcesAndCategories.map { it.first }
             sources
-                .filter { it.lang in enabledLanguages || it.isLocal() }
+                // KANSHO -->
+                .filter { it.lang in enabledLanguages || it.isLocal() || it.lang == WebSource.WEBSITE_LANG }
+                // <-- KANSHO
                 .filterNot { it.id.toString() in disabledSources || it.id in BlacklistedSources.HIDDEN_SOURCES }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
                 .flatMap {

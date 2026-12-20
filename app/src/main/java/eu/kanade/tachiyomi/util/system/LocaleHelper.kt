@@ -37,6 +37,9 @@ object LocaleHelper {
         return when (lang) {
             SourcesScreenModel.LAST_USED_KEY -> context.stringResource(MR.strings.last_used_source)
             SourcesScreenModel.PINNED_KEY -> context.stringResource(MR.strings.pinned_sources)
+            // KANSHO -->
+            dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG -> context.stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.websites_header)
+            // <-- KANSHO
             "other" -> context.stringResource(MR.strings.other_source)
             "all" -> context.stringResource(MR.strings.multi_lang)
             else -> getLocalizedDisplayName(lang)

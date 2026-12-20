@@ -259,6 +259,10 @@ fun SourceOptionsDialog(
     // KMK -->
     onClickSettings: (() -> Unit)? = null,
     // KMK <--
+    // KANSHO -->
+    onClickReport: (() -> Unit)? = null,
+    onClickRemoveWebsite: (() -> Unit)? = null,
+    // <-- KANSHO
 ) {
     AlertDialog(
         title = {
@@ -308,6 +312,20 @@ fun SourceOptionsDialog(
                     )
                 }
                 // KMK <--
+                // KANSHO -->
+                if (onClickReport != null) {
+                    Text(
+                        text = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.website_report),
+                        modifier = Modifier.clickable(onClick = onClickReport).fillMaxWidth().padding(vertical = 16.dp),
+                    )
+                }
+                if (onClickRemoveWebsite != null) {
+                    Text(
+                        text = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.website_remove),
+                        modifier = Modifier.clickable(onClick = onClickRemoveWebsite).fillMaxWidth().padding(vertical = 16.dp),
+                    )
+                }
+                // <-- KANSHO
             }
         },
         onDismissRequest = onDismiss,

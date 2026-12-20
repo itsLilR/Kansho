@@ -57,7 +57,13 @@ class WebSource(
         var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
         return AnimesPage(
-            cards.map { c -> SAnime.create().apply { this.url = c.url; title = c.title; thumbnail_url = c.thumbnail } },
+            cards.map { c ->
+                SAnime.create().apply {
+                    this.url = c.url
+                    title = c.title
+                    thumbnail_url = c.thumbnail
+                }
+            },
             next != null && next != url,
         )
     }
