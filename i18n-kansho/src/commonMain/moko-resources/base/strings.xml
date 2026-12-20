@@ -47,4 +47,15 @@
     <string name="tmdb_key">TMDB API key or read token</string>
     <string name="tmdb_key_summary">Free at themoviedb.org → Settings → API. Leave empty to keep TMDB off.</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="tmdb_match">Match with TMDB</string>
+    <string name="tmdb_set_key">Add your free TMDB API key in Settings → Browse to use this.</string>
+    <string name="tmdb_search">Search TMDB</string>
+    <string name="tmdb_no_results">No results on TMDB.</string>
+    <string name="tmdb_error">TMDB request failed: %1$s</string>
+    <string name="tmdb_change_match">Change match</string>
+    <string name="tmdb_unlink">Unlink</string>
+    <string name="tmdb_cast">Cast</string>
+    <string name="tmdb_seasons">Seasons and episodes</string>
+    <string name="tmdb_rating">%1$.1f / 10 (%2$d votes)</string>
+    <string name="tmdb_auto_matched">Matched automatically — change it if that\'s wrong.</string>
 </resources>

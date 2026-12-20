@@ -51,6 +51,9 @@ fun MangaToolbar(
     onClickEditNotes: () -> Unit,
     // SY -->
     onClickEditInfo: (() -> Unit)?,
+    // KANSHO -->
+    onClickTmdb: (() -> Unit)? = null,
+    // <-- KANSHO
     // KMK -->
     onClickRelatedMangas: (() -> Unit)?,
     onClickSourceSettings: (() -> Unit)?,
@@ -206,6 +209,16 @@ fun MangaToolbar(
                             ),
                         )
                     }
+                    // KANSHO -->
+                    if (onClickTmdb != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_match),
+                                onClick = onClickTmdb,
+                            ),
+                        )
+                    }
+                    // <-- KANSHO
                     if (onClickEditInfo != null) {
                         add(
                             AppBar.OverflowAction(

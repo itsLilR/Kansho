@@ -174,6 +174,9 @@ fun MangaScreen(
     onSkipIntroClicked: (() -> Unit)?,
     // SY -->
     onEditInfoClicked: () -> Unit,
+    // KANSHO -->
+    onTmdbClicked: () -> Unit,
+    // <-- KANSHO
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -260,6 +263,9 @@ fun MangaScreen(
             changeAnimeSkipIntro = onSkipIntroClicked,
             // SY -->
             onEditInfoClicked = onEditInfoClicked,
+            // KANSHO -->
+            onTmdbClicked = onTmdbClicked,
+            // <-- KANSHO
             onRecommendClicked = onRecommendClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -330,6 +336,9 @@ fun MangaScreen(
             onEditNotesClicked = onEditNotesClicked,
             // SY -->
             onEditInfoClicked = onEditInfoClicked,
+            // KANSHO -->
+            onTmdbClicked = onTmdbClicked,
+            // <-- KANSHO
             onRecommendClicked = onRecommendClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -410,6 +419,9 @@ private fun MangaScreenSmallImpl(
     changeAnimeSkipIntro: (() -> Unit)?,
     // SY -->
     onEditInfoClicked: () -> Unit,
+    // KANSHO -->
+    onTmdbClicked: () -> Unit,
+    // <-- KANSHO
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -533,6 +545,9 @@ private fun MangaScreenSmallImpl(
                     onClickEditNotes = onEditNotesClicked,
                     // SY -->
                     onClickEditInfo = onEditInfoClicked.takeIf { state.manga.favorite },
+                    // KANSHO -->
+                    onClickTmdb = onTmdbClicked,
+                    // <-- KANSHO
                     // KMK -->
                     onClickSourceSettings = onClickSourceSettingsClicked,
                     onClearManga = onClearManga,
@@ -1013,6 +1028,9 @@ private fun MangaScreenLargeImpl(
     changeAnimeSkipIntro: (() -> Unit)?,
     // SY -->
     onEditInfoClicked: () -> Unit,
+    // KANSHO -->
+    onTmdbClicked: () -> Unit,
+    // <-- KANSHO
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -1129,6 +1147,9 @@ private fun MangaScreenLargeImpl(
                     onCancelActionMode = { onAllChapterSelected(false) },
                     // SY -->
                     onClickEditInfo = onEditInfoClicked.takeIf { state.manga.favorite },
+                    // KANSHO -->
+                    onClickTmdb = onTmdbClicked,
+                    // <-- KANSHO
                     // SY <--
                     // KMK -->
                     onClickSourceSettings = onClickSourceSettingsClicked,

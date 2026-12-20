@@ -392,6 +392,9 @@ class MangaScreen(
             },
             // SY -->
             onEditInfoClicked = screenModel::showEditMangaInfoDialog,
+            // KANSHO -->
+            onTmdbClicked = screenModel::showTmdbDialog,
+            // <-- KANSHO
             onRecommendClicked = {
                 openRecommends(navigator, screenModel.source, successState.manga)
             },
@@ -683,6 +686,15 @@ class MangaScreen(
                     onPositiveClick = screenModel::updateMangaInfo,
                 )
             }
+
+            // KANSHO -->
+            is MangaScreenModel.Dialog.Tmdb -> {
+                dev.lilrajoo.kansho.tmdb.ui.TmdbDialog(
+                    manga = dialog.manga,
+                    onDismissRequest = screenModel::dismissDialog,
+                )
+            }
+            // <-- KANSHO
 
             is MangaScreenModel.Dialog.EditMergedSettings -> {
                 EditMergedSettingsDialog(
