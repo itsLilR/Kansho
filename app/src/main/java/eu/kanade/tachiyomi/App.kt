@@ -74,8 +74,11 @@ import exh.log.EnhancedFilePrinter
 import exh.log.XLogLogcatLogger
 import exh.log.xLogD
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
@@ -161,6 +164,17 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
+
+        // KANSHO -->
+        // Auto-categorise library entries (existing ones once, new ones as they are added).
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val categorizer = Injekt.get<dev.lilrajoo.kansho.library.AutoCategorizer>()
+            Injekt.get<tachiyomi.domain.manga.interactor.GetLibraryManga>().subscribe()
+                .map { it.size }
+                .distinctUntilChanged()
+                .collect { runCatching { categorizer.run() } }
+        }
+        // <-- KANSHO
 
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode().changes()
