@@ -79,4 +79,8 @@
     <string name="episode_all_watched">All %1$s episodes watched</string>
     <string name="tmdb_always_use">Always use TMDB info when matched</string>
     <string name="tmdb_always_use_summary">Title, poster, description and genres come from TMDB. Unlink restores the website\'s.</string>
+    <string name="widget_new_episode">Ep %1$s new</string>
+    <string name="widget_updates_count">%1$d with new episodes</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_nothing_new">Nothing new yet</string>
 </resources>

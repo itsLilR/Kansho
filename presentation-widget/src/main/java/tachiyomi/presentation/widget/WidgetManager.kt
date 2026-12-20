@@ -33,6 +33,9 @@ class WidgetManager(
                 try {
                     UpdatesGridGlanceWidget().updateAll(this)
                     UpdatesGridCoverScreenGlanceWidget().updateAll(this)
+                    // KANSHO -->
+                    KanshoUpdatesWidget().updateAll(this)
+                    // <-- KANSHO
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e) { "Failed to update widget" }
                 }

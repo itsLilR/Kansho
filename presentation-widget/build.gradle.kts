@@ -19,6 +19,9 @@ dependencies {
     implementation(projects.presentationCore)
     api(projects.i18n)
     api(projects.i18nAniyomi)
+    // KANSHO -->
+    api(projects.i18nKansho)
+    // <-- KANSHO
 
     implementation(compose.glance)
     implementation(libs.material)

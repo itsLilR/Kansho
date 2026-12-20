@@ -35,5 +35,21 @@
                 android:value="true" />
         </receiver>
 
+        <!-- KANSHO start -->
+        <receiver
+            android:name="tachiyomi.presentation.widget.KanshoUpdatesReceiver"
+            android:enabled="@bool/glance_appwidget_available"
+            android:exported="false"
+            android:label="Kanshō updates">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kansho_updates_widget_info" />
+        </receiver>
+        <!-- KANSHO end -->
+
     </application>
 </manifest>
