@@ -57,7 +57,7 @@ Kanshō installs **next to** Anikku (different app ID), so both can be used at o
 | Storage folder (you pick it) | Automatic backups and downloads |
 
 Everything stays on the phone. There are no accounts, no cloud and no tracking; Firebase telemetry is not included in Kanshō builds.
-`n## 🗺️ Roadmap
+## 🗺️ Roadmap
 
 - [x] **Planning:** requirements, test-site checklist, architecture (fork of Anikku)
 - [x] **M0 Fork & build:** rebrand to Kanshō, your defaults, Kanshō icons, Firebase removed, signed releases 0.1.0–0.1.3
@@ -68,6 +68,15 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **M3 Website sources:** add TV and movie sites by URL with automatic detection and teach-once
 - [x] **M3 follow-ups:** teach-once for sites that can't be auto-detected, "Save to library" from the browser, season grouping
 - [x] **M4 Review & polish:** migration rules audit, per-series language defaults, full test-site run
+- [ ] **Browser start page:** blank new tab with the address bar ready to type
+- [ ] **TMDB info:** use TMDB title, poster, description and cast instead of the website's
+- [ ] **Clean titles:** no "- SiteName" endings on website titles
+- [ ] **Popular / Latest / Trending filters** that work on websites
+- [ ] **Modern browser:** tab switcher, slim top bar, toolbars that hide on scroll, episode-progress card on live sites
+- [ ] **Library live view:** library shows from Live sites open the real page
+- [ ] **Safer migration:** only carry progress for confidently matched episodes
+- [ ] **Items per row:** choose how many shows/movies sit side by side (Auto, 1–8)
+- [ ] **Later:** separate collections, preferred video server per site with fallback, private tabs, app lock, profiles
 
 Progress and next steps: [`PROJECT_STATUS.md`](PROJECT_STATUS.md) · design: [`ARCHITECTURE.md`](ARCHITECTURE.md) · changes: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 `n## 🛠️ Building from source
