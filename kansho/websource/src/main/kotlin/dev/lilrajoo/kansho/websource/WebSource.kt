@@ -1,5 +1,6 @@
 package dev.lilrajoo.kansho.websource
 
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
@@ -24,12 +25,15 @@ import java.util.concurrent.ConcurrentHashMap
 class WebSource(
     val config: SiteConfig,
     private val httpClient: OkHttpClient,
+    // KANSHO -->
+    private val fallback: ListFallback? = null,
+    // <-- KANSHO
 ) : AnimeHttpSource() {
 
     override val name: String = config.name
     override val lang: String = WEBSITE_LANG
     override val baseUrl: String = config.baseUrl
-    override val supportsLatest: Boolean = false
+    override val supportsLatest: Boolean = config.latestUrl != null
     override val id: Long = config.id
     override val client: OkHttpClient get() = httpClient
 
@@ -68,16 +72,75 @@ class WebSource(
         )
     }
 
-    override suspend fun getPopularAnime(page: Int): AnimesPage = listingPage("popular", page, config.listingUrl)
+    override suspend fun getPopularAnime(page: Int): AnimesPage = listingPage("popular", page, config.popularUrl ?: config.listingUrl)
 
     override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage {
+        // KANSHO -->
+        if (query.isBlank()) {
+            val choice = (filters.firstOrNull { it is BrowseFilter } as? BrowseFilter)?.selected()
+            when (choice) {
+                BrowseChoice.TRENDING -> return config.trendingUrl?.let { listingPage("trending", page, it) }
+                    ?: fallbackPage(FallbackKind.Trending, page)
+                BrowseChoice.TMDB_POPULAR -> return fallbackPage(FallbackKind.Popular, page)
+                else -> {}
+            }
+        }
+        // <-- KANSHO
         val tpl = config.searchTemplate
             ?: return listingPage("filter:$query", page, config.listingUrl, filterQuery = query)
         val url = PageAnalyzer.fillTemplate(tpl, query).let { if (it.startsWith("http")) it else baseUrl + it }
         return listingPage("search:$query", page, url)
     }
 
-    override suspend fun getLatestUpdates(page: Int): AnimesPage = getPopularAnime(page)
+    // KANSHO -->
+    override suspend fun getLatestUpdates(page: Int): AnimesPage =
+        config.latestUrl?.let { listingPage("latest", page, it) } ?: getPopularAnime(page)
+
+    private inner class BrowseFilter(private val choices: List<BrowseChoice>) :
+        AnimeFilter.Select<String>("Browse", choices.map { it.label }.toTypedArray()) {
+        fun selected(): BrowseChoice = choices[state.coerceIn(0, choices.lastIndex)]
+    }
+
+    private enum class BrowseChoice(val label: String) {
+        DEFAULT("Default"),
+        TRENDING("Trending"),
+        TMDB_POPULAR("Popular (TMDB)"),
+    }
+
+    /** Only the choices that work for this site are offered. */
+    override fun getFilterList(): AnimeFilterList {
+        val choices = buildList {
+            add(BrowseChoice.DEFAULT)
+            if (config.trendingUrl != null || fallback?.available == true) add(BrowseChoice.TRENDING)
+            if (config.popularUrl == null && fallback?.available == true) add(BrowseChoice.TMDB_POPULAR)
+        }
+        return if (choices.size > 1) AnimeFilterList(BrowseFilter(choices)) else AnimeFilterList()
+    }
+
+    /** TMDB's list, kept to titles this site actually has (found by searching the site). */
+    private suspend fun fallbackPage(kind: FallbackKind, page: Int): AnimesPage {
+        val source = fallback?.takeIf { it.available } ?: return AnimesPage(emptyList(), false)
+        val titles = source.titles(kind, page)
+        val tpl = config.searchTemplate ?: return AnimesPage(emptyList(), false)
+        val found = LinkedHashMap<String, SAnime>()
+        for (title in titles.take(FALLBACK_LOOKUPS)) {
+            val url = PageAnalyzer.fillTemplate(tpl, title).let { if (it.startsWith("http")) it else baseUrl + it }
+            val cards: List<Card> = runCatching { PageAnalyzer.parseListing(load(url), config.listing) }
+                .getOrDefault(emptyList())
+            FallbackMatcher.pick(title, cards)?.let { c ->
+                found.getOrPut(c.url) {
+                    SAnime.create().apply {
+                        this.url = c.url
+                        this.title = TitleCleaner.clean(c.title, config.name)
+                        thumbnail_url = c.thumbnail
+                    }
+                }
+            }
+            kotlinx.coroutines.delay(300)
+        }
+        return AnimesPage(found.values.toList(), titles.isNotEmpty())
+    }
+    // <-- KANSHO
 
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         val doc = load(anime.url)
@@ -166,6 +229,7 @@ class WebSource(
     companion object {
         /** Pseudo-language that groups website sources in Browse under "Websites". */
         const val WEBSITE_LANG = "kansho-web"
+        private const val FALLBACK_LOOKUPS = 12 // KANSHO
     }
 }
 

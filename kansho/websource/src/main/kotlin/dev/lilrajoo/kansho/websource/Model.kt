@@ -32,6 +32,12 @@ data class SiteConfig(
     val taught: TeachSelectors? = null,
     /** true = show the real site in the browser, false = parsed list, null = automatic. */
     val live: Boolean? = null,
+    // KANSHO -->
+    /** The site's own pages, found and verified at detection. Null = the site has no such page. */
+    val popularUrl: String? = null,
+    val latestUrl: String? = null,
+    val trendingUrl: String? = null,
+    // <-- KANSHO
 ) {
     /** Automatic: the real site when no list of shows could be read (detection partial or JS-rendered). */
     fun useLive(): Boolean = live ?: (listing == null && taught?.show == null)

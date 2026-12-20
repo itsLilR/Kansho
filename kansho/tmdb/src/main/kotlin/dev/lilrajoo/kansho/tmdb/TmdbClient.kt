@@ -75,6 +75,16 @@ class TmdbClient(
         return movies + shows
     }
 
+    /** Trending this week, movies and shows mixed (TMDB marks the type per item). */
+    suspend fun trending(page: Int = 1): List<TmdbHit> =
+        TmdbParser.parseSearch(get("trending/all/week", mapOf("page" to page.toString())))
+
+    suspend fun popular(page: Int = 1): List<TmdbHit> {
+        val p = mapOf("page" to page.toString())
+        return TmdbParser.parseSearch(get("movie/popular", p), MediaType.Movie) +
+            TmdbParser.parseSearch(get("tv/popular", p), MediaType.Tv)
+    }
+
     suspend fun details(id: Long, type: MediaType): TmdbDetails =
         TmdbParser.parseDetails(get("${type.path}/$id", mapOf("append_to_response" to "credits")), type)
 
