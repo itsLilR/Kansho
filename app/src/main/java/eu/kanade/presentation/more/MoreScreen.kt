@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
@@ -44,6 +45,7 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -72,6 +74,9 @@ fun MoreScreen(
     onClickAbout: () -> Unit,
     onClickUpdates: () -> Unit,
     onClickHistory: () -> Unit,
+    // KANSHO -->
+    onClickBrowser: () -> Unit,
+    // <-- KANSHO
     // KMK -->
     onClickLibraryUpdateErrors: () -> Unit,
     // KMK <--
@@ -195,6 +200,15 @@ fun MoreScreen(
 
             item { HorizontalDivider() }
 
+            // KANSHO -->
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(AMR.strings.label_browser),
+                    icon = Icons.Outlined.Public,
+                    onPreferenceClick = onClickBrowser,
+                )
+            }
+            // <-- KANSHO
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_settings),
