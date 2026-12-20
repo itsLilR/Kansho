@@ -42,16 +42,19 @@ class WebSource(
 
     private fun requestFor(url: String): Request = GET(url, headers)
 
-    private suspend fun load(url: String): org.jsoup.nodes.Document {
+    // KANSHO -->
+    // The calls below are blocking OkHttp; run them on IO so a caller on the main thread can't hit NetworkOnMainThread.
+    private suspend fun load(url: String): org.jsoup.nodes.Document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         client.newCall(requestFor(url)).execute().use { resp ->
             val body = resp.body.string()
             if (PageAnalyzer.looksBlocked(resp.code, body)) {
                 throw WebSourceException("${config.name} shows a bot check. Open it in the browser, pass the check yourself, then try again.")
             }
             if (!resp.isSuccessful) throw WebSourceException("${config.name} answered HTTP ${resp.code}")
-            return Jsoup.parse(body, resp.request.url.toString())
+            Jsoup.parse(body, resp.request.url.toString())
         }
     }
+    // <-- KANSHO
 
     private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null): AnimesPage {
         val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
@@ -125,7 +128,7 @@ class WebSource(
         val found = LinkedHashMap<String, SAnime>()
         for (title in titles.take(FALLBACK_LOOKUPS)) {
             val url = PageAnalyzer.fillTemplate(tpl, title).let { if (it.startsWith("http")) it else baseUrl + it }
-            val cards: List<Card> = runCatching { PageAnalyzer.parseListing(load(url), config.listing) }
+            val cards: List<Card> = suspendCatching { PageAnalyzer.parseListing(load(url), config.listing) }
                 .getOrDefault(emptyList())
             FallbackMatcher.pick(title, cards)?.let { c ->
                 found.getOrPut(c.url) {
@@ -182,7 +185,8 @@ class WebSource(
 
     override suspend fun getSeasonList(anime: SAnime): List<SAnime> = emptyList()
 
-    override suspend fun getVideoList(episode: SEpisode): List<Video> {
+    override suspend fun getVideoList(episode: SEpisode): List<Video> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        // KANSHO
         val url = episode.url
         client.newCall(requestFor(url)).execute().use { resp ->
             val body = resp.body.string()
@@ -198,7 +202,7 @@ class WebSource(
             if (direct.isEmpty()) {
                 throw WebSourceException("No directly playable video found on this page. Open it in the browser to watch it there.")
             }
-            return direct.mapIndexed { i, v ->
+            direct.mapIndexed { i, v ->
                 Video(
                     videoUrl = v.url,
                     videoTitle = listOf(v.kind.name, v.label).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Video ${i + 1}" },

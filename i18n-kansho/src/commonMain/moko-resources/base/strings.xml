@@ -177,6 +177,9 @@
     <string name="alerts_on">Alerts on</string>
     <string name="alerts_off">Alerts off</string>
     <!-- KANSHO start -->
+    <string name="browser_tabs_menu">Tabs</string>
+    <string name="browser_tools">Tools</string>
+    <string name="browser_ublock_not_ready">uBlock Origin isn\'t ready yet. Try again in a moment.</string>
     <string name="skip_intro_title">Intro and outro</string>
     <string name="skip_mark_intro_start">Mark intro start</string>
     <string name="skip_mark_intro_end">Mark intro end</string>

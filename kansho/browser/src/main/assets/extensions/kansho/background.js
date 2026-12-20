@@ -2,7 +2,9 @@
 // forwards cookies the user earned by completing a check themselves. It never solves or alters a challenge.
 const APP = "kansho";
 const MEDIA_RE = /\.(m3u8|mpd|mp4)(\?|#|$)/i;
-const sent = new Set();
+// url -> when it was last reported. Re-reported after a while so clearing the list and replaying still captures it.
+const sent = new Map();
+const RESEND_MS = 30000;
 
 function post(msg) {
   try { browser.runtime.sendNativeMessage(APP, msg); } catch (e) { /* app not listening */ }
@@ -11,8 +13,10 @@ function post(msg) {
 // Media requests (HLS / DASH / MP4) with the headers a player needs to fetch them.
 browser.webRequest.onSendHeaders.addListener(
   (d) => {
-    if (!MEDIA_RE.test(d.url) || sent.has(d.url)) return;
-    sent.add(d.url);
+    if (!MEDIA_RE.test(d.url)) return;
+    const now = Date.now();
+    if (now - (sent.get(d.url) || 0) < RESEND_MS) return;
+    sent.set(d.url, now);
     if (sent.size > 500) sent.clear();
     const h = {};
     for (const x of d.requestHeaders || []) {
@@ -40,6 +44,8 @@ browser.webRequest.onHeadersReceived.addListener(
 // Once the user has passed a check, hand the clearance cookie to the app so extensions' requests can reuse it.
 browser.cookies.onChanged.addListener((c) => {
   if (c.removed || c.cookie.name !== "cf_clearance") return;
+  // Never carry anything out of a private tab into the app's shared cookie jar.
+  if (String(c.cookie.storeId || "").includes("private")) return;
   const k = c.cookie;
   post({
     type: "cookie",

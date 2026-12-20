@@ -54,5 +54,23 @@ class SiteDetectorTest {
         SiteDetector.normaliseUrl("localhost") shouldBe null
         SiteDetector.idFor("www.Demo.example") shouldBe SiteDetector.idFor("demo.example")
     }
+
+    @Test
+    fun `cancelling during a fetch stops detection instead of being swallowed`() {
+        val ran = runCatching {
+            runBlocking {
+                SiteDetector({ throw kotlinx.coroutines.CancellationException("closed") }, pauseMillis = 0).detect("demo.example")
+            }
+        }
+        ran.exceptionOrNull().shouldBeInstanceOf<kotlinx.coroutines.CancellationException>()
+    }
+
+    @Test
+    fun `an unusable redirect address fails cleanly`() = runBlocking {
+        val out = detector(
+            mapOf("https://demo.example/" to FetchResult(200, home, "https://bad host/")),
+        ).detect("demo.example")
+        out.shouldBeInstanceOf<DetectionOutcome.Failed>()
+    }
 }
 // <-- KANSHO

@@ -24,17 +24,34 @@ private data class StoreData(
     val searchEngine: String = "duckduckgo",
     val closePrivateInBackground: Boolean = true,
     val lockPrivateTabs: Boolean = false,
+    // KANSHO -->
+    val openTabs: List<String> = emptyList(),
+    val selectedTab: Int = 0,
+    // <-- KANSHO
 )
 
 /** Bookmarks, history and per-site settings, kept in one small JSON file. */
-class BrowserStore(context: Context) {
-    private val file = File(context.filesDir, "kansho_browser.json")
+class BrowserStore(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "kansho_browser.json"))
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+
+    // KANSHO -->
+    @Volatile
     private var data: StoreData = runCatching { json.decodeFromString<StoreData>(file.readText()) }
         .getOrDefault(StoreData())
+
+    /** The ordinary tabs open when the app last changed them, restored after the app was killed. */
+    val openTabs get() = data.openTabs
+    val selectedTab get() = data.selectedTab
+    fun saveTabs(urls: List<String>, selected: Int) {
+        if (urls == data.openTabs && selected == data.selectedTab) return
+        update { it.copy(openTabs = urls, selectedTab = selected) }
+    }
+    // <-- KANSHO
 
     val bookmarks get() = data.bookmarks
     val history get() = data.history
@@ -54,7 +71,17 @@ class BrowserStore(context: Context) {
     @Synchronized
     private fun update(block: (StoreData) -> StoreData) {
         data = block(data)
-        runCatching { file.writeText(json.encodeToString(StoreData.serializer(), data)) }
+        // KANSHO -->
+        // Write beside the file, then rename, so being killed mid-write can't leave a half file that loses everything.
+        runCatching {
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(json.encodeToString(StoreData.serializer(), data))
+            if (!tmp.renameTo(file)) {
+                file.writeText(tmp.readText())
+                tmp.delete()
+            }
+        }
+        // <-- KANSHO
     }
 
     fun isBookmarked(url: String) = data.bookmarks.any { it.url == url }

@@ -48,6 +48,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -104,6 +105,11 @@ object BrowserHolder {
     // <-- KANSHO
     var privateUnlocked by mutableStateOf(false)
     var nextId = 1L
+
+    // KANSHO -->
+    /** Set once the tabs saved before the app was killed have been brought back (or skipped). */
+    var tabsRestored = false
+    // <-- KANSHO
     var lastKey = 0L
 
     /** A page another screen wants shown (e.g. a website source in Live view); the Browser tab opens it. */
@@ -112,6 +118,10 @@ object BrowserHolder {
         openRequest = System.nanoTime() to url
     }
 }
+// <-- KANSHO
+
+// KANSHO -->
+private const val MAX_RESTORED_TABS = 6
 // <-- KANSHO
 
 private enum class Panel { None, Tabs, Settings, Bookmarks, History, SiteSettings }
@@ -146,9 +156,29 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     LaunchedEffect(tabs.isEmpty()) {
         if (tabs.isEmpty()) {
             if (openKey != 0L) h.lastKey = openKey
-            newTab(startUrl)
+            // KANSHO -->
+            val saved = if (startUrl == null && !h.tabsRestored) KanshoBrowser.store.openTabs.take(MAX_RESTORED_TABS) else emptyList()
+            val selected = KanshoBrowser.store.selectedTab
+            h.tabsRestored = true
+            if (saved.isEmpty()) {
+                newTab(startUrl)
+            } else {
+                saved.forEach { newTab(it, select = false) }
+                current = tabs.getOrNull(selected) ?: tabs.last()
+            }
+            // <-- KANSHO
         }
     }
+    // KANSHO -->
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow {
+            val normal = tabs.filter { !it.private }
+                .map { it to it.url.ifEmpty { it.requested } }
+                .filter { it.second.startsWith("http") }
+            normal.map { it.second } to normal.indexOfFirst { it.first === current }.coerceAtLeast(0)
+        }.collect { (urls, selected) -> if (h.tabsRestored) KanshoBrowser.store.saveTabs(urls, selected) }
+    }
+    // <-- KANSHO
     // Opening a specific page from elsewhere (e.g. a website source in Live view) uses a new tab.
     LaunchedEffect(openKey) {
         if (openKey != 0L && startUrl != null && h.lastKey != openKey) {
@@ -263,6 +293,11 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         newTab(null, private = true)
                     })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_tabs_menu)) }, onClick = {
+                        menu = false
+                        panel = Panel.Tabs
+                    })
                     DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_bookmarks)) }, onClick = {
                         menu = false
                         panel = Panel.Bookmarks
@@ -271,9 +306,10 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         panel = Panel.History
                     })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_downloads)) }, onClick = {
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_share)) }, onClick = {
                         menu = false
-                        context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        shareText(context, tab.url)
                     })
                     DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_find_in_page)) }, onClick = {
                         menu = false
@@ -283,26 +319,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         tab.toggleDesktop()
                     })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_share)) }, onClick = {
-                        menu = false
-                        shareText(context, tab.url)
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_settings)) }, onClick = {
-                        menu = false
-                        panel = Panel.Settings
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_this_site_s_settings)) }, onClick = {
-                        menu = false
-                        panel = Panel.SiteSettings
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_ublock_origin_dashboard)) }, onClick = {
-                        menu = false
-                        AdblockManager.extension?.metaData?.optionsPageUrl?.let { newTab(it) }
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_open_in_external_browser)) }, onClick = {
-                        menu = false
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    })
+                    HorizontalDivider()
                     DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_add_this_site_to_kansh)) }, onClick = {
                         menu = false
                         KanshoBrowser.host?.addSiteFromPage(tab.url)
@@ -310,6 +327,11 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_add_to_library)) }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
+                    })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text(stringResource(KSR.strings.browser_settings)) }, onClick = {
+                        menu = false
+                        panel = Panel.Settings
                     })
                 }
                 // <-- KANSHO
@@ -371,7 +393,17 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                     },
                     onDismiss = { panel = Panel.None },
                 )
-                Panel.Settings -> BrowserSettingsDialog { panel = Panel.None }
+                Panel.Settings -> BrowserSettingsDialog(
+                    onDismiss = { panel = Panel.None },
+                    onSiteSettings = { panel = Panel.SiteSettings },
+                    onDownloads = { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                    onExternal = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab?.url.orEmpty())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                    onUblock = {
+                        panel = Panel.None
+                        val page = AdblockManager.extension?.metaData?.optionsPageUrl
+                        if (page != null) newTab(page) else android.widget.Toast.makeText(context, context.getString(KSR.strings.browser_ublock_not_ready.resourceId), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                )
                 // <-- KANSHO
                 Panel.Bookmarks -> ListPanel(
                     stringResource(KSR.strings.browser_bookmarks),
@@ -750,7 +782,13 @@ private fun FindBar(tab: BrowserTab, onClose: () -> Unit) {
 
 /** Browser settings, saved as soon as they change. */
 @Composable
-private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
+private fun BrowserSettingsDialog(
+    onDismiss: () -> Unit,
+    onSiteSettings: () -> Unit,
+    onDownloads: () -> Unit,
+    onExternal: () -> Unit,
+    onUblock: () -> Unit,
+) {
     val store = KanshoBrowser.store
     var engine by remember { mutableStateOf(store.searchEngine) }
     var desktop by remember { mutableStateOf(store.desktopDefault) }
@@ -800,6 +838,14 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                     })
                 }
                 Text(stringResource(KSR.strings.browser_pop_up_and_desktop_choices_per_site_are), style = MaterialTheme.typography.bodySmall)
+                // KANSHO -->
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text(stringResource(KSR.strings.browser_tools), style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = onSiteSettings) { Text(stringResource(KSR.strings.browser_this_site_s_settings)) }
+                TextButton(onClick = onUblock) { Text(stringResource(KSR.strings.browser_ublock_origin_dashboard)) }
+                TextButton(onClick = onDownloads) { Text(stringResource(KSR.strings.browser_downloads)) }
+                TextButton(onClick = onExternal) { Text(stringResource(KSR.strings.browser_open_in_external_browser)) }
+                // <-- KANSHO
             }
         },
     )

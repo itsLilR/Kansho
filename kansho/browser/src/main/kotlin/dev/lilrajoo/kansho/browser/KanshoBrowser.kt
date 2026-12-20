@@ -117,7 +117,12 @@ object KanshoBrowser {
         AdblockManager.install(rt)
         rt.webExtensionController.ensureBuiltIn(KANSHO_URI, KANSHO_ID).accept({ ext ->
             ext?.setMessageDelegate(messageDelegate, "kansho")
-        }, { })
+        }, { error ->
+            // KANSHO -->
+            // Without this helper no media is captured and no Cloudflare check is noticed; say so instead of failing silently.
+            android.util.Log.w("KanshoBrowser", "Kanshō helper extension failed to install", error)
+            // <-- KANSHO
+        })
         return rt
     }
 

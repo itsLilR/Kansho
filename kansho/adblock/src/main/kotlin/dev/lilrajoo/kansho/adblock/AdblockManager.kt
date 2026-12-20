@@ -35,7 +35,12 @@ object AdblockManager {
                 extension = ext
                 if (ext != null) onResult(Result.success(ext))
             },
-            { error -> onResult(Result.failure(error ?: IllegalStateException("uBlock Origin install failed"))) },
+            { error ->
+                // KANSHO -->
+                android.util.Log.w("AdblockManager", "uBlock Origin failed to install; pages load without the ad blocker", error)
+                // <-- KANSHO
+                onResult(Result.failure(error ?: IllegalStateException("uBlock Origin install failed")))
+            },
         )
     }
 }
