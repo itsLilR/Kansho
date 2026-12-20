@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.9.0-blue)
+![Status](https://img.shields.io/badge/version-0.10.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -75,14 +75,14 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **Collections**, **private browser tabs**, **app lock** for private tabs, faster startup
 - [x] **Popular / Latest / Trending** on websites, **Updates widget**, update check on every launch
 
-### In progress
-- [ ] **Preferred video server per site,** with automatic fallback
+- [x] **Preferred video server per site** with automatic fallback, and **profiles**
 
-### Later
-- [ ] **Profiles:** separate libraries and progress per person
+### Next
+- [ ] **Test everything on the phone,** then release **2.0.1**
 
 ## 📝 Changelog
 
+- **0.10.0:** preferred video server per site with automatic fallback; profiles (own library and progress per person, switch from More); browser wording tidy-up
 - **0.9.0:** Home tab removed (Library first, History tab: tap it again to resume); one "Add to library" button with your rating next to the tracker score; collections; private browser tabs; faster startup
 - **0.8.0:** TMDB matches and ratings in backups; Popular / Latest / Trending for websites; new Updates widget
 - **0.7.0:** browser essentials and tab switcher; auto categories; ratings; TMDB info replaces the website's; clean titles; update check on every launch; tidier More
