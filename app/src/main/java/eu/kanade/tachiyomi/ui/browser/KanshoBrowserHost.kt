@@ -109,6 +109,33 @@ fun installKanshoBrowserHost(context: Context) {
             }
         }
 
+        override suspend fun episodeProgress(url: String): dev.lilrajoo.kansho.browser.EpisodeProgress? = withContext(Dispatchers.IO) {
+            val host = url.toUri().host ?: return@withContext null
+            val site = Injekt.get<WebsiteStore>().sites.value.firstOrNull { it.id == SiteDetector.idFor(host) } ?: return@withContext null
+            val clean = url.substringBefore('#')
+            val getManga = Injekt.get<tachiyomi.domain.manga.interactor.GetManga>()
+            val manga = (getManga.await(clean, site.id) ?: getManga.await(clean.removeSuffix("/"), site.id))
+                ?.takeIf { it.favorite } ?: return@withContext null
+            val episodes = Injekt.get<tachiyomi.domain.chapter.interactor.GetChaptersByMangaId>().await(manga.id)
+                .sortedBy { it.chapterNumber }
+            if (episodes.isEmpty()) return@withContext null
+            fun num(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
+            val watched = episodes.count { it.read }
+            val next = episodes.firstOrNull { !it.read }
+            val last = episodes.lastOrNull { it.read }
+            val text = when {
+                watched == 0 -> app.stringResource(KSR.strings.episode_progress_none, episodes.size.toString())
+                next == null -> app.stringResource(KSR.strings.episode_all_watched, episodes.size.toString())
+                else -> app.stringResource(KSR.strings.episode_progress, num(last?.chapterNumber ?: watched.toDouble()), episodes.size.toString())
+            }
+            val nextUrl = next?.let { runCatching { java.net.URI(site.listingUrl).resolve(it.url).toString() }.getOrNull() }
+            dev.lilrajoo.kansho.browser.EpisodeProgress(
+                text,
+                next?.let { app.stringResource(KSR.strings.episode_continue, num(if (it.chapterNumber >= 0) it.chapterNumber else (watched + 1).toDouble())) },
+                nextUrl,
+            )
+        }
+
         override fun teachDone(startUrl: String, picks: TeachPicks) {
             val store = Injekt.get<WebsiteStore>()
             val host = startUrl.toUri().host.orEmpty()
@@ -136,6 +163,14 @@ fun installKanshoBrowserHost(context: Context) {
             toast(app, app.stringResource(KSR.strings.teach_saved, config.name))
         }
     }
+}
+
+/** For a library entry from a website source whose site is in Live mode: the real page to open, else null. */
+suspend fun liveUrlForEntry(mangaId: Long): String? {
+    val manga = withContext(Dispatchers.IO) { Injekt.get<tachiyomi.domain.manga.interactor.GetManga>().await(mangaId) } ?: return null
+    val site = Injekt.get<WebsiteStore>().sites.value.firstOrNull { it.id == manga.source } ?: return null
+    if (!site.useLive()) return null
+    return runCatching { java.net.URI(site.listingUrl).resolve(manga.url).toString() }.getOrNull()
 }
 
 /** Adds [url] to the library under [site]. Waits for the source to be registered first. */

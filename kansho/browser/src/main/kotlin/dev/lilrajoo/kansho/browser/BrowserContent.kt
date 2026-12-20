@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,17 +23,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.CallMade
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
@@ -42,7 +47,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +64,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -69,6 +77,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
 import org.mozilla.geckoview.GeckoView
+import androidx.compose.foundation.lazy.grid.items as gridItems
 
 // KANSHO -->
 /** Browser pages that outlive the screen showing them. */
@@ -88,7 +97,7 @@ object BrowserHolder {
 }
 // <-- KANSHO
 
-private enum class Panel { None, Bookmarks, History, SiteSettings }
+private enum class Panel { None, Tabs, Settings, Bookmarks, History, SiteSettings }
 
 /** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
 @Composable
@@ -108,12 +117,14 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     var panel by remember { mutableStateOf(Panel.None) }
     var menu by remember { mutableStateOf(false) }
 
-    fun newTab(url: String?) {
+    // KANSHO --> a null url opens a blank page (the address bar is focused for typing)
+    fun newTab(url: String?, select: Boolean = true) {
         val tab = BrowserTab(context, h.nextId++, { t, uri -> h.blockedPopup = t to uri }, { h.fullscreen = it })
         tabs.add(tab)
-        current = tab
-        tab.load(url ?: "https://duckduckgo.com/")
+        if (select) current = tab
+        if (url != null) tab.load(url)
     }
+    // <-- KANSHO
 
     LaunchedEffect(tabs.isEmpty()) {
         if (tabs.isEmpty()) {
@@ -158,8 +169,18 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     }
 
     val tab = current
+    // KANSHO -->
+    val addr = remember(tab?.id) { AddrState() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    var findOpen by remember { mutableStateOf(false) }
+    // <-- KANSHO
     BackHandler {
         when {
+            addr.focused -> focusManager.clearFocus()
+            findOpen -> {
+                findOpen = false
+                tab?.session?.finder?.clear()
+            }
             fullscreen -> tab?.session?.exitFullScreen()
             panel != Panel.None -> panel = Panel.None
             tab?.canGoBack == true -> tab.session.goBack()
@@ -182,20 +203,36 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
     // <-- KANSHO
     Column(Modifier.fillMaxSize().then(insets)) {
         if (!fullscreen && tab != null) {
-            BrowserTopBar(tabs, tab, onSelect = { current = it }, onNew = { newTab(null) }, onClose = { t ->
-                t.close()
-                tabs.remove(t)
-                if (tabs.isEmpty()) {
-                    onExit()
-                } else if (current == t) {
-                    current = tabs.last()
-                }
-            }, onMenu = { menu = true })
+            // KANSHO -->
+            androidx.compose.animation.AnimatedVisibility(visible = !tab.barsHidden || addr.focused || tab.url.isEmpty()) {
+                BrowserTopBar(tabs.size, tab, addr, onTabs = { panel = Panel.Tabs }, onMenu = { menu = true })
+            }
+            // <-- KANSHO
             Box {
+                // KANSHO -->
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (tab.desktop) "Mobile site" else "Desktop site") }, onClick = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        IconButton(onClick = {
+                            menu = false
+                            tab.session.goBack()
+                        }, enabled = tab.canGoBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                        IconButton(onClick = {
+                            menu = false
+                            tab.session.goForward()
+                        }, enabled = tab.canGoForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Forward") }
+                        IconButton(onClick = {
+                            menu = false
+                            if (tab.loading) tab.session.stop() else tab.session.reload()
+                        }) { Icon(if (tab.loading) Icons.Outlined.Close else Icons.Outlined.Refresh, "Refresh") }
+                        var bookmarked by remember(tab.url, menu) { mutableStateOf(KanshoBrowser.store.isBookmarked(tab.url)) }
+                        IconButton(onClick = {
+                            KanshoBrowser.store.toggleBookmark(tab.url, tab.title)
+                            bookmarked = KanshoBrowser.store.isBookmarked(tab.url)
+                        }) { Icon(if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, "Bookmark") }
+                    }
+                    DropdownMenuItem(text = { Text("New tab") }, onClick = {
                         menu = false
-                        tab.toggleDesktop()
+                        newTab(null)
                     })
                     DropdownMenuItem(text = { Text("Bookmarks") }, onClick = {
                         menu = false
@@ -205,6 +242,26 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         panel = Panel.History
                     })
+                    DropdownMenuItem(text = { Text("Downloads") }, onClick = {
+                        menu = false
+                        context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    })
+                    DropdownMenuItem(text = { Text("Find in page") }, onClick = {
+                        menu = false
+                        findOpen = true
+                    })
+                    DropdownMenuItem(text = { Text(if (tab.desktop) "Mobile site" else "Desktop site") }, onClick = {
+                        menu = false
+                        tab.toggleDesktop()
+                    })
+                    DropdownMenuItem(text = { Text("Share") }, onClick = {
+                        menu = false
+                        shareText(context, tab.url)
+                    })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                        menu = false
+                        panel = Panel.Settings
+                    })
                     DropdownMenuItem(text = { Text("Site settings") }, onClick = {
                         menu = false
                         panel = Panel.SiteSettings
@@ -213,25 +270,20 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         AdblockManager.extension?.metaData?.optionsPageUrl?.let { newTab(it) }
                     })
-                    DropdownMenuItem(text = { Text("Downloads") }, onClick = {
-                        menu = false
-                        context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    })
                     DropdownMenuItem(text = { Text("Open in external browser") }, onClick = {
                         menu = false
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
-                    // KANSHO -->
                     DropdownMenuItem(text = { Text("Add this site to Kanshō") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.addSiteFromPage(tab.url)
                     })
-                    // <-- KANSHO
                     DropdownMenuItem(text = { Text("Save to library") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
                     })
                 }
+                // <-- KANSHO
             }
             // KANSHO -->
             TeachBanner(onDone = { picks ->
@@ -239,7 +291,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 onExit()
             })
             // <-- KANSHO
-            if (tab.loading) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth())
+            if (tab.loading) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
             Banners(tab, blockedPopup, cloudflareUrl, onDismissPopup = { blockedPopup = null }, onAllowOnce = { (t, uri) ->
                 t.session.loadUri(uri)
                 blockedPopup = null
@@ -262,6 +314,32 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 )
             }
             when (panel) {
+                // KANSHO -->
+                Panel.Tabs -> TabSwitcher(
+                    tabs,
+                    tab,
+                    onSelect = {
+                        current = it
+                        panel = Panel.None
+                    },
+                    onClose = { t ->
+                        t.close()
+                        tabs.remove(t)
+                        if (tabs.isEmpty()) {
+                            panel = Panel.None
+                            onExit()
+                        } else if (current == t) {
+                            current = tabs.last()
+                        }
+                    },
+                    onNew = {
+                        newTab(null)
+                        panel = Panel.None
+                    },
+                    onDismiss = { panel = Panel.None },
+                )
+                Panel.Settings -> BrowserSettingsDialog { panel = Panel.None }
+                // <-- KANSHO
                 Panel.Bookmarks -> ListPanel(
                     "Bookmarks",
                     KanshoBrowser.store.bookmarks.map { it.title to it.url },
@@ -287,11 +365,33 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 Panel.SiteSettings -> if (tab != null) SiteSettingsDialog(tab) { panel = Panel.None }
                 Panel.None -> {}
             }
+            // KANSHO -->
+            if (tab != null && addr.focused && addr.field.text.isNotBlank()) {
+                Suggestions(
+                    addr.field.text,
+                    onPick = {
+                        focusManager.clearFocus()
+                        tab.load(it)
+                    },
+                    onFill = { addr.field = androidx.compose.ui.text.input.TextFieldValue(it, androidx.compose.ui.text.TextRange(it.length)) },
+                )
+            }
+            if (tab != null && !addr.focused) ProgressCard(tab, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            val ce = tab?.contextElement
+            if (tab != null && ce != null) {
+                ContextMenuDialog(ce, tab, onNewTab = { newTab(it) }, onBackgroundTab = { newTab(it, select = false) }) { tab.contextElement = null }
+            }
+            // <-- KANSHO
         }
 
-        if (!fullscreen && tab != null) {
-            BrowserBottomBar(tab)
+        // KANSHO -->
+        if (!fullscreen && tab != null && findOpen) {
+            FindBar(tab) {
+                findOpen = false
+                tab.session.finder.clear()
+            }
         }
+        // <-- KANSHO
     }
 }
 
@@ -327,106 +427,372 @@ private fun TeachBanner(onDone: (TeachPicks) -> Unit) {
 }
 // <-- KANSHO
 
+// KANSHO -->
+/** The address bar's editing state, shared with the suggestions list. */
+private class AddrState {
+    var focused by mutableStateOf(false)
+    var field by mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))
+}
+
+private fun shareText(context: android.content.Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+private fun copyText(context: android.content.Context, text: String) {
+    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("link", text))
+}
+
+/** One slim top bar: [address pill] [tab count] [menu]. Focused: the full URL, selected. Unfocused: the domain. */
 @Composable
 private fun BrowserTopBar(
-    tabs: List<BrowserTab>,
+    tabCount: Int,
     tab: BrowserTab,
-    onSelect: (BrowserTab) -> Unit,
-    onNew: () -> Unit,
-    onClose: (BrowserTab) -> Unit,
+    addr: AddrState,
+    onTabs: () -> Unit,
     onMenu: () -> Unit,
 ) {
-    var text by remember(tab.id) { mutableStateOf(tab.url) }
-    // Follow navigation unless the user is typing
-    LaunchedEffect(tab.url) { text = tab.url }
-    Column {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-            items(tabs, key = { it.id }) { t ->
-                FilterChip(
-                    selected = t === tab,
-                    onClick = { onSelect(t) },
-                    label = { Text(t.title.ifBlank { t.host.ifBlank { "New tab" } }.take(18)) },
-                    trailingIcon = {
-                        Icon(Icons.Outlined.Close, "Close tab", Modifier.clickable { onClose(t) })
-                    },
-                )
-            }
-            item { IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, "New tab") } }
-        }
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            // KANSHO --> slim Chrome-style address pill
-            androidx.compose.foundation.text.BasicTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(
-                    androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
-                keyboardActions = KeyboardActions(onGo = { tab.load(text) }),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                    .height(40.dp),
-                decorationBox = { inner ->
-                    Row(
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Icon(
-                            if (text.startsWith("https://")) Icons.Outlined.Lock else Icons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
-                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                            if (text.isEmpty()) {
-                                androidx.compose.material3.Text(
-                                    "Search or type web address",
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            inner()
-                        }
+    val cs = MaterialTheme.colorScheme
+    val domain = remember(tab.url) { tab.host.removePrefix("www.").ifBlank { tab.url } }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    // A blank page wants typing: focus the bar.
+    LaunchedEffect(tab.id, tab.url.isEmpty()) {
+        if (tab.url.isEmpty()) runCatching { requester.requestFocus() }
+    }
+    Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = if (addr.focused) addr.field else androidx.compose.ui.text.input.TextFieldValue(domain),
+            onValueChange = { if (addr.focused) addr.field = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(cs.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+            keyboardActions = KeyboardActions(onGo = {
+                tab.load(addr.field.text)
+                focusManager.clearFocus()
+            }),
+            modifier = Modifier
+                .weight(1f)
+                .height(42.dp)
+                .focusRequester(requester)
+                .onFocusChanged {
+                    if (it.isFocused && !addr.focused) {
+                        addr.field = androidx.compose.ui.text.input.TextFieldValue(tab.url, androidx.compose.ui.text.TextRange(0, tab.url.length))
                     }
+                    addr.focused = it.isFocused
                 },
-            )
-            // <-- KANSHO
-            IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu") }
+            decorationBox = { inner ->
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .background(cs.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp),
+                ) {
+                    Icon(
+                        if (tab.url.startsWith("https://")) Icons.Outlined.Lock else Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = cs.onSurfaceVariant,
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        if ((addr.field.text.isEmpty() && addr.focused) || (tab.url.isEmpty() && !addr.focused)) {
+                            Text("Search or type web address", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                        }
+                        inner()
+                    }
+                    if (addr.focused && addr.field.text.isNotEmpty()) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            "Clear",
+                            Modifier.size(18.dp).clickable { addr.field = androidx.compose.ui.text.input.TextFieldValue("") },
+                            tint = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+        )
+        IconButton(onClick = onTabs) {
+            Box(
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+                modifier = Modifier
+                    .size(24.dp)
+                    .border(2.dp, cs.onSurfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(7.dp)),
+            ) {
+                Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall, color = cs.onSurface)
+            }
+        }
+        IconButton(onClick = onMenu) { Icon(Icons.Outlined.MoreVert, "Menu") }
+    }
+}
+
+private data class Suggestion(val label: String, val sub: String?, val target: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+/** Address-bar dropdown: bookmarks and history first, then DuckDuckGo suggestions, plus "Go to" for site-like text. */
+@Composable
+private fun Suggestions(query: String, onPick: (String) -> Unit, onFill: (String) -> Unit) {
+    val q = query.trim()
+    val local = remember(q) {
+        val store = KanshoBrowser.store
+        val marks = store.bookmarks.filter { it.url.contains(q, true) || it.title.contains(q, true) }
+            .map { Suggestion(it.title, it.url, it.url, Icons.Outlined.Bookmark) }
+        val hist = store.history.filter { it.url.contains(q, true) || it.title.contains(q, true) }
+            .map { Suggestion(it.title.ifBlank { it.url }, it.url, it.url, Icons.Outlined.History) }
+        (marks + hist).distinctBy { it.target }.take(5)
+    }
+    val remote by androidx.compose.runtime.produceState(emptyList<String>(), q) {
+        value = emptyList()
+        kotlinx.coroutines.delay(200)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val conn = java.net.URL("https://duckduckgo.com/ac/?q=" + Uri.encode(q)).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 3000
+                conn.readTimeout = 3000
+                val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                (0 until minOf(arr.length(), 6)).map { arr.getJSONObject(it).getString("phrase") }
+            }.getOrDefault(emptyList())
+        }
+    }
+    val looksLikeSite = "." in q && " " !in q
+    val items = buildList {
+        if (looksLikeSite) add(Suggestion("Go to $q", null, q, Icons.Outlined.Language))
+        addAll(local)
+        remote.filter { r -> none { it.target == r } }.forEach { add(Suggestion(it, null, it, Icons.Outlined.Search)) }
+    }
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        LazyColumn {
+            items(items) { sg ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onPick(sg.target) }.padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Icon(sg.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(sg.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        sg.sub?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    IconButton(onClick = { onFill(sg.target) }) { Icon(Icons.AutoMirrored.Outlined.CallMade, "Fill in", Modifier.size(18.dp).rotate(-90f)) }
+                }
+            }
         }
     }
 }
 
+/** On a library show's page: "Ep 5 of 12 watched · Continue Ep 6". Continue plays when the next episode's video is known, else opens its page. */
 @Composable
-private fun BrowserBottomBar(tab: BrowserTab) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        IconButton(onClick = { tab.session.goBack() }, enabled = tab.canGoBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
-        }
-        IconButton(onClick = { tab.session.goForward() }, enabled = tab.canGoForward) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Forward")
-        }
-        IconButton(onClick = { if (tab.loading) tab.session.stop() else tab.session.reload() }) {
-            Icon(if (tab.loading) Icons.Outlined.Close else Icons.Outlined.Refresh, "Refresh")
-        }
-        var bookmarked by remember(tab.url) { mutableStateOf(KanshoBrowser.store.isBookmarked(tab.url)) }
-        IconButton(onClick = {
-            KanshoBrowser.store.toggleBookmark(tab.url, tab.title)
-            bookmarked = KanshoBrowser.store.isBookmarked(tab.url)
-        }) {
-            Icon(if (bookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, "Bookmark")
+private fun ProgressCard(tab: BrowserTab, modifier: Modifier) {
+    val info by androidx.compose.runtime.produceState<EpisodeProgress?>(null, tab.url, tab.loading) {
+        value = if (tab.loading || tab.url.isEmpty()) null else runCatching { KanshoBrowser.host?.episodeProgress(tab.url) }.getOrNull()
+    }
+    val p = info ?: return
+    val media by KanshoBrowser.media.collectAsState()
+    androidx.compose.material3.Surface(
+        modifier = modifier.padding(12.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 4.dp,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(p.text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+            if (p.continueLabel != null && p.nextUrl != null) {
+                TextButton(onClick = {
+                    val known = media.lastOrNull { it.page == p.nextUrl }
+                    if (known != null) KanshoBrowser.host?.playMedia(known) else tab.load(p.nextUrl)
+                }) { Text(p.continueLabel) }
+            }
         }
     }
 }
+
+/** Long-press menu for links and images. */
+@Composable
+private fun ContextMenuDialog(
+    el: org.mozilla.geckoview.GeckoSession.ContentDelegate.ContextElement,
+    tab: BrowserTab,
+    onNewTab: (String) -> Unit,
+    onBackgroundTab: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val link = el.linkUri
+    val image = if (el.type == org.mozilla.geckoview.GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE) el.srcUri else null
+
+    @Composable
+    fun row(label: String, action: () -> Unit) {
+        Text(
+            label,
+            Modifier.fillMaxWidth().clickable {
+                action()
+                onDismiss()
+            }.padding(vertical = 12.dp),
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text((link ?: image).orEmpty(), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall) },
+        text = {
+            Column {
+                if (link != null) {
+                    row("Open in new tab") { onNewTab(link) }
+                    row("Open in background tab") { onBackgroundTab(link) }
+                    row("Copy link") { copyText(context, link) }
+                    row("Share link") { shareText(context, link) }
+                    row("Download link") { tab.download(link) }
+                }
+                if (image != null) {
+                    row("Open image in new tab") { onNewTab(image) }
+                    row("Save image") { tab.download(image) }
+                    row("Copy image link") { copyText(context, image) }
+                }
+            }
+        },
+    )
+}
+
+/** Find in page bar, shown at the bottom. */
+@Composable
+private fun FindBar(tab: BrowserTab, onClose: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("") }
+    fun find(back: Boolean) {
+        if (text.isEmpty()) {
+            tab.session.finder.clear()
+            result = ""
+            return
+        }
+        tab.session.finder.find(text, if (back) org.mozilla.geckoview.GeckoSession.FINDER_FIND_BACKWARDS else 0).accept({ r ->
+            result = if (r == null || r.total == 0) "No matches" else "${r.current}/${r.total}"
+        }, { })
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.TextField(
+            value = text,
+            onValueChange = {
+                text = it
+                find(false)
+            },
+            singleLine = true,
+            placeholder = { Text("Find in page") },
+            modifier = Modifier.weight(1f),
+        )
+        Text(result, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
+        IconButton(onClick = { find(true) }) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous") }
+        IconButton(onClick = { find(false) }) { Icon(Icons.Outlined.KeyboardArrowDown, "Next") }
+        IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") }
+    }
+}
+
+/** Browser settings, saved as soon as they change. */
+@Composable
+private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
+    val store = KanshoBrowser.store
+    var engine by remember { mutableStateOf(store.searchEngine) }
+    var desktop by remember { mutableStateOf(store.desktopDefault) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        title = { Text("Browser settings") },
+        text = {
+            Column {
+                Text("Search engine", style = MaterialTheme.typography.labelLarge)
+                SEARCH_ENGINES.forEach { (id, v) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            engine = id
+                            store.setSearchEngine(id)
+                        },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = engine == id, onClick = {
+                            engine = id
+                            store.setSearchEngine(id)
+                        })
+                        Text(v.first)
+                    }
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Desktop site by default", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = desktop, onCheckedChange = {
+                        desktop = it
+                        store.setDesktopDefault(it)
+                    })
+                }
+                Text("Pop-up and desktop choices per site are in Site settings. Everything here is kept across restarts.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+    )
+}
+
+/** Grid of open pages with close buttons and a New tab action. */
+@Composable
+private fun TabSwitcher(
+    tabs: List<BrowserTab>,
+    current: BrowserTab?,
+    onSelect: (BrowserTab) -> Unit,
+    onClose: (BrowserTab) -> Unit,
+    onNew: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(cs.surface)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text("${tabs.size} tabs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onNew) {
+                Icon(Icons.Outlined.Add, null)
+                Text("New tab")
+            }
+            TextButton(onClick = onDismiss) { Text("Done") }
+        }
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            gridItems(tabs, key = { it.id }) { t ->
+                androidx.compose.material3.Surface(
+                    onClick = { onSelect(t) },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    color = if (t === current) cs.secondaryContainer else cs.surfaceContainerHigh,
+                ) {
+                    Column(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 14.dp, end = 4.dp).height(96.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(
+                                t.title.ifBlank { t.host.ifBlank { "New tab" } },
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { onClose(t) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.Close, "Close tab", Modifier.size(18.dp))
+                            }
+                        }
+                        Text(
+                            t.host.removePrefix("www.").ifBlank { t.url },
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+// <-- KANSHO
 
 @Composable
 private fun Banners(
