@@ -239,6 +239,7 @@ dependencies {
     implementation(projects.kansho.browser)
     // KANSHO -->
     implementation(projects.kansho.websource)
+    implementation(projects.kansho.tmdb)
     // <-- KANSHO
     // <-- KANSHO
 
