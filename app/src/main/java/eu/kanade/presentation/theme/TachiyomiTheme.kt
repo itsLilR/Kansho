@@ -159,6 +159,10 @@ val playerRippleConfiguration
 
 private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.DEFAULT to TachiyomiColorScheme,
+    // KANSHO -->
+    AppTheme.KANSHO to dev.lilrajoo.kansho.theme.KanshoColorScheme,
+    AppTheme.ROUTINES to dev.lilrajoo.kansho.theme.RoutinesColorScheme,
+    // <-- KANSHO
     AppTheme.CATPPUCCIN to CatppuccinColorScheme,
     AppTheme.GREEN_APPLE to GreenAppleColorScheme,
     AppTheme.LAVENDER to LavenderColorScheme,

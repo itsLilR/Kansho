@@ -57,6 +57,9 @@ include(":i18n-aniyomi")
 // KMK -->
 include(":i18n-kmk")
 include(":i18n-ank")
+// KANSHO -->
+include(":i18n-kansho")
+// <-- KANSHO
 include(":flagkit")
 // KMK <--
 // SY -->
