@@ -17,6 +17,13 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
 
+            // KANSHO -->
+            // Kansho screens: Library, Browser (starts Gecko), Browse.
+            device.findObject(By.text("Library"))?.click()
+            device.findObject(By.text("Browser"))?.click()
+            device.waitForIdle()
+            device.findObject(By.text("Browse"))?.click()
+            // <-- KANSHO
             device.findObject(By.text("Updates")).click()
 
             device.findObject(By.text("History")).click()

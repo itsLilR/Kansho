@@ -289,7 +289,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         panel = Panel.Settings
                     })
-                    DropdownMenuItem(text = { Text("Site settings") }, onClick = {
+                    DropdownMenuItem(text = { Text("This site's settings") }, onClick = {
                         menu = false
                         panel = Panel.SiteSettings
                     })
@@ -305,7 +305,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                         menu = false
                         KanshoBrowser.host?.addSiteFromPage(tab.url)
                     })
-                    DropdownMenuItem(text = { Text("Save to library") }, onClick = {
+                    DropdownMenuItem(text = { Text("Add to library") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
                     })
