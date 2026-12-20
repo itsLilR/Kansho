@@ -111,8 +111,15 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         instance = null
         // KMK <--
 
+        // KANSHO --> a failed (not cancelled) download retries up to 3 times, resuming the partial file
+        if (downloadFailed && runAttemptCount < MAX_DOWNLOAD_RETRIES) return Result.retry()
+        // <-- KANSHO
         return Result.success()
     }
+
+    // KANSHO -->
+    private var downloadFailed = false
+    // <-- KANSHO
 
     // KANSHO -->
     @Volatile
@@ -253,6 +260,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 // <-- KANSHO
                 notifier.cancel()
             } else {
+                downloadFailed = true // KANSHO
                 notifier.onDownloadError(
                     url,
                     // KMK -->
@@ -277,6 +285,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         internal const val EXTRA_FILE_URI = "${BuildConfig.APPLICATION_ID}.AppInstaller.FILE_URI"
         private const val SCHEDULED_RUN = "scheduled_run"
         private const val INTERACTIVE = "interactive" // KANSHO
+        private const val MAX_DOWNLOAD_RETRIES = 3 // KANSHO
         // KMK <--
 
         const val EXTRA_DOWNLOAD_URL = "DOWNLOAD_URL"
