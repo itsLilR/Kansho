@@ -1,0 +1,11 @@
+-- KANSHO -->
+-- Per-entry Kansho state: auto-categorised marker (manual changes then stick), Home pin, user rating.
+CREATE TABLE IF NOT EXISTS kansho_entry(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    auto_done INTEGER NOT NULL DEFAULT 0,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    rating INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+-- <-- KANSHO

@@ -59,3 +59,7 @@ Fixed in this milestone are marked ✅ M4.
 ## Notes
 - Per-series language is remembered when the user picks a track from the player sheet. Tracks with no language tag (`und`) are not remembered. Remembered language is tried first and the global list stays behind it as fallback.
 - Unit tests added: `SeriesLanguageTest` (language resolution). The migration confirm gate is UI-state logic with no existing test harness; verify on device (checklist A1).
+
+## Migration progress safety (follow-up)
+
+The inherited Mihon behaviour marked target episodes watched "up to the last-read number" when they had no match on the old entry. That contradicted "never transfer progress when mapping is uncertain". Now `ChapterProgressMatcher` (used by `MigrateMangaUseCase`) copies read/bookmark/history only for episodes with the same recognized number, unique on both sides. Unmatched or ambiguous episodes are left untouched. Chapters have no per-episode season field (seasons are separate entries), so season is implicitly matched by migrating the same season entry. Covered by `ChapterProgressMatcherTest`.

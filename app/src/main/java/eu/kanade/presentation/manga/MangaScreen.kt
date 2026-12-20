@@ -732,28 +732,33 @@ private fun MangaScreenSmallImpl(
                         span = { GridItemSpan(maxLineSpan) },
                         // <-- AY
                     ) {
-                        MangaActionRow(
-                            favorite = state.manga.favorite,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                            // SY -->
-                            onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
-                            // SY <--
-                            // KMK -->
-                            status = state.manga.status,
-                            interval = state.manga.fetchInterval,
-                            // KMK <--
-                            // AY -->
-                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                            // <-- AY
-                        )
+                        androidx.compose.foundation.layout.Column {
+                            MangaActionRow(
+                                favorite = state.manga.favorite,
+                                trackingCount = state.trackingCount,
+                                nextUpdate = nextUpdate,
+                                isUserIntervalMode = state.manga.fetchInterval < 0,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onWebViewClicked = onWebViewClicked,
+                                onWebViewLongClicked = onWebViewLongClicked,
+                                onTrackingClicked = onTrackingClicked,
+                                onEditIntervalClicked = onEditIntervalClicked,
+                                onEditCategory = onEditCategoryClicked,
+                                // SY -->
+                                onMergeClicked = onMergeClicked.takeUnless { state.showMergeInOverflow },
+                                // SY <--
+                                // KMK -->
+                                status = state.manga.status,
+                                interval = state.manga.fetchInterval,
+                                // KMK <--
+                                // AY -->
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                // <-- AY
+                            )
+                            // KANSHO -->
+                            dev.lilrajoo.kansho.library.PinRateRow(state.manga.id, Modifier.padding(top = 4.dp))
+                            // <-- KANSHO
+                        }
                     }
 
                     item(
@@ -1326,6 +1331,9 @@ private fun MangaScreenLargeImpl(
                                 interval = state.manga.fetchInterval,
                                 // KMK <--
                             )
+                            // KANSHO -->
+                            dev.lilrajoo.kansho.library.PinRateRow(state.manga.id, Modifier.padding(top = 4.dp))
+                            // <-- KANSHO
                             ExpandableMangaDescription(
                                 defaultExpandState = true,
                                 description = state.manga.description,

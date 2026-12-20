@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -77,14 +78,22 @@ data object HomeTab : Tab {
             EmptyScreen(stringRes = KSR.strings.home_empty)
             return
         }
+        // KANSHO -->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            // <-- KANSHO
             contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             row(KSR.strings.home_continue_watching, state.continueWatching) { navigator.push(MangaScreen(it)) }
             row(KSR.strings.home_recently_added, state.recentlyAdded) { navigator.push(MangaScreen(it)) }
-            row(KSR.strings.home_favourites, state.favourites) { navigator.push(MangaScreen(it)) }
+            // KANSHO -->
+            row(KSR.strings.home_pinned, state.pinned) { navigator.push(MangaScreen(it)) }
+            row(KSR.strings.home_cat_anime, state.anime) { navigator.push(MangaScreen(it)) }
+            row(KSR.strings.home_cat_tv, state.tv) { navigator.push(MangaScreen(it)) }
+            row(KSR.strings.home_cat_movies, state.movies) { navigator.push(MangaScreen(it)) }
+            row(KSR.strings.home_loved, state.loved) { navigator.push(MangaScreen(it)) }
+            // <-- KANSHO
             state.recommendationSeed?.let { seed ->
                 item {
                     Section(KSR.strings.home_recommendations) {
@@ -158,15 +167,21 @@ internal data class HomeState(
     val loaded: Boolean = false,
     val continueWatching: List<HomeItem> = emptyList(),
     val recentlyAdded: List<HomeItem> = emptyList(),
-    val favourites: List<HomeItem> = emptyList(),
+    val pinned: List<HomeItem> = emptyList(),
+    val anime: List<HomeItem> = emptyList(),
+    val tv: List<HomeItem> = emptyList(),
+    val movies: List<HomeItem> = emptyList(),
+    val loved: List<HomeItem> = emptyList(),
     val recommendationSeed: HomeItem? = null,
 ) {
-    val isEmpty get() = loaded && continueWatching.isEmpty() && recentlyAdded.isEmpty() && favourites.isEmpty()
+    val isEmpty get() = loaded && continueWatching.isEmpty() && recentlyAdded.isEmpty()
 }
 
 internal class HomeScreenModel(
     getHistory: GetHistory = Injekt.get(),
     getLibraryManga: GetLibraryManga = Injekt.get(),
+    getCategories: tachiyomi.domain.category.interactor.GetCategories = Injekt.get(),
+    entries: dev.lilrajoo.kansho.library.KanshoEntryRepository = Injekt.get(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     init {
@@ -174,7 +189,9 @@ internal class HomeScreenModel(
             combine(
                 getHistory.subscribe("", null, null, null),
                 getLibraryManga.subscribe(),
-            ) { history, library ->
+                getCategories.subscribe(),
+                entries.subscribeAll(),
+            ) { history, library, categories, entryMap ->
                 val continueWatching = history
                     .distinctBy { it.mangaId }
                     .take(ROW_SIZE)
@@ -185,13 +202,34 @@ internal class HomeScreenModel(
                     continueWatching = continueWatching,
                     recentlyAdded = items.sortedByDescending { it.dateAdded }.take(ROW_SIZE)
                         .map { HomeItem(it.id, it.source, it.title, it.asMangaCover()) },
-                    favourites = items.sortedBy { it.title.lowercase() }.take(ROW_SIZE)
-                        .map { HomeItem(it.id, it.source, it.title, it.asMangaCover()) },
+                    // KANSHO -->
+                    pinned = library.filter { entryMap[it.manga.id]?.pinned == true }.map { it.manga }
+                        .sortedBy { it.title.lowercase() }.map { it.toHome() },
+                    anime = byCategory(library, categories, "Anime"),
+                    tv = byCategory(library, categories, "TV shows"),
+                    movies = byCategory(library, categories, "Movies"),
+                    loved = library.filter { (entryMap[it.manga.id]?.rating ?: 0) >= 2 }.map { it.manga.toHome() }
+                        .take(ROW_SIZE),
+                    // <-- KANSHO
                     recommendationSeed = continueWatching.firstOrNull(),
                 )
             }.collect { s -> mutableState.update { s } }
         }
     }
+
+    // KANSHO -->
+    private fun tachiyomi.domain.manga.model.Manga.toHome() = HomeItem(id, source, title, asMangaCover())
+
+    private fun byCategory(
+        library: List<tachiyomi.domain.library.model.LibraryManga>,
+        categories: List<tachiyomi.domain.category.model.Category>,
+        name: String,
+    ): List<HomeItem> {
+        val id = categories.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id ?: return emptyList()
+        return library.filter { id in it.categories }.map { it.manga }
+            .sortedByDescending { it.dateAdded }.take(ROW_SIZE).map { it.toHome() }
+    }
+    // <-- KANSHO
 
     private companion object {
         const val ROW_SIZE = 20

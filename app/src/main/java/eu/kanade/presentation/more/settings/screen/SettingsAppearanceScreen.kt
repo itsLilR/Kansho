@@ -59,6 +59,9 @@ object SettingsAppearanceScreen : SearchableSettings {
             getMangaInfoThemeGroup(uiPreferences = uiPreferences),
             // KMK <--
             getDisplayGroup(uiPreferences = uiPreferences),
+            // KANSHO -->
+            getItemsPerRowGroup(),
+            // <-- KANSHO
             // SY -->
             getNavbarGroup(uiPreferences = uiPreferences),
             getForkGroup(uiPreferences = uiPreferences),
@@ -159,6 +162,37 @@ object SettingsAppearanceScreen : SearchableSettings {
     }
 
     // KMK -->
+    // KANSHO -->
+    /** Items per row for shows/movies grids (Library and Browse share these). 0 = Auto. */
+    @Composable
+    private fun getItemsPerRowGroup(): Preference.PreferenceGroup {
+        val libraryPreferences = remember { Injekt.get<tachiyomi.domain.library.service.LibraryPreferences>() }
+        val scope = rememberCoroutineScope()
+        val portrait by remember { libraryPreferences.portraitColumns().asState(scope) }
+        val landscape by remember { libraryPreferences.landscapeColumns().asState(scope) }
+        val auto = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.items_per_row_auto)
+        return Preference.PreferenceGroup(
+            title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.pref_items_per_row_group),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SliderPreference(
+                    value = portrait,
+                    valueRange = 0..8,
+                    title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.items_per_row_portrait),
+                    valueString = if (portrait > 0) portrait.toString() else auto,
+                    onValueChanged = { libraryPreferences.portraitColumns().set(it) },
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    value = landscape,
+                    valueRange = 0..8,
+                    title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.items_per_row_landscape),
+                    valueString = if (landscape > 0) landscape.toString() else auto,
+                    onValueChanged = { libraryPreferences.landscapeColumns().set(it) },
+                ),
+            ),
+        )
+    }
+    // <-- KANSHO
+
     @Composable
     private fun getMangaInfoThemeGroup(
         uiPreferences: UiPreferences,
