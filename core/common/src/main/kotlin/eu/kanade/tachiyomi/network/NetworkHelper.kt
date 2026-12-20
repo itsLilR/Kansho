@@ -135,7 +135,16 @@ import kotlin.random.Random
      * Allow to download a big file with retry & resume capability because
      * normally it would get a Timeout exception.
      */
-    fun downloadFileWithResume(url: String, outputFile: File, progressListener: ProgressListener) {
+    fun downloadFileWithResume(
+        url: String,
+        outputFile: File,
+        progressListener: ProgressListener,
+        // KANSHO -->
+        /** Hands out the running call so a caller can abort it; blocking reads ignore coroutine cancellation. */
+        onCall: (okhttp3.Call) -> Unit = {},
+        isCancelled: () -> Boolean = { false },
+        // <-- KANSHO
+    ) {
         val client = clientWithTimeOut(
             callTimeout = 120,
         )
@@ -145,6 +154,9 @@ import kotlin.random.Random
         var attempt = 0
 
         while (attempt < MAX_RETRY) {
+            // KANSHO -->
+            if (isCancelled()) throw IOException("Cancelled")
+            // <-- KANSHO
             try {
                 // Check how much has already been downloaded
                 downloadedBytes = outputFile.length()
@@ -157,7 +169,11 @@ import kotlin.random.Random
                 )
 
                 var failed = false
-                client.newCachelessCallWithProgress(request, progressListener).execute().use { response ->
+                // KANSHO -->
+                val call = client.newCachelessCallWithProgress(request, progressListener)
+                onCall(call)
+                // <-- KANSHO
+                call.execute().use { response ->
                     if (response.isSuccessful || response.code == 206) { // 206 indicates partial content
                         saveResponseToFile(response, outputFile, downloadedBytes)
                         if (response.isSuccessful) {
@@ -175,6 +191,9 @@ import kotlin.random.Random
                 }
                 if (failed) exponentialBackoff(attempt - 1)
             } catch (e: IOException) {
+                // KANSHO -->
+                if (isCancelled()) throw e
+                // <-- KANSHO
                 logcat(LogPriority.ERROR) { "Download interrupted: ${e.message}. Retrying..." }
                 // Wait or handle as needed before retrying
                 attempt++

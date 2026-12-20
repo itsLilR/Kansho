@@ -114,6 +114,17 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         return Result.success()
     }
 
+    // KANSHO -->
+    @Volatile
+    private var currentCall: okhttp3.Call? = null
+
+    /** Cancel (notification, in-screen button or system): abort the blocking download right away. */
+    override fun onStopped() {
+        currentCall?.cancel()
+        super.onStopped()
+    }
+    // <-- KANSHO
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
         return ForegroundInfo(
             Notifications.ID_APP_UPDATER,
@@ -184,7 +195,15 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             val apkFile = File(context.externalCacheDir, "update.apk")
 
             // KMK -->
-            network.downloadFileWithResume(url, apkFile, progressListener)
+            network.downloadFileWithResume(
+                url,
+                apkFile,
+                progressListener,
+                // KANSHO -->
+                onCall = { currentCall = it },
+                isCancelled = { isStopped },
+                // <-- KANSHO
+            )
             if (isStopped) {
                 cancel()
                 return@coroutineScope
@@ -217,6 +236,9 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 isStopped ||
                 (e is StreamResetException && e.errorCode == ErrorCode.CANCEL)
             if (shouldCancel) {
+                // KANSHO -->
+                File(context.externalCacheDir, "update.apk").delete()
+                // <-- KANSHO
                 notifier.cancel()
             } else {
                 notifier.onDownloadError(
@@ -405,6 +427,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
 
         fun stop(context: Context) {
             AppUpdateState.set(UpdateDownload.Idle) // KANSHO
+            context.notificationManager.cancel(Notifications.ID_APP_UPDATER) // KANSHO
             context.workManager.cancelUniqueWork(TAG)
         }
     }
