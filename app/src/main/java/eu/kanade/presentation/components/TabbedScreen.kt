@@ -41,16 +41,20 @@ fun TabbedScreen(
     searchQuery: String? = null,
     onChangeSearchQuery: (String?) -> Unit = {},
     // KMK -->
-    feedScreenModel: FeedScreenModel,
-    bulkFavoriteScreenModel: BulkFavoriteScreenModel,
+    // KANSHO -->
+    feedScreenModel: FeedScreenModel? = null,
+    bulkFavoriteScreenModel: BulkFavoriteScreenModel? = null,
+    // <-- KANSHO
     // KMK <--
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // KMK -->
-    val feedState by feedScreenModel.state.collectAsState()
-    val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
+    // KANSHO -->
+    val feedState = feedScreenModel?.state?.collectAsState()?.value
+    val bulkFavoriteState = bulkFavoriteScreenModel?.state?.collectAsState()?.value
+    // <-- KANSHO
     // KMK <--
 
     Scaffold(
@@ -58,21 +62,21 @@ fun TabbedScreen(
             val tab = tabs[state.currentPage]
             val searchEnabled = tab.searchEnabled
             // KMK -->
-            if (bulkFavoriteState.selectionMode) {
+            if (bulkFavoriteScreenModel != null && bulkFavoriteState != null && bulkFavoriteState.selectionMode) {
                 BulkSelectionToolbar(
                     selectedCount = bulkFavoriteState.selection.size,
                     isRunning = bulkFavoriteState.isRunning,
                     onClickClearSelection = bulkFavoriteScreenModel::toggleSelectionMode,
                     onChangeCategoryClick = bulkFavoriteScreenModel::addFavorite,
                     onSelectAll = {
-                        feedState.items?.let { result ->
+                        feedState?.items?.let { result ->
                             result.mapNotNull { it.results }
                                 .flatten()
                                 .forEach { bulkFavoriteScreenModel.select(it) }
                         }
                     },
                     onReverseSelection = {
-                        feedState.items?.let { result ->
+                        feedState?.items?.let { result ->
                             result.mapNotNull { it.results }
                                 .flatten()
                                 .let { bulkFavoriteScreenModel.reverseSelection(it) }
