@@ -33,7 +33,7 @@ import uy.kohesive.injekt.api.get
 // KANSHO -->
 /** Netflix-style rating with the tracker score (or TMDB rating) beside it. */
 @Composable
-fun PinRateRow(animeId: Long, modifier: Modifier = Modifier) {
+fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
     val repo = remember { Injekt.get<KanshoEntryRepository>() }
     val tmdb = remember { Injekt.get<TmdbRepository>() }
     val scope = rememberCoroutineScope()
