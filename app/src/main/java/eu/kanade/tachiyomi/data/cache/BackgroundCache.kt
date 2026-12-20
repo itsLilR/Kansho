@@ -28,7 +28,7 @@ class BackgroundCache(private val context: Context) {
      */
     private val cacheDir = getCacheDir(BACKGROUNDS_DIR)
 
-    private val customBackgroundCacheDir = getCacheDir(CUSTOM_BACKGROUNDS_DIR)
+    private val customBackgroundCacheDir = getCacheDir(CUSTOM_BACKGROUNDS_DIR + /* KANSHO */ dev.lilrajoo.kansho.profile.ProfileStore(context).suffix)
 
     /**
      * Returns the background from cache.

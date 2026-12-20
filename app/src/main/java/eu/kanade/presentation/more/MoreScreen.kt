@@ -76,6 +76,8 @@ fun MoreScreen(
     onClickHistory: () -> Unit,
     // KANSHO -->
     onClickBrowser: () -> Unit,
+    profileLabel: String = "",
+    onClickProfile: (() -> Unit)? = null,
     // <-- KANSHO
     // KMK -->
     onClickLibraryUpdateErrors: () -> Unit,
@@ -91,6 +93,18 @@ fun MoreScreen(
             item {
                 LogoHeader()
             }
+            // KANSHO -->
+            if (onClickProfile != null) {
+                item {
+                    TextPreferenceWidget(
+                        title = profileLabel,
+                        subtitle = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.profile_switch),
+                        icon = Icons.Outlined.History,
+                        onPreferenceClick = onClickProfile,
+                    )
+                }
+            }
+            // <-- KANSHO
             // KANSHO: removed from More (declutter): Downloaded only (Library filter has it)
 
             item {

@@ -27,7 +27,7 @@ class CoverCache(private val context: Context) {
      */
     private val cacheDir = getCacheDir(COVERS_DIR)
 
-    private val customCoverCacheDir = getCacheDir(CUSTOM_COVERS_DIR)
+    private val customCoverCacheDir = getCacheDir(CUSTOM_COVERS_DIR + /* KANSHO */ dev.lilrajoo.kansho.profile.ProfileStore(context).suffix)
 
     /**
      * Returns the cover from cache.

@@ -18,3 +18,12 @@ Goal: separate libraries and progress per person, each with a name and avatar, s
 ## Why not implemented now
 
 Swapping the database driver and every cached singleton is cross-cutting (DI, workers such as library update and downloads that run in the background and must not touch the wrong profile, widgets, notifications) and cannot be verified without running the app on a device. Doing it blind risks corrupting a user's only library, so it is left as a design for a dedicated, device-tested change. Collections, ratings and TMDB data are already inside the database, so they will follow a profile automatically once this exists.
+
+## Implemented (safe version)
+
+- `ProfileStore` (plain SharedPreferences) keeps the profile list and the active id. The default profile uses the original database file, so existing libraries are untouched. Other profiles use `tachiyomi_<id>.animedb` (or the encrypted equivalent).
+- The database name is read when the process starts; switching saves the new id and restarts the app (alarm + exit), so no singleton ever points at the wrong database and background workers always use the active profile.
+- Per-profile: library, progress, categories, collections, ratings, TMDB data, custom covers/backgrounds (folder suffix). Shared across profiles: app settings, preferences, tracker logins, downloads, extensions, the TMDB key.
+- Backups and restores operate on the active profile's database, so they keep working unchanged.
+- UI: More > profile row opens a dialog to switch, create (name + emoji avatar) and delete profiles. Renaming and editing an avatar after creation are not in the UI yet (`ProfileStore.update` exists).
+- Not covered by tests: the store needs an Android context; verify on a device (create, switch, add a show, switch back, restore a backup).

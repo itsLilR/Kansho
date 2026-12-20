@@ -74,6 +74,9 @@ class AppModule(val app: Application) : InjektModule {
 
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
+        // KANSHO -->
+        addSingletonFactory { dev.lilrajoo.kansho.profile.ProfileStore(app) }
+        // <-- KANSHO
 
         addSingletonFactory<SqlDriver> {
             // SY -->
@@ -86,11 +89,15 @@ class AppModule(val app: Application) : InjektModule {
                 schema = Database.Schema,
                 context = app,
                 // SY -->
-                name = if (securityPreferences.encryptDatabase().get()) {
-                    CbzCrypto.DATABASE_NAME
-                } else {
-                    LEGACY_DATABASE_NAME
-                },
+                // KANSHO -->
+                name = dev.lilrajoo.kansho.profile.ProfileStore(app).databaseName(
+                    if (securityPreferences.encryptDatabase().get()) {
+                        CbzCrypto.DATABASE_NAME
+                    } else {
+                        LEGACY_DATABASE_NAME
+                    },
+                ),
+                // <-- KANSHO
                 factory = if (securityPreferences.encryptDatabase().get()) {
                     SupportOpenHelperFactory(CbzCrypto.getDecryptedPasswordSql(), null, false, 25)
                 } else if (isDebugBuildType && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
