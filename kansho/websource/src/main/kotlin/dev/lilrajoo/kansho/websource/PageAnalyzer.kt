@@ -289,34 +289,103 @@ object PageAnalyzer {
         )
     }
 
-    private val episodeText = Regex("""(?i)(?:\bep(?:isode)?\.?\s*#?\s*(\d+(?:\.\d+)?)|\bs\d+\s*e(\d+)|^\s*(\d{1,4})\s*$|\be(\d{1,4})\b)""")
-    private val episodeHref = Regex("""(?i)(?:episode|[-_/]ep|[-_/]e)[-_/ ]?(\d+(?:\.\d+)?)(?:[/?#.\-_]|$)""")
+    private val episodeText = Regex(
+        """(?i)(?:\bep(?:isode)?s?\.?\s*#?\s*(\d+(?:\.\d+)?)|\bs\d+\s*e(\d+)|^\s*(\d{1,4})\s*$|\be(\d{1,4})\b|^\s*#\s*(\d{1,4})\b|^\s*(\d{1,3})\s*[.:)\u2013\u2014-]\s+\S)""",
+    )
+    private val episodeHref = Regex(
+        """(?i)(?:episodes?|[-_/]ep|[-_/]e)[-_/ ]?(\d+(?:\.\d+)?)(?:[/?#.\-_]|$)|[-_/](\d{1,4})[-_](?:episode|ep)(?:[/?#.\-_]|$)""",
+    )
+    private val seasonHref = Regex("""(?i)(?:season[-_/ ]?|[-_/]s)0*(\d{1,2})(?:[-_/]|e\d|ep|episode|$)""")
+    private val seasonText = Regex("""(?i)^\W*(?:season|series|saison|temporada|s)\s*\.?\s*0*(\d{1,2})\b[^\n]{0,30}$""")
+    private val seasonInEpisode = Regex("""(?i)\bs0*(\d{1,2})\s*e\d+""")
 
-    /** Anchors that look like episode links, newest (highest number) first. */
-    fun detectEpisodes(doc: Document): List<EpisodeLink> {
+    /** The season a heading or tab label names ("Season 2", "S02", "Series 3: Finale"), or null. */
+    fun seasonOf(label: String): Int? =
+        seasonText.find(label.trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..99 }
+
+    private fun episodeNumber(text: String, href: String): Float? =
+        episodeText.find(text)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toFloatOrNull()
+            ?: episodeHref.find(href)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toFloatOrNull()
+
+    private fun isTabLike(e: Element) =
+        e.attr("role") == "tab" || e.hasAttr("aria-controls") || e.hasAttr("data-target") || e.hasAttr("data-bs-target") ||
+            e.hasAttr("data-tab") || e.attr("href").startsWith("#")
+
+    private fun isSeasonHeading(e: Element): Boolean {
+        if (isTabLike(e)) return false
+        val tag = e.tagName()
+        return tag in setOf("h1", "h2", "h3", "h4", "h5", "h6", "summary", "dt", "legend", "caption") ||
+            e.classNames().any { it.contains("season", true) && (it.contains("title", true) || it.contains("name", true) || it.contains("head", true)) }
+    }
+
+    /** Panel element id → season, from tab buttons that point at their panel (`href="#s2"`, `aria-controls`, `data-target`). */
+    private fun tabPanelSeasons(doc: Document): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (t in doc.select("[role=tab], [aria-controls], [data-target], [data-bs-target], [data-tab], a[href^=#]")) {
+            val season = seasonOf(t.text()) ?: continue
+            val target = listOf(t.attr("aria-controls"), t.attr("data-target"), t.attr("data-bs-target"), t.attr("data-tab"), t.attr("href"))
+                .map { it.removePrefix("#") }.firstOrNull { it.isNotBlank() } ?: continue
+            out[target] = season
+        }
+        return out
+    }
+
+    /** Anchors that look like episode links, with their season where the page shows one, newest first. */
+    fun detectEpisodes(doc: Document, selector: String? = null): List<EpisodeLink> {
+        val panels = tabPanelSeasons(doc)
+        val taughtAnchors: Set<Element>? = selector?.let { sel ->
+            runCatching { doc.select(sel) }.getOrNull()
+                ?.mapNotNull { if (it.tagName() == "a") it else it.selectFirst("a[href]") }?.toSet()
+        }?.takeIf { it.isNotEmpty() }
+        val orderedLis = doc.select("ol > li").flatMap { li -> listOfNotNull(li.selectFirst("a[href]")) }
+            .groupBy { it.parent()?.parent() }
+        var heading: Int? = null
         val found = LinkedHashMap<String, EpisodeLink>()
-        for (a in doc.select("a[href]")) {
-            if (!usableLink(a) || insideChrome(a)) continue
-            val text = a.text().trim()
-            val href = a.attr("href")
-            val num = episodeText.find(text)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toFloatOrNull()
-                ?: episodeHref.find(href)?.groupValues?.get(1)?.toFloatOrNull()
-                ?: continue
-            val url = a.absUrl("href")
+        var fallback = 0
+        for (el in doc.body().allElements) {
+            if (isSeasonHeading(el)) seasonOf(el.ownText().ifBlank { el.text() })?.let { heading = it }
+            if (el.tagName() != "a" || !usableLink(el)) continue
+            if (taughtAnchors != null) {
+                if (el !in taughtAnchors) continue
+            } else if (insideChrome(el)) {
+                continue
+            }
+            val text = el.text().trim()
+            val href = el.attr("href")
+            var num = episodeNumber(text, href)
+            if (num == null && taughtAnchors != null) num = (++fallback).toFloat()
+            if (num == null) {
+                // Numbered list (<ol>) of links: the position is the episode number.
+                val ol = el.parent()?.parent()
+                val group = orderedLis[ol]
+                if (ol?.tagName() == "ol" && group != null && group.size >= 3 && el in group) num = (group.indexOf(el) + 1).toFloat()
+            }
+            if (num == null) continue
+            val url = el.absUrl("href")
             if (url == doc.location()) continue
-            found.putIfAbsent(url, EpisodeLink(url, text.ifBlank { "Episode ${num.toInt()}" }.take(120), num))
+            val season = el.parents().firstNotNullOfOrNull { p -> p.id().takeIf { it.isNotBlank() }?.let { panels[it] } }
+                ?: seasonInEpisode.find(text)?.groupValues?.get(1)?.toIntOrNull()
+                ?: seasonHref.find(href)?.groupValues?.get(1)?.toIntOrNull()
+                ?: heading
+            found.putIfAbsent(url, EpisodeLink(url, text.ifBlank { "Episode ${num.toInt()}" }.take(120), num, season))
         }
         val list = found.values.toList()
         // A real episode list has distinct numbers; otherwise it's likely pagination or noise.
-        if (list.map { it.number }.toSet().size < 2) return emptyList()
-        return list.distinctBy { it.number }.sortedByDescending { it.number }
+        if (list.map { it.season to it.number }.toSet().size < 2 && list.map { it.number }.toSet().size < 2) return emptyList()
+        val seasons = list.mapNotNull { it.season }.toSet()
+        val grouped = if (seasons.size > 1) list.map { if (it.season == null) it.copy(season = seasons.min()) else it } else list.map { it.copy(season = null) }
+        return grouped.distinctBy { it.season to it.number }
+            .sortedWith(compareByDescending<EpisodeLink> { it.season ?: 0 }.thenByDescending { it.number })
     }
+
+    /** True when [detectEpisodes] found more than one season. */
+    fun isMultiSeason(eps: List<EpisodeLink>) = eps.mapNotNull { it.season }.toSet().size > 1
 
     // ---------- Video ----------
 
     private val mediaRegex = Regex("""https?:\\?/\\?/[^\s"'<>]+?\.(m3u8|mpd|mp4|webm)(?:\?[^\s"'<>\\]*)?""", RegexOption.IGNORE_CASE)
 
-    fun detectVideos(doc: Document, html: String = doc.outerHtml()): List<VideoCandidate> {
+    fun detectVideos(doc: Document, html: String = doc.outerHtml(), selector: String? = null): List<VideoCandidate> {
         val out = LinkedHashMap<String, VideoCandidate>()
         fun add(url: String?, label: String = "") {
             val u = url?.replace("\\/", "/")?.trim().orEmpty()
@@ -328,6 +397,20 @@ object PageAnalyzer {
                 else -> VideoKind.DIRECT
             }
             out.putIfAbsent(abs, VideoCandidate(abs, kind, label))
+        }
+        // Taught player element first: the user showed us where the video is.
+        selector?.let { sel ->
+            runCatching { doc.select(sel) }.getOrNull()?.forEach { el ->
+                val target = if (el.tagName() in setOf("video", "iframe", "source")) el else el.selectFirst("video, iframe, source")
+                val src = listOf("src", "data-src", "href").firstNotNullOfOrNull { a -> (target ?: el).absUrl(a).takeIf { it.isNotBlank() } }
+                if (src != null) {
+                    if (target?.tagName() == "iframe") {
+                        out.putIfAbsent(src, VideoCandidate(src, VideoKind.EMBED, "Embedded player"))
+                    } else {
+                        add(src, "Taught")
+                    }
+                }
+            }
         }
         for (o in jsonLd(doc)) {
             if ("VideoObject" in o.types() || o.str("contentUrl") != null) add(o.str("contentUrl"), o.str("name").orEmpty())
