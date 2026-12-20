@@ -1,6 +1,7 @@
 package eu.kanade.domain.ui.model
 
 import dev.icerock.moko.resources.StringResource
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
@@ -10,6 +11,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 enum class StartScreen(val titleRes: StringResource, val tab: Tab) {
+    // KANSHO -->
+    HOME(KSR.strings.label_home, dev.lilrajoo.kansho.home.HomeTab),
+    // <-- KANSHO
     LIBRARY(AYMR.strings.label_anime, LibraryTab),
     UPDATES(MR.strings.label_recent_updates, UpdatesTab),
     HISTORY(MR.strings.label_recent_manga, HistoryTab),
