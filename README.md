@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.8.0-blue)
+![Status](https://img.shields.io/badge/version-0.9.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -71,21 +71,19 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] **Browser essentials:** blank start page, search suggestions, long-press menus, ⋮ menu, tab switcher, settings kept
 - [x] **Library:** auto categories (Anime / TV shows / Movies), own ratings, items per row, safer migration
 - [x] **TMDB:** matching, TMDB info replaces the website's, clean titles, TMDB data in backups
+- [x] **Simpler layout:** no Home tab; tabs Library, Browser, Updates, Browse, History, More; one "Add to library" button; tap History again to resume
+- [x] **Collections**, **private browser tabs**, **app lock** for private tabs, faster startup
 - [x] **Popular / Latest / Trending** on websites, **Updates widget**, update check on every launch
 
 ### In progress
-- [ ] **Simpler layout:** no Home tab; tabs Library, Browser, Updates, Browse, History, More; one "Add to library" button
-- [ ] **History double-tap:** tap History twice to resume the last episode
-- [ ] **Faster startup**
 - [ ] **Preferred video server per site,** with automatic fallback
-- [ ] **Private browser tabs** and an easy-to-find **app lock**
 
 ### Later
-- [ ] **Collections:** your own lists, like "Ghibli" or "Rewatch"
 - [ ] **Profiles:** separate libraries and progress per person
 
 ## 📝 Changelog
 
+- **0.9.0:** Home tab removed (Library first, History tab: tap it again to resume); one "Add to library" button with your rating next to the tracker score; collections; private browser tabs; faster startup
 - **0.8.0:** TMDB matches and ratings in backups; Popular / Latest / Trending for websites; new Updates widget
 - **0.7.0:** browser essentials and tab switcher; auto categories; ratings; TMDB info replaces the website's; clean titles; update check on every launch; tidier More
 - **0.6.0:** TMDB metadata (match a show for poster, cast, seasons)
