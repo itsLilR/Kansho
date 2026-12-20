@@ -331,10 +331,18 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL,
                 )
                 installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                // KANSHO --> tell the installer the size up front (it can preallocate) and, on Android 13+, that speed matters
+                installParams.setSize(file.length())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    installParams.setInstallScenario(android.content.pm.PackageManager.INSTALL_SCENARIO_FAST)
+                }
+                // <-- KANSHO
                 val sessionId = packageInstaller.createSession(installParams)
                 val session = packageInstaller.openSession(sessionId)
-                session.openWrite("package", 0, -1).use { packageInSession ->
+                session.openWrite("package", 0, file.length()).use { packageInSession ->
+                    // KANSHO: known length
                     data.copyTo(packageInSession)
+                    session.fsync(packageInSession) // KANSHO
                 }
 
                 val newIntent = Intent(context, AppUpdateBroadcast::class.java)
