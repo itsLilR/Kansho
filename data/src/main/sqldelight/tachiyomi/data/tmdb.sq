@@ -31,4 +31,30 @@ SELECT body, fetched_at FROM tmdb_cache WHERE cache_key = :key;
 putCache:
 INSERT OR REPLACE INTO tmdb_cache(cache_key, body, fetched_at)
 VALUES (:key, :body, :fetchedAt);
+CREATE TABLE tmdb_info(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    backdrop_url TEXT,
+    year INTEGER,
+    rating REAL,
+    vote_count INTEGER NOT NULL,
+    origin_country TEXT NOT NULL,
+    cast_names TEXT NOT NULL,
+    applied INTEGER NOT NULL,
+    prev_title TEXT,
+    prev_thumbnail TEXT,
+    prev_description TEXT,
+    prev_genre TEXT,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+getInfo:
+SELECT * FROM tmdb_info WHERE anime_id = :animeId;
+
+upsertInfo:
+INSERT OR REPLACE INTO tmdb_info(anime_id, backdrop_url, year, rating, vote_count, origin_country, cast_names, applied, prev_title, prev_thumbnail, prev_description, prev_genre)
+VALUES (:animeId, :backdrop, :year, :rating, :votes, :country, :cast, :applied, :prevTitle, :prevThumb, :prevDesc, :prevGenre);
+
+deleteInfo:
+DELETE FROM tmdb_info WHERE anime_id = :animeId;
 -- <-- KANSHO

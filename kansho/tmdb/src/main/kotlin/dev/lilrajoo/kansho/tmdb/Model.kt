@@ -37,6 +37,7 @@ data class TmdbDetails(
     val posterPath: String?,
     val backdropPath: String?,
     val cast: List<TmdbCast>,
+    val originCountry: List<String>,
     /** Season summaries only (TV); episode lists are fetched per season. */
     val seasons: List<TmdbSeason>,
 )
@@ -65,6 +66,9 @@ internal data class SearchItem(
     @SerialName("poster_path") val posterPath: String? = null,
     val popularity: Double = 0.0,
 )
+
+@Serializable
+internal data class Country(@SerialName("iso_3166_1") val code: String)
 
 @Serializable
 internal data class Genre(val name: String)
@@ -105,6 +109,8 @@ internal data class DetailsResponse(
     @SerialName("poster_path") val posterPath: String? = null,
     @SerialName("backdrop_path") val backdropPath: String? = null,
     val credits: Credits? = null,
+    @SerialName("origin_country") val originCountry: List<String> = emptyList(),
+    @SerialName("production_countries") val productionCountries: List<Country> = emptyList(),
     val seasons: List<SeasonItem> = emptyList(),
 )
 // <-- KANSHO

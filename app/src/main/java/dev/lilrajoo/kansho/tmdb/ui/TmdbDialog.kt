@@ -51,7 +51,7 @@ private sealed interface Phase {
 
 /** Match a library entry with TMDB, then show what TMDB knows about it. */
 @Composable
-fun TmdbDialog(manga: Manga, onDismissRequest: () -> Unit) {
+fun TmdbDialog(manga: Manga, onDismissRequest: () -> Unit, onChanged: () -> Unit = {}) {
     val repo = remember { Injekt.get<TmdbRepository>() }
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<Phase>(Phase.Loading) }
@@ -67,6 +67,8 @@ fun TmdbDialog(manga: Manga, onDismissRequest: () -> Unit) {
             } else {
                 emptyList()
             }
+            repo.saveMatch(manga, d)
+            onChanged()
             Phase.Show(d, seasons, auto)
         } catch (e: Exception) {
             Phase.Failed(e.message ?: e.toString())
@@ -114,7 +116,8 @@ fun TmdbDialog(manga: Manga, onDismissRequest: () -> Unit) {
                 if (p is Phase.Show) {
                     TextButton(onClick = {
                         scope.launch {
-                            repo.clearLink(manga.id)
+                            repo.unlink(manga.id)
+                            onChanged()
                             onDismissRequest()
                         }
                     }) {

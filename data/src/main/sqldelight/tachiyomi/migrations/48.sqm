@@ -1,0 +1,19 @@
+-- KANSHO -->
+-- TMDB info per entry: extra fields we expose, and the entry's own info saved before TMDB replaced it.
+CREATE TABLE IF NOT EXISTS tmdb_info(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    backdrop_url TEXT,
+    year INTEGER,
+    rating REAL,
+    vote_count INTEGER NOT NULL,
+    origin_country TEXT NOT NULL,
+    cast_names TEXT NOT NULL,
+    applied INTEGER NOT NULL,
+    prev_title TEXT,
+    prev_thumbnail TEXT,
+    prev_description TEXT,
+    prev_genre TEXT,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+-- <-- KANSHO

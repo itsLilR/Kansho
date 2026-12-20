@@ -692,6 +692,7 @@ class MangaScreen(
                 dev.lilrajoo.kansho.tmdb.ui.TmdbDialog(
                     manga = dialog.manga,
                     onDismissRequest = screenModel::dismissDialog,
+                    onChanged = screenModel::onTmdbApplied,
                 )
             }
             // <-- KANSHO

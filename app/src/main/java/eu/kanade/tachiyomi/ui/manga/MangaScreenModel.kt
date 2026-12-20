@@ -2440,6 +2440,11 @@ class MangaScreenModel(
     }
 
     // KANSHO -->
+    /** TMDB info was applied or removed: rebuild the entry so the overrides show. */
+    fun onTmdbApplied() {
+        updateSuccessState { it.copy(manga = it.manga.copy(lastUpdate = it.manga.lastUpdate + 1)) }
+    }
+
     fun showTmdbDialog() {
         mutableState.update { state ->
             when (state) {

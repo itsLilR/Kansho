@@ -30,10 +30,11 @@ class TmdbTest {
             """{"id":9,"name":"Show","first_air_date":"2011-04-17","overview":"o","tagline":"",
             "genres":[{"id":1,"name":"Drama"}],"vote_average":8.4,"vote_count":10,"poster_path":"/p","backdrop_path":"/b",
             "credits":{"cast":[{"name":"A","character":"B"},{"name":"C","character":""}]},
-            "seasons":[{"season_number":1,"name":"Season 1","air_date":"2011-04-17"}],"unknown":1}""",
+            "origin_country":["US"],"seasons":[{"season_number":1,"name":"Season 1","air_date":"2011-04-17"}],"unknown":1}""",
             MediaType.Tv,
         )
         d.genres shouldBe listOf("Drama")
+        d.originCountry shouldBe listOf("US")
         d.tagline shouldBe null
         d.rating shouldBe 8.4
         d.cast[1].character shouldBe null
@@ -75,6 +76,15 @@ class TmdbTest {
         TmdbMatcher.confidentMatch("Dune 2021", listOf(hit(1, "Dune", 1984), hit(2, "Dune", 2021)))?.id shouldBe 2
         TmdbMatcher.confidentMatch("Dune (2021)", listOf(hit(1, "Dune", 1984), hit(2, "Dune", 2021)))?.id shouldBe 2
         TmdbMatcher.confidentMatch("Inception (1999)", listOf(hit(1, "Inception", 2010))) shouldBe null
+    }
+}
+// <-- KANSHO
+
+// KANSHO -->
+class TmdbCountryTest {
+    @Test fun `movie falls back to production countries`() {
+        TmdbParser.parseDetails("""{"id":1,"title":"T","production_countries":[{"iso_3166_1":"JP","name":"Japan"}]}""", MediaType.Movie)
+            .originCountry shouldBe listOf("JP")
     }
 }
 // <-- KANSHO

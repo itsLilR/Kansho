@@ -49,6 +49,7 @@ object TmdbParser {
             posterPath = d.posterPath,
             backdropPath = d.backdropPath,
             cast = d.credits?.cast.orEmpty().take(12).map { TmdbCast(it.name, it.character?.takeIf(String::isNotBlank)) },
+            originCountry = d.originCountry.ifEmpty { d.productionCountries.map { it.code } },
             seasons = d.seasons.map { TmdbSeason(it.seasonNumber, it.name, it.airDate, emptyList()) },
         )
     }
