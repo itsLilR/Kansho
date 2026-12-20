@@ -199,6 +199,10 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         try {
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
+            // KANSHO --> a leftover file from an older update would be "resumed" and spliced into a broken APK
+            // ("There's a problem with the app file"); only resume within this download's own retries.
+            if (runAttemptCount == 0) apkFile.delete()
+            // <-- KANSHO
 
             // KMK -->
             network.downloadFileWithResume(
