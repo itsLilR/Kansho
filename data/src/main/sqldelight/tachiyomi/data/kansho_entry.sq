@@ -5,6 +5,7 @@ CREATE TABLE kansho_entry(
     pinned INTEGER NOT NULL DEFAULT 0,
     rating INTEGER NOT NULL DEFAULT 0,
     server TEXT,
+    notify INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY(anime_id) REFERENCES animes (_id)
     ON DELETE CASCADE
 );
@@ -32,6 +33,15 @@ SELECT server FROM kansho_entry WHERE anime_id = :animeId;
 
 setServer:
 UPDATE kansho_entry SET server = :server WHERE anime_id = :animeId;
+
+getNotify:
+SELECT notify FROM kansho_entry WHERE anime_id = :animeId;
+
+setNotify:
+UPDATE kansho_entry SET notify = :notify WHERE anime_id = :animeId;
+
+notifyIds:
+SELECT anime_id FROM kansho_entry WHERE notify = 1;
 -- <-- KANSHO
 
 -- KANSHO -->

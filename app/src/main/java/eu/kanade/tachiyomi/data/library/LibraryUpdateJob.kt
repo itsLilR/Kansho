@@ -487,7 +487,15 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         notifier.cancelProgressNotification()
 
         if (newUpdates.isNotEmpty()) {
-            notifier.showUpdateNotifications(newUpdates)
+            // KANSHO -->
+            val toNotify = if (libraryPreferences.notifyFor().get() == "bell") {
+                val bells = Injekt.get<dev.lilrajoo.kansho.library.KanshoEntryRepository>().notifyIds()
+                newUpdates.filter { it.first.id in bells }
+            } else {
+                newUpdates.toList()
+            }
+            if (toNotify.isNotEmpty()) notifier.showUpdateNotifications(toNotify)
+            // <-- KANSHO
             if (hasDownloads.load()) {
                 downloadManager.startDownloads()
             }

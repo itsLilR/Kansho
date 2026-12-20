@@ -172,6 +172,11 @@ class LibraryPreferences(
 
     fun newShowUpdatesCount() = preferenceStore.getBoolean("library_show_updates_count", true)
 
+    // KANSHO -->
+    /** "all" notifies for every show; "bell" only for shows with the bell on. */
+    fun notifyFor() = preferenceStore.getString("kansho_notify_for", "all")
+    // <-- KANSHO
+
     fun newUpdatesCount() = preferenceStore.getInt(Preference.appStateKey("library_unseen_updates_count"), 0)
 
     // endregion

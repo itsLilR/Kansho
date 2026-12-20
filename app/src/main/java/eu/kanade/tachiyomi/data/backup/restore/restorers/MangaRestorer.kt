@@ -408,6 +408,7 @@ class MangaRestorer(
                 data.rating.toLong(),
             )
             data.server?.let { kansho_entryQueries.setServer(it, animeId) }
+            if (data.notify) kansho_entryQueries.setNotify(1, animeId)
             if (data.tmdbId != null && data.tmdbType != null) {
                 tmdbQueries.upsertLink(animeId, data.tmdbId!!, data.tmdbType!!)
             }

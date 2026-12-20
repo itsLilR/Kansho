@@ -229,6 +229,16 @@ object SettingsLibraryScreen : SearchableSettings {
                     ),
                     title = stringResource(MR.strings.pref_library_update_smart_update),
                 ),
+                // KANSHO -->
+                Preference.PreferenceItem.ListPreference(
+                    preference = libraryPreferences.notifyFor(),
+                    entries = persistentMapOf(
+                        "all" to stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.notify_for_all),
+                        "bell" to stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.notify_for_bell),
+                    ),
+                    title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.pref_notify_for),
+                ),
+                // <-- KANSHO
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.newShowUpdatesCount(),
                     title = stringResource(AMR.strings.pref_library_update_show_tab_badge_episode),

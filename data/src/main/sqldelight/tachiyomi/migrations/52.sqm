@@ -1,0 +1,4 @@
+-- KANSHO -->
+-- 1 when the user wants new-episode alerts for this series ("bell on").
+ALTER TABLE kansho_entry ADD COLUMN notify INTEGER NOT NULL DEFAULT 0;
+-- <-- KANSHO

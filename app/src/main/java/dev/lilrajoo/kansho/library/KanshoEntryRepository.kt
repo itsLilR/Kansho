@@ -9,6 +9,17 @@ import tachiyomi.data.DatabaseHandler
 data class KanshoEntry(val animeId: Long, val autoDone: Boolean, val pinned: Boolean, val rating: Int)
 
 class KanshoEntryRepository(private val handler: DatabaseHandler) {
+    // KANSHO -->
+    fun subscribeNotify(animeId: Long): Flow<Boolean> =
+        handler.subscribeToOneOrNull { kansho_entryQueries.getNotify(animeId) }.map { it == 1L }
+
+    suspend fun setNotify(animeId: Long, on: Boolean) = handler.await {
+        kansho_entryQueries.ensure(animeId)
+        kansho_entryQueries.setNotify(if (on) 1 else 0, animeId)
+    }
+
+    suspend fun notifyIds(): Set<Long> = handler.awaitList { kansho_entryQueries.notifyIds() }.toSet()
+    // <-- KANSHO
 
     fun subscribeAll(): Flow<Map<Long, KanshoEntry>> =
         handler.subscribeToList { kansho_entryQueries.getAll(::map) }.map { list -> list.associateBy { it.animeId } }
