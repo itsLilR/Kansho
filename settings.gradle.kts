@@ -84,4 +84,5 @@ include(":telemetry")
 include(":kansho:adblock")
 include(":kansho:browser")
 include(":kansho:websource")
+include(":kansho:tmdb")
 // <-- KANSHO

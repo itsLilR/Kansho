@@ -1,0 +1,34 @@
+-- KANSHO -->
+CREATE TABLE tmdb_link(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    tmdb_id INTEGER NOT NULL,
+    media_type TEXT NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE tmdb_cache(
+    cache_key TEXT NOT NULL PRIMARY KEY,
+    body TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+
+getLink:
+SELECT tmdb_id, media_type
+FROM tmdb_link
+WHERE anime_id = :animeId;
+
+upsertLink:
+INSERT OR REPLACE INTO tmdb_link(anime_id, tmdb_id, media_type)
+VALUES (:animeId, :tmdbId, :mediaType);
+
+deleteLink:
+DELETE FROM tmdb_link WHERE anime_id = :animeId;
+
+getCache:
+SELECT body, fetched_at FROM tmdb_cache WHERE cache_key = :key;
+
+putCache:
+INSERT OR REPLACE INTO tmdb_cache(cache_key, body, fetched_at)
+VALUES (:key, :body, :fetchedAt);
+-- <-- KANSHO

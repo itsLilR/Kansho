@@ -151,6 +151,9 @@ class DomainModule : InjektModule {
         addFactory { UpdateMangaNotes(get()) }
         addFactory { SetMangaCategories(get()) }
         // KANSHO -->
+        // KANSHO -->
+        addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbRepository(get(), get(), get()) }
+        // <-- KANSHO
         addFactory { eu.kanade.domain.anime.interactor.GetSeriesLanguage(get()) }
         addFactory { eu.kanade.domain.anime.interactor.SetSeriesLanguage(get()) }
         // <-- KANSHO

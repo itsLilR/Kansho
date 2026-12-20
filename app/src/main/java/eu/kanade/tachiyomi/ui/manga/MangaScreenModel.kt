@@ -2368,6 +2368,9 @@ class MangaScreenModel(
 
         // SY -->
         data class EditMangaInfo(val manga: Manga) : Dialog
+        // KANSHO -->
+        data class Tmdb(val manga: Manga) : Dialog
+        // <-- KANSHO
         data class EditMergedSettings(val mergedData: MergedMangaData) : Dialog
         // SY <--
 
@@ -2435,6 +2438,17 @@ class MangaScreenModel(
             }
         }
     }
+
+    // KANSHO -->
+    fun showTmdbDialog() {
+        mutableState.update { state ->
+            when (state) {
+                State.Loading -> state
+                is State.Success -> state.copy(dialog = Dialog.Tmdb(state.manga))
+            }
+        }
+    }
+    // <-- KANSHO
 
     fun showEditMergedSettingsDialog() {
         val mergedData = successState?.mergedData ?: return

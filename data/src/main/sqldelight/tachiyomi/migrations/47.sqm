@@ -1,0 +1,15 @@
+-- KANSHO -->
+-- TMDB link per library entry, plus a cache of raw TMDB responses.
+CREATE TABLE IF NOT EXISTS tmdb_link(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    tmdb_id INTEGER NOT NULL,
+    media_type TEXT NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS tmdb_cache(
+    cache_key TEXT NOT NULL PRIMARY KEY,
+    body TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+-- <-- KANSHO

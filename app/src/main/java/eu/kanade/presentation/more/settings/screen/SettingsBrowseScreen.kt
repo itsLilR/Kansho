@@ -150,6 +150,21 @@ object SettingsBrowseScreen : SearchableSettings {
                     ),
                 ),
             ),
+            // KANSHO -->
+            Preference.PreferenceGroup(
+                title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_header),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = Injekt.get<dev.lilrajoo.kansho.tmdb.TmdbPreferences>().apiKey(),
+                        title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_key),
+                        subtitle = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_key_summary),
+                    ),
+                    Preference.PreferenceItem.InfoPreference(
+                        stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_attribution),
+                    ),
+                ),
+            ),
+            // <-- KANSHO
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_category_nsfw_content),
                 preferenceItems = persistentListOf(
