@@ -60,7 +60,8 @@ Items marked **[verify]** must be proven by a spike before we rely on them.
 - Japanese audio + English subtitles, remembered per series (check what Anikku already stores per anime) **[verify]**.
 - Intro-skip button default: 85 s.
 - Library update: every 12 h, Wi-Fi only.
-- Bulk migration: confirm every series.
+- Bulk migration: confirm every series. Checked in Anikku's flow (`mihon/feature/migration`): there is no auto-accept option. Every migration goes through the match list and an explicit "Migrate/Copy" confirmation dialog, and single-series migration opens manual search by default (`migration_smart_search_single_entry` = false). No code change needed.
+- minSdk stays at upstream's 26 (decided, M0). Android 14+ is the target device, not a build requirement; raising it would gain nothing and add merge friction with upstream.
 
 ### 2.5 Removed or hidden
 - Firebase telemetry is **off** (Anikku only includes it with `-Pinclude-telemetry`; we never pass it).
