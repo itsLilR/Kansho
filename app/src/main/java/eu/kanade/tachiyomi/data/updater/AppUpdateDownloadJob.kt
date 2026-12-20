@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.internal.http2.ErrorCode
 import okhttp3.internal.http2.StreamResetException
@@ -113,6 +114,12 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         return Result.success()
     }
 
+    // KANSHO -->
+    @Volatile
+    private var currentCall: okhttp3.Call? = null
+
+    // <-- KANSHO
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
         return ForegroundInfo(
             Notifications.ID_APP_UPDATER,
@@ -150,6 +157,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
 
             // Keep track of the last notification sent to avoid posting too many.
             var lastTick = 0L
+            var lastStateTick = 0L // KANSHO
 
             override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
                 // KMK -->
@@ -163,6 +171,12 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 // KMK <--
                 val progress = (100 * (downloadedSize.toFloat() / totalSize)).toInt()
                 val currentTime = System.currentTimeMillis()
+                // KANSHO -->
+                if (currentTime - 150 > lastStateTick || done) {
+                    lastStateTick = currentTime
+                    AppUpdateState.set(UpdateDownload.Downloading(downloadedSize, totalSize))
+                }
+                // <-- KANSHO
                 if (progress > savedProgress && currentTime - 200 > lastTick) {
                     savedProgress = progress
                     lastTick = currentTime
@@ -171,18 +185,46 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             }
         }
 
+        // KANSHO -->
+        // The download blocks its thread and ignores coroutine cancellation, so when the work is cancelled
+        // (notification, in-screen button or system) this watcher aborts the running HTTP call.
+        val watcher = launch(Dispatchers.IO) {
+            try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                currentCall?.cancel()
+            }
+        }
+        // <-- KANSHO
         try {
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
 
             // KMK -->
-            network.downloadFileWithResume(url, apkFile, progressListener)
+            network.downloadFileWithResume(
+                url,
+                apkFile,
+                progressListener,
+                // KANSHO -->
+                onCall = { currentCall = it },
+                isCancelled = { isStopped },
+                // <-- KANSHO
+            )
+            watcher.cancel() // KANSHO: finished, let the scope complete
             if (isStopped) {
                 cancel()
                 return@coroutineScope
             }
             // KMK <--
 
+            // KANSHO -->
+            if (inputData.getBoolean(INTERACTIVE, false)) {
+                // The update screen shows "Update now"; install only when the user asks.
+                notifier.cancel()
+                AppUpdateState.set(UpdateDownload.Done(apkFile.absolutePath))
+                return@coroutineScope
+            }
+            // <-- KANSHO
             notifier.cancel()
             // KMK -->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -193,10 +235,18 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             }
         } catch (e: Exception) {
             xLogE("App update stopped:", e)
+            watcher.cancel() // KANSHO
+            // KANSHO -->
+            val cancelled = e is CancellationException || isStopped
+            AppUpdateState.set(if (cancelled) UpdateDownload.Idle else UpdateDownload.Failed(e.message))
+            // <-- KANSHO
             val shouldCancel = e is CancellationException ||
                 isStopped ||
                 (e is StreamResetException && e.errorCode == ErrorCode.CANCEL)
             if (shouldCancel) {
+                // KANSHO -->
+                File(context.externalCacheDir, "update.apk").delete()
+                // <-- KANSHO
                 notifier.cancel()
             } else {
                 notifier.onDownloadError(
@@ -211,57 +261,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
 
     // KMK -->
     @RequiresApi(31)
-    private suspend fun startInstalling(file: File, title: String) {
-        try {
-            val packageInstaller = context.packageManager.packageInstaller
-            val data = file.inputStream()
-
-            val installParams = PackageInstaller.SessionParams(
-                PackageInstaller.SessionParams.MODE_FULL_INSTALL,
-            )
-            installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            val sessionId = packageInstaller.createSession(installParams)
-            val session = packageInstaller.openSession(sessionId)
-            session.openWrite("package", 0, -1).use { packageInSession ->
-                data.copyTo(packageInSession)
-            }
-
-            val newIntent = Intent(context, AppUpdateBroadcast::class.java)
-                .setAction(PACKAGE_INSTALLED_ACTION)
-                .putExtra(EXTRA_FILE_URI, file.getUriCompat(context).toString())
-                .putExtra(EXTRA_DOWNLOAD_TITLE, title)
-
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                sessionId,
-                newIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            val statusReceiver = pendingIntent.intentSender
-            session.commit(statusReceiver)
-            notifier.onInstalling(file.getUriCompat(context))
-            withContext(Dispatchers.IO) {
-                data.close()
-            }
-            launchUI {
-                delay(1000)
-                val hasNotification = context.notificationManager
-                    .activeNotifications.any { it.id == Notifications.ID_APP_INSTALL }
-                // If the package manager crashes for whatever reason (china phone)
-                // set a timeout and let the user manually install
-                if (packageInstaller.getSessionInfo(sessionId) == null && !hasNotification) {
-                    notifier.cancelInstallNotification()
-                    notifier.promptInstall(file.getUriCompat(context))
-                }
-            }
-        } catch (error: Exception) {
-            // Either install package can't be found (probably bots) or there's a security exception
-            // with the download manager. Nothing we can workaround.
-            context.toast(error.message)
-            notifier.cancelInstallNotification()
-            notifier.promptInstall(file.getUriCompat(context))
-        }
-    }
+    private suspend fun startInstalling(file: File, title: String) = installSession(context, notifier, file, title)
     // KMK <--
 
     companion object {
@@ -272,6 +272,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             "${BuildConfig.APPLICATION_ID}.SESSION_SELF_API_PACKAGE_INSTALLED"
         internal const val EXTRA_FILE_URI = "${BuildConfig.APPLICATION_ID}.AppInstaller.FILE_URI"
         private const val SCHEDULED_RUN = "scheduled_run"
+        private const val INTERACTIVE = "interactive" // KANSHO
         // KMK <--
 
         const val EXTRA_DOWNLOAD_URL = "DOWNLOAD_URL"
@@ -288,10 +289,19 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             // KMK -->
             scheduled: Boolean = false,
             // KMK <--
+            // KANSHO -->
+            interactive: Boolean = false,
+            // <-- KANSHO
         ) {
             val data = Data.Builder()
             data.putString(EXTRA_DOWNLOAD_URL, url)
             data.putString(EXTRA_DOWNLOAD_TITLE, title)
+            // KANSHO -->
+            if (interactive) {
+                data.putBoolean(INTERACTIVE, true)
+                AppUpdateState.set(UpdateDownload.Downloading(0, 0))
+            }
+            // <-- KANSHO
             val request = OneTimeWorkRequestBuilder<AppUpdateDownloadJob>()
                 .addTag(TAG)
                 .apply {
@@ -340,7 +350,92 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             context.workManager.enqueueUniqueWork(TAG, ExistingWorkPolicy.REPLACE, request)
         }
 
+        // KANSHO -->
+        @RequiresApi(31)
+        internal suspend fun installSession(context: Context, notifier: AppUpdateNotifier, file: File, title: String) {
+            try {
+                val packageInstaller = context.packageManager.packageInstaller
+                val data = file.inputStream()
+
+                val installParams = PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+                )
+                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                // KANSHO --> tell the installer the size up front (it can preallocate) and, on Android 13+, that speed matters
+                installParams.setSize(file.length())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    installParams.setInstallScenario(android.content.pm.PackageManager.INSTALL_SCENARIO_FAST)
+                }
+                // <-- KANSHO
+                val sessionId = packageInstaller.createSession(installParams)
+                val session = packageInstaller.openSession(sessionId)
+                session.openWrite("package", 0, file.length()).use { packageInSession ->
+                    // KANSHO: known length
+                    data.copyTo(packageInSession)
+                    session.fsync(packageInSession) // KANSHO
+                }
+
+                val newIntent = Intent(context, AppUpdateBroadcast::class.java)
+                    .setAction(PACKAGE_INSTALLED_ACTION)
+                    .putExtra(EXTRA_FILE_URI, file.getUriCompat(context).toString())
+                    .putExtra(EXTRA_DOWNLOAD_TITLE, title)
+
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    sessionId,
+                    newIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                val statusReceiver = pendingIntent.intentSender
+                session.commit(statusReceiver)
+                notifier.onInstalling(file.getUriCompat(context))
+                withContext(Dispatchers.IO) {
+                    data.close()
+                }
+                launchUI {
+                    delay(1000)
+                    val hasNotification = context.notificationManager
+                        .activeNotifications.any { it.id == Notifications.ID_APP_INSTALL }
+                    // If the package manager crashes for whatever reason (china phone)
+                    // set a timeout and let the user manually install
+                    if (packageInstaller.getSessionInfo(sessionId) == null && !hasNotification) {
+                        notifier.cancelInstallNotification()
+                        notifier.promptInstall(file.getUriCompat(context))
+                    }
+                }
+            } catch (error: Exception) {
+                // Either install package can't be found (probably bots) or there's a security exception
+                // with the download manager. Nothing we can workaround.
+                context.toast(error.message)
+                notifier.cancelInstallNotification()
+                notifier.promptInstall(file.getUriCompat(context))
+            }
+        }
+        // <-- KANSHO
+
+        // KANSHO -->
+        /** "Update now": hand the downloaded APK to the installer straight away. */
+        fun installNow(context: Context, apkPath: String, title: String?) {
+            val file = File(apkPath)
+            if (!file.exists()) {
+                AppUpdateState.set(UpdateDownload.Failed("The downloaded file is gone"))
+                return
+            }
+            val app = context.applicationContext
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                val notifier = AppUpdateNotifier(app)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    installSession(app, notifier, file, title ?: "")
+                } else {
+                    notifier.promptInstall(file.getUriCompat(app))
+                }
+            }
+        }
+        // <-- KANSHO
+
         fun stop(context: Context) {
+            AppUpdateState.set(UpdateDownload.Idle) // KANSHO
+            context.notificationManager.cancel(Notifications.ID_APP_UPDATER) // KANSHO
             context.workManager.cancelUniqueWork(TAG)
         }
     }

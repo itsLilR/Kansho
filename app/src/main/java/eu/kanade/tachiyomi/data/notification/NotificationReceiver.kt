@@ -592,6 +592,9 @@ class NotificationReceiver : BroadcastReceiver() {
         internal fun cancelDownloadAppUpdatePendingBroadcast(context: Context): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).apply {
                 action = ACTION_CANCEL_APP_UPDATE_DOWNLOAD
+                // KANSHO --> explicit target: OEM skins (ColorOS) drop implicit broadcasts
+                setPackage(context.packageName)
+                // <-- KANSHO
             }
             return PendingIntent.getBroadcast(
                 context,

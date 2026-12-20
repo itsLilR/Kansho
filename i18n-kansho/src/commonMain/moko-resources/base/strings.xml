@@ -87,4 +87,10 @@
     <string name="server_order_empty">No servers listed yet. Add one by name, for example the name shown in the player\'s quality menu.</string>
     <string name="server_add">Add server</string>
     <string name="server_name_hint">Server name</string>
+    <string name="update_now">Update now</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_progress">%1$.1f / %2$.1f MB</string>
+    <string name="update_failed">Download failed: %1$s</string>
 </resources>
