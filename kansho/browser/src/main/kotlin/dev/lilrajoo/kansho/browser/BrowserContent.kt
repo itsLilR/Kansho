@@ -77,6 +77,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoView
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
@@ -99,6 +100,7 @@ object BrowserHolder {
         if (current?.private == true || current !in tabs) current = tabs.lastOrNull()
     }
     // <-- KANSHO
+    var privateUnlocked by mutableStateOf(false)
     var nextId = 1L
     var lastKey = 0L
 
@@ -395,6 +397,21 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 Panel.None -> {}
             }
             // KANSHO -->
+            if (tab != null && tab.private && KanshoBrowser.store.lockPrivateTabs && !h.privateUnlocked) {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                Column(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF1C1C22)).clickable(enabled = false) {},
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(48.dp), tint = androidx.compose.ui.graphics.Color(0xFFE6E6EC))
+                    Text("Private tabs are locked", color = androidx.compose.ui.graphics.Color(0xFFE6E6EC), modifier = Modifier.padding(16.dp))
+                    androidx.compose.material3.Button(onClick = {
+                        val a = activity ?: return@Button
+                        scope.launch { if (KanshoBrowser.host?.authenticate(a, "Private tabs") == true) h.privateUnlocked = true }
+                    }) { Text("Unlock") }
+                }
+            }
             if (tab != null && addr.focused && addr.field.text.isNotBlank()) {
                 Suggestions(
                     addr.field.text,
@@ -761,6 +778,14 @@ private fun BrowserSettingsDialog(onDismiss: () -> Unit) {
                     androidx.compose.material3.Switch(checked = desktop, onCheckedChange = {
                         desktop = it
                         store.setDesktopDefault(it)
+                    })
+                }
+                var lockPrivate by remember { mutableStateOf(store.lockPrivateTabs) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Lock private tabs separately (ask for fingerprint or PIN)", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = lockPrivate, onCheckedChange = {
+                        lockPrivate = it
+                        store.setLockPrivateTabs(it)
                     })
                 }
                 var closePrivate by remember { mutableStateOf(store.closePrivateInBackground) }

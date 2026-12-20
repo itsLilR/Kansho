@@ -46,6 +46,9 @@ interface KanshoBrowserHost {
 
     /** Watch progress for the library show whose page this is, or null if the page isn't a library show. */
     suspend fun episodeProgress(url: String): EpisodeProgress?
+
+    /** Asks for the device lock (biometric or credential); true when it was passed or none is set up. */
+    suspend fun authenticate(activity: android.app.Activity, title: String): Boolean
     // <-- KANSHO
 }
 
@@ -92,6 +95,7 @@ object KanshoBrowser {
             override fun onActivityStopped(activity: android.app.Activity) {
                 started--
                 if (started <= 0 && !activity.isChangingConfigurations && store.closePrivateInBackground) BrowserHolder.closePrivate()
+                if (started <= 0 && !activity.isChangingConfigurations) BrowserHolder.privateUnlocked = false
             }
 
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {}
