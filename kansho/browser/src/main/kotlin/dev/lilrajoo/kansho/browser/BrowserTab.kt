@@ -19,9 +19,13 @@ class BrowserTab(
     val id: Long,
     private val onPopupBlocked: (tab: BrowserTab, uri: String) -> Unit,
     private val onFullScreen: (Boolean) -> Unit,
+    // KANSHO -->
+    /** A private tab: no history, and its cookies and storage are discarded when it closes. */
+    val private: Boolean = false,
+    // <-- KANSHO
 ) {
     val session = GeckoSession(
-        GeckoSessionSettings.Builder().usePrivateMode(false).build(),
+        GeckoSessionSettings.Builder().usePrivateMode(private).build(),
     )
 
     var url by mutableStateOf("")
@@ -106,7 +110,7 @@ class BrowserTab(
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 loading = false
-                if (success) store.addHistory(url, title)
+                if (success && !private) store.addHistory(url, title)
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {

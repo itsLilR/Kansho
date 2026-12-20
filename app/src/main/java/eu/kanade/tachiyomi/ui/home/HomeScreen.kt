@@ -87,16 +87,14 @@ object HomeScreen : Screen() {
 
     private val TABS = listOf(
         // KANSHO -->
-        dev.lilrajoo.kansho.home.HomeTab,
-        // <-- KANSHO
+        // Order: Library, Browser, Updates, Browse, History, More.
         LibraryTab,
-        UpdatesTab,
-        HistoryTab,
-        BrowseTab,
-        // KANSHO -->
         eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
-        // <-- KANSHO
+        UpdatesTab,
+        BrowseTab,
+        HistoryTab,
         MoreTab,
+        // <-- KANSHO
     )
 
     private val uiPreferences: UiPreferences by injectLazy()

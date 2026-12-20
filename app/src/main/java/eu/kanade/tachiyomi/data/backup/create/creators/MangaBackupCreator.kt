@@ -115,7 +115,8 @@ class MangaBackupCreator(
         val entry = handler.awaitOneOrNull { kansho_entryQueries.get(animeId) }
         val link = handler.awaitOneOrNull { tmdbQueries.getLink(animeId) }
         val info = handler.awaitOneOrNull { tmdbQueries.getInfo(animeId) }
-        if (entry == null && link == null && info == null) return null
+        val collections = handler.awaitList { kansho_collectionQueries.getNamesForAnime(animeId) }
+        if (entry == null && link == null && info == null && collections.isEmpty()) return null
         return BackupKanshoEntry(
             autoDone = entry?.auto_done == 1L,
             pinned = entry?.pinned == 1L,
@@ -123,6 +124,7 @@ class MangaBackupCreator(
             tmdbId = link?.tmdb_id,
             tmdbType = link?.media_type,
             server = handler.awaitOneOrNull { kansho_entryQueries.getServer(animeId) }?.server,
+            collections = collections,
             info = info?.let {
                 BackupTmdbInfo(
                     backdropUrl = it.backdrop_url,

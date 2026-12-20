@@ -66,6 +66,8 @@ import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun LibrarySettingsDialog(
@@ -173,6 +175,32 @@ private fun ColumnScope.FilterPage(
             onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
         )
     }
+    // KANSHO -->
+    val filterLoved by screenModel.libraryPreferences.filterLoved().collectAsState()
+    TriStateItem(
+        label = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.filter_loved),
+        state = filterLoved,
+        onClick = { screenModel.toggleFilter(LibraryPreferences::filterLoved) },
+    )
+    val collections by remember {
+        Injekt.get<dev.lilrajoo.kansho.library.CollectionRepository>().subscribeCollections()
+    }.collectAsState(emptyList())
+    if (collections.isNotEmpty()) {
+        val selected by screenModel.libraryPreferences.filterCollections().collectAsState()
+        HeadingItem(dev.lilrajoo.kansho.i18n.KSR.strings.collections)
+        collections.forEach { c ->
+            CheckboxItem(
+                label = c.name,
+                checked = c.id.toString() in selected,
+                onClick = {
+                    val pref = screenModel.libraryPreferences.filterCollections()
+                    val current = pref.get()
+                    pref.set(if (c.id.toString() in current) current - c.id.toString() else current + c.id.toString())
+                },
+            )
+        }
+    }
+    // <-- KANSHO
     // SY -->
     val filterLewd by screenModel.libraryPreferences.filterLewd().collectAsState()
     TriStateItem(
@@ -265,6 +293,9 @@ private fun ColumnScope.SortPage(
             AYMR.strings.action_sort_episode_fetch_date to LibrarySort.Type.ChapterFetchDate,
             MR.strings.action_sort_date_added to LibrarySort.Type.DateAdded,
             trackerMeanPair,
+            // KANSHO -->
+            dev.lilrajoo.kansho.i18n.KSR.strings.sort_user_rating to LibrarySort.Type.UserRating,
+            // <-- KANSHO
             AYMR.strings.action_sort_airing_time to LibrarySort.Type.AiringTime,
             // SY -->
             tagSortPair,

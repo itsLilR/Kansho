@@ -737,6 +737,8 @@ class MainActivity : BaseActivity() {
 }
 
 // Splash screen
-private const val SPLASH_MIN_DURATION = 500 // ms
+// KANSHO --> no forced minimum: the splash leaves as soon as the app is ready (first frame)
+private const val SPLASH_MIN_DURATION = 0 // ms
+// <-- KANSHO
 private const val SPLASH_MAX_DURATION = 5000 // ms
 private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms

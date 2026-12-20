@@ -3,27 +3,20 @@
     <!-- Kanshō-only strings. Kept out of the upstream i18n modules. -->
     <string name="theme_kansho">Kanshō</string>
     <string name="theme_routines">Routines</string>
-    <string name="label_home">Home</string>
-    <string name="home_continue_watching">Continue watching</string>
-    <string name="home_recently_added">Recently added</string>
-    <string name="home_favourites">Favourites</string>
+    <string name="collections">Collections</string>
+    <string name="add_to_collection">Add to collection</string>
+    <string name="new_collection">New collection</string>
+    <string name="collection_name">Collection name</string>
+    <string name="filter_loved">Loved</string>
+    <string name="sort_user_rating">My rating</string>
     <string name="pref_items_per_row_group">Items per row</string>
     <string name="items_per_row_portrait">Portrait</string>
     <string name="items_per_row_landscape">Landscape</string>
     <string name="items_per_row_auto">Auto</string>
-    <string name="home_pinned">On your Home</string>
-    <string name="home_loved">Loved</string>
-    <string name="home_cat_anime">Anime</string>
-    <string name="home_cat_tv">TV shows</string>
-    <string name="home_cat_movies">Movies</string>
-    <string name="action_add_to_home">Add to Home</string>
-    <string name="action_on_home">On Home</string>
     <string name="action_rate">Rate</string>
     <string name="rating_not_for_me">Not for me</string>
     <string name="rating_like">I like this</string>
     <string name="rating_love">Love this</string>
-    <string name="home_recommendations">Recommendations</string>
-    <string name="home_empty">Nothing here yet. Add something to your library from Browse.</string>
     <!-- KANSHO start -->
     <string name="websites_header">Websites</string>
     <string name="website_add">Add website</string>

@@ -1,4 +1,14 @@
 -- KANSHO -->
--- The video server the user last chose for this series.
-ALTER TABLE kansho_entry ADD COLUMN server TEXT;
+-- User-made collections (separate from the auto Anime / TV shows / Movies categories).
+CREATE TABLE IF NOT EXISTS kansho_collection(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS kansho_collection_entry(
+    collection_id INTEGER NOT NULL,
+    anime_id INTEGER NOT NULL,
+    PRIMARY KEY(collection_id, anime_id),
+    FOREIGN KEY(collection_id) REFERENCES kansho_collection (_id) ON DELETE CASCADE,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id) ON DELETE CASCADE
+);
 -- <-- KANSHO

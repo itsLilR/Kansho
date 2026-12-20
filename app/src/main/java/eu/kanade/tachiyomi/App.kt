@@ -169,6 +169,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // KANSHO -->
         // Auto-categorise library entries (existing ones once, new ones as they are added).
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // Let the first screen load before this database pass competes with it.
+            kotlinx.coroutines.delay(4000)
             val categorizer = Injekt.get<dev.lilrajoo.kansho.library.AutoCategorizer>()
             Injekt.get<tachiyomi.domain.manga.interactor.GetLibraryManga>().subscribe()
                 .map { it.size }
@@ -235,7 +237,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // KANSHO -->
         scope.launchIO {
-            // KANSHO
+            kotlinx.coroutines.delay(4000)
             runCatching {
                 dev.lilrajoo.kansho.titles.CleanTitlesOnce(Injekt.get(), Injekt.get(), Injekt.get()).run()
             }
