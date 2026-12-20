@@ -3,6 +3,6 @@
   <!-- KANSHO start -->
   <background android:drawable="@color/ic_launcher_background_kansho"/>
   <foreground android:drawable="@drawable/ic_launcher_foreground_kansho"/>
-  <monochrome android:drawable="@drawable/ic_launcher_monochrome_kansho"/>
+  <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
   <!-- KANSHO end -->
 </adaptive-icon>
