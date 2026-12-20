@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +53,6 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.CustomIcons
-import tachiyomi.presentation.core.icons.Discord
 import tachiyomi.presentation.core.icons.Github
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -225,16 +223,9 @@ class AboutScreen : Screen() {
                 }
                 // KMK <--
 
-                item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.help_translate),
-                        onPreferenceClick = {
-                            uriHandler.openUri(
-                                "https://hosted.weblate.org/projects/komikku-app/anikku/",
-                            )
-                        },
-                    )
-                }
+                // KANSHO -->
+                // Anikku's Weblate translation link removed (Kanshō has no translation project).
+                // <-- KANSHO
 
                 item {
                     TextPreferenceWidget(
@@ -243,12 +234,9 @@ class AboutScreen : Screen() {
                     )
                 }
 
-                item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.privacy_policy),
-                        onPreferenceClick = { uriHandler.openUri("https://anikku-app.github.io/privacy") },
-                    )
-                }
+                // KANSHO -->
+                // Anikku's privacy policy link removed: Kanshō collects nothing (no telemetry, no accounts).
+                // <-- KANSHO
 
                 item {
                     Row(
@@ -257,16 +245,9 @@ class AboutScreen : Screen() {
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        LinkIcon(
-                            label = stringResource(MR.strings.website),
-                            icon = Icons.Outlined.Public,
-                            url = "https://anikku-app.github.io",
-                        )
-                        LinkIcon(
-                            label = "Discord",
-                            icon = CustomIcons.Discord,
-                            url = "https://discord.gg/85jB7V5AJR",
-                        )
+                        // KANSHO -->
+                        // Anikku's website and Discord links removed.
+                        // <-- KANSHO
                         // LinkIcon(
                         //     label = "X",
                         //     icon = CustomIcons.X,
@@ -285,7 +266,9 @@ class AboutScreen : Screen() {
                         LinkIcon(
                             label = "GitHub",
                             icon = CustomIcons.Github,
-                            url = "https://github.com/komikku-app/anikku",
+                            // KANSHO -->
+                            url = "https://github.com/lilrajoo/Kansho",
+                            // <-- KANSHO
                         )
                     }
                 }
