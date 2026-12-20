@@ -22,6 +22,20 @@
     <string name="website_report">Detection report</string>
     <string name="website_remove">Remove website</string>
     <string name="website_save">Add</string>
+    <string name="teach_started">Couldn\'t read this site automatically. Follow the steps at the top to show Kanshō where things are.</string>
+    <string name="label_browser">Browser</string>
+    <string name="website_view_live">Switch to live view</string>
+    <string name="website_view_list">Switch to list view</string>
+    <string name="website_view_now_live">Live view: shows the real site in the browser.</string>
+    <string name="website_view_now_list">List view: Kanshō\'s own list of shows.</string>
+    <string name="website_teach">Teach Kanshō</string>
+    <string name="teach_saved">Saved what you taught Kanshō for %1$s. Browse it under Websites.</string>
+    <string name="library_save_no_page">Open a web page first.</string>
+    <string name="library_saved">Saved "%1$s" to your library.</string>
+    <string name="library_already">"%1$s" is already in your library.</string>
+    <string name="library_add_site_title">Add this website?</string>
+    <string name="library_add_site_body">%1$s isn\'t one of your websites yet. Add it, then save this page to your library?</string>
+    <string name="library_add_site_confirm">Add and save</string>
     <!-- KANSHO end -->
     <!-- KANSHO migration confirm-each -->
     <string name="migration_confirm_match">Confirm this match</string>

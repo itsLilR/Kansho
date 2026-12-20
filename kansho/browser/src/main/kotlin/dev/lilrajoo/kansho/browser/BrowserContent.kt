@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -59,33 +64,74 @@ import androidx.core.view.WindowInsetsControllerCompat
 import dev.lilrajoo.kansho.adblock.AdblockManager
 import org.mozilla.geckoview.GeckoView
 
+// KANSHO -->
+/** Browser pages that outlive the screen showing them. */
+object BrowserHolder {
+    val tabs = androidx.compose.runtime.mutableStateListOf<BrowserTab>()
+    var current by mutableStateOf<BrowserTab?>(null)
+    var blockedPopup by mutableStateOf<Pair<BrowserTab, String>?>(null)
+    var fullscreen by mutableStateOf(false)
+    var nextId = 1L
+    var lastKey = 0L
+
+    /** A page another screen wants shown (e.g. a website source in Live view); the Browser tab opens it. */
+    var openRequest by mutableStateOf<Pair<Long, String>?>(null)
+    fun open(url: String) {
+        openRequest = System.nanoTime() to url
+    }
+}
+// <-- KANSHO
+
 private enum class Panel { None, Bookmarks, History, SiteSettings }
 
 /** The browser destination: tabs, address bar, page, toolbar and menu. [onExit] leaves the browser. */
 @Composable
-fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
+fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean = false, applyInsets: Boolean = true, persistent: Boolean = false, openKey: Long = 0L) {
     val context = LocalContext.current
     val activity = context as? Activity
     KanshoBrowser.runtime(context)
 
-    var fullscreen by remember { mutableStateOf(false) }
-    val tabs = remember { mutableStateListOf<BrowserTab>() }
-    var current by remember { mutableStateOf<BrowserTab?>(null) }
-    var blockedPopup by remember { mutableStateOf<Pair<BrowserTab, String>?>(null) }
+    // KANSHO -->
+    // Open pages live in a process-wide holder so the Browser tab keeps them when you switch tabs.
+    val h = BrowserHolder
+    var fullscreen by h::fullscreen
+    val tabs = h.tabs
+    var current by h::current
+    var blockedPopup by h::blockedPopup
     var cloudflareUrl by remember { mutableStateOf<String?>(null) }
     var panel by remember { mutableStateOf(Panel.None) }
     var menu by remember { mutableStateOf(false) }
-    var nextId by remember { mutableStateOf(1L) }
 
     fun newTab(url: String?) {
-        val tab = BrowserTab(context, nextId++, { t, uri -> blockedPopup = t to uri }, { fullscreen = it })
+        val tab = BrowserTab(context, h.nextId++, { t, uri -> h.blockedPopup = t to uri }, { h.fullscreen = it })
         tabs.add(tab)
         current = tab
         tab.load(url ?: "https://duckduckgo.com/")
     }
 
-    LaunchedEffect(Unit) { if (tabs.isEmpty()) newTab(startUrl) }
-    DisposableEffect(Unit) { onDispose { tabs.forEach { it.close() } } }
+    LaunchedEffect(tabs.isEmpty()) {
+        if (tabs.isEmpty()) {
+            if (openKey != 0L) h.lastKey = openKey
+            newTab(startUrl)
+        }
+    }
+    // Opening a specific page from elsewhere (e.g. a website source in Live view) uses a new tab.
+    LaunchedEffect(openKey) {
+        if (openKey != 0L && startUrl != null && h.lastKey != openKey) {
+            h.lastKey = openKey
+            if (tabs.isNotEmpty()) newTab(startUrl)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!persistent) {
+                tabs.forEach { it.close() }
+                tabs.clear()
+                h.current = null
+            }
+        }
+    }
+    // <-- KANSHO
     LaunchedEffect(Unit) { KanshoBrowser.cloudflare.collect { cloudflareUrl = it } }
 
     // Immersive mode while a video is fullscreen
@@ -120,7 +166,15 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // KANSHO -->
+    // Edge-to-edge: keep the bars out from under the status bar, camera cutout and navigation bar (not while fullscreen video).
+    val insets = if (applyInsets && !fullscreen) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+    } else {
+        Modifier
+    }
+    // <-- KANSHO
+    Column(Modifier.fillMaxSize().then(insets)) {
         if (!fullscreen && tab != null) {
             BrowserTopBar(tabs, tab, onSelect = { current = it }, onNew = { newTab(null) }, onClose = { t ->
                 t.close()
@@ -161,12 +215,24 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
                         menu = false
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tab.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     })
-                    DropdownMenuItem(text = { Text("Save to library (soon)") }, onClick = {
+                    // KANSHO -->
+                    DropdownMenuItem(text = { Text("Add this site to Kanshō") }, onClick = {
+                        menu = false
+                        KanshoBrowser.host?.addSiteFromPage(tab.url)
+                    })
+                    // <-- KANSHO
+                    DropdownMenuItem(text = { Text("Save to library") }, onClick = {
                         menu = false
                         KanshoBrowser.host?.saveToLibrary(tab.url, tab.title)
                     })
                 }
             }
+            // KANSHO -->
+            TeachBanner(onDone = { picks ->
+                KanshoBrowser.host?.teachDone(Teach.state.value?.startUrl ?: tab.url, picks)
+                onExit()
+            })
+            // <-- KANSHO
             if (tab.loading) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth())
             Banners(tab, blockedPopup, cloudflareUrl, onDismissPopup = { blockedPopup = null }, onAllowOnce = { (t, uri) ->
                 t.session.loadUri(uri)
@@ -184,6 +250,9 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { GeckoView(it) },
                     update = { view -> if (view.session !== tab.session) view.setSession(tab.session) },
+                    // KANSHO -->
+                    onRelease = { view -> view.releaseSession() },
+                    // <-- KANSHO
                 )
             }
             when (panel) {
@@ -219,6 +288,38 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null) {
         }
     }
 }
+
+// KANSHO -->
+/** Teach-mode controls: which tap is wanted now, what was captured, and Next / Skip / Cancel. */
+@Composable
+private fun TeachBanner(onDone: (TeachPicks) -> Unit) {
+    val state by Teach.state.collectAsState()
+    val s = state ?: return
+    val what = when (s.step) {
+        TeachStep.SHOW -> "Tap one show in the list of shows"
+        TeachStep.EPISODE -> "Open a show, then tap one episode in its episode list"
+        TeachStep.VIDEO -> "Open an episode, then tap the video player"
+    }
+    Card(Modifier.fillMaxWidth().padding(8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Teach Kanshō · step ${s.step.ordinal + 1} of 3", style = MaterialTheme.typography.labelLarge)
+            Text(if (s.paused) "Taps are passed to the page. Resume when you're on the right page." else what)
+            s.currentPick?.let { Text("Got it: ${it.count} match" + (if (it.count == 1) "" else "es") + (if (it.sample.isNotBlank()) " (\"${it.sample}\")" else ""), style = MaterialTheme.typography.bodySmall) }
+            Row {
+                TextButton(onClick = { Teach.setPaused(!s.paused) }) { Text(if (s.paused) "Resume picking" else "Browse (pause picking)") }
+                TextButton(onClick = { Teach.next()?.let(onDone) }, enabled = s.currentPick != null) {
+                    Text(if (s.step == TeachStep.VIDEO) "Finish" else "Next")
+                }
+            }
+            Row {
+                if (s.step != TeachStep.SHOW) TextButton(onClick = { Teach.next()?.let(onDone) }) { Text("Skip") }
+                if (s.step != TeachStep.VIDEO && s.picks.isNotEmpty()) TextButton(onClick = { Teach.finishNow()?.let(onDone) }) { Text("Finish now") }
+                TextButton(onClick = { Teach.cancel() }) { Text("Cancel") }
+            }
+        }
+    }
+}
+// <-- KANSHO
 
 @Composable
 private fun BrowserTopBar(

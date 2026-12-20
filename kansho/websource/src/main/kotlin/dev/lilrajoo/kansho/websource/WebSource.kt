@@ -95,7 +95,7 @@ class WebSource(
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         val doc = load(anime.url)
-        val eps = PageAnalyzer.detectEpisodes(doc)
+        val eps = PageAnalyzer.detectEpisodes(doc, config.taught?.episode)
         if (eps.isEmpty()) {
             // A movie or single video: the page itself is the one episode.
             return listOf(
@@ -106,11 +106,13 @@ class WebSource(
                 },
             )
         }
+        val multi = PageAnalyzer.isMultiSeason(eps)
         return eps.map { e ->
             SEpisode.create().apply {
                 url = e.url
-                name = e.name
-                episode_number = e.number
+                // Several seasons: prefix the name and fold the season into the number so numbers stay unique.
+                name = if (multi && e.season != null && PageAnalyzer.seasonOf(e.name) == null && !e.name.contains(Regex("(?i)\\bs0*${e.season}\\s*e"))) "S${e.season} · ${e.name}" else e.name
+                episode_number = if (multi) (e.season ?: 0) * 10000f + e.number else e.number
             }
         }
     }
@@ -129,7 +131,7 @@ class WebSource(
             }
             val doc = Jsoup.parse(body, resp.request.url.toString())
             val playHeaders = Headers.Builder().addAll(headers).add("Referer", url).build()
-            val direct = PageAnalyzer.detectVideos(doc, body).filter { it.kind != VideoKind.EMBED }
+            val direct = PageAnalyzer.detectVideos(doc, body, config.taught?.video).filter { it.kind != VideoKind.EMBED }
             if (direct.isEmpty()) {
                 throw WebSourceException("No directly playable video found on this page. Open it in the browser to watch it there.")
             }

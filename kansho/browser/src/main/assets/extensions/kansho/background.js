@@ -48,3 +48,12 @@ browser.cookies.onChanged.addListener((c) => {
     ua: navigator.userAgent,
   });
 });
+
+// Teach mode: the page script asks the app which step is active and reports what the user tapped. It only reads the
+// page structure the user points at; it never touches challenges, captchas or DRM.
+browser.runtime.onMessage.addListener((msg) => {
+  if (msg && (msg.type === "teach-state" || msg.type === "teach-pick")) {
+    return browser.runtime.sendNativeMessage(APP, msg);
+  }
+  return undefined;
+});

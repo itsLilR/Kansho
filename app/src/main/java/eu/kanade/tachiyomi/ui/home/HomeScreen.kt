@@ -93,6 +93,9 @@ object HomeScreen : Screen() {
         UpdatesTab,
         HistoryTab,
         BrowseTab,
+        // KANSHO -->
+        eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab,
+        // <-- KANSHO
         MoreTab,
     )
 
@@ -234,6 +237,9 @@ object HomeScreen : Screen() {
                                 }
                                 BrowseTab
                             }
+                            // KANSHO -->
+                            is Tab.Browser -> eu.kanade.tachiyomi.ui.browser.KanshoBrowserTab
+                            // <-- KANSHO
                             is Tab.More -> MoreTab
                         }
 
@@ -397,6 +403,10 @@ object HomeScreen : Screen() {
         data object Updates : Tab
         data object History : Tab
         data class Browse(val toExtensions: Boolean = false) : Tab
+
+        // KANSHO -->
+        data object Browser : Tab
+        // <-- KANSHO
         data class More(
             val toDownloads: Boolean,
             // KMK -->

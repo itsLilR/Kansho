@@ -28,11 +28,22 @@ data class SiteConfig(
     val listingUrl: String,
     val listing: ListingSelectors? = null,
     val report: DetectionReport = DetectionReport(),
-)
+    /** Selectors the user taught by tapping, used instead of detection where present. */
+    val taught: TeachSelectors? = null,
+    /** true = show the real site in the browser, false = parsed list, null = automatic. */
+    val live: Boolean? = null,
+) {
+    /** Automatic: the real site when no list of shows could be read (detection partial or JS-rendered). */
+    fun useLive(): Boolean = live ?: (listing == null && taught?.show == null)
+}
+
+/** CSS selectors from teach mode. [show] is mirrored into [SiteConfig.listing]. */
+@Serializable
+data class TeachSelectors(val show: String? = null, val episode: String? = null, val video: String? = null)
 
 data class Card(val url: String, val title: String, val thumbnail: String?)
 
-data class EpisodeLink(val url: String, val name: String, val number: Float)
+data class EpisodeLink(val url: String, val name: String, val number: Float, val season: Int? = null)
 
 enum class VideoKind { DIRECT, HLS, DASH, EMBED }
 

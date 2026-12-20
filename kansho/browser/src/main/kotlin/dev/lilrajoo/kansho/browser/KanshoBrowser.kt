@@ -29,8 +29,16 @@ interface KanshoBrowserHost {
     fun playMediaExternal(media: CapturedMedia)
     // <-- KANSHO
 
-    /** "Save to library": a stub until M3 (website sources). */
+    /** "Save to library": save the current page as a library entry backed by its website source. */
     fun saveToLibrary(url: String, title: String)
+
+    // KANSHO -->
+    /** "Add this site to Kanshō": run detection on the current page; if that fails, start teach mode on it. */
+    fun addSiteFromPage(url: String)
+
+    /** Teach mode finished: the selectors the user tapped, for the site the teach started on. */
+    fun teachDone(startUrl: String, picks: TeachPicks)
+    // <-- KANSHO
 }
 
 /** Process-wide browser state: the Gecko runtime, extensions, the store and what the Kanshō extension reports. */
@@ -98,6 +106,15 @@ object KanshoBrowser {
                 }
                 "cloudflare" -> _cloudflare.tryEmit(json.optString("url"))
                 "cookie" -> bridgeClearance(json)
+                // KANSHO -->
+                "teach-state" -> return GeckoResult.fromValue(JSONObject().put("step", Teach.activeStepName()))
+                "teach-pick" -> {
+                    val step = runCatching { TeachStep.valueOf(json.optString("step").uppercase()) }.getOrNull()
+                    if (step != null && json.optString("selector").isNotBlank()) {
+                        Teach.pick(step, TeachPick(json.optString("selector"), json.optInt("count"), json.optString("sample")))
+                    }
+                }
+                // <-- KANSHO
             }
             return null
         }

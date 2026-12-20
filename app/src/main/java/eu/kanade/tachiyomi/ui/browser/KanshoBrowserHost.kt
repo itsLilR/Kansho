@@ -1,0 +1,197 @@
+package eu.kanade.tachiyomi.ui.browser
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
+import dev.lilrajoo.kansho.browser.CapturedMedia
+import dev.lilrajoo.kansho.browser.KanshoBrowser
+import dev.lilrajoo.kansho.browser.KanshoBrowserHost
+import dev.lilrajoo.kansho.browser.Teach
+import dev.lilrajoo.kansho.browser.TeachPicks
+import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.websource.DetectionOutcome
+import dev.lilrajoo.kansho.websource.DetectionReport
+import dev.lilrajoo.kansho.websource.ListingSelectors
+import dev.lilrajoo.kansho.websource.ReportStep
+import dev.lilrajoo.kansho.websource.SiteConfig
+import dev.lilrajoo.kansho.websource.SiteDetector
+import dev.lilrajoo.kansho.websource.TeachSelectors
+import dev.lilrajoo.kansho.websource.WebsiteStore
+import dev.lilrajoo.kansho.websource.detectWebsite
+import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+// KANSHO -->
+/** A "Save to library" tap on a page whose site isn't a website source yet; waits for the user's yes. */
+private data class PendingSave(val url: String, val title: String)
+
+private val pendingSave = MutableStateFlow<PendingSave?>(null)
+private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+/** Wires the browser to the app: playing streams, saving to the library, and finishing teach mode. */
+fun installKanshoBrowserHost(context: Context) {
+    val app = context.applicationContext
+    KanshoBrowser.host = object : KanshoBrowserHost {
+        // Plays in Kanshō's own mpv player with the page's Referer, User-Agent and cookies.
+        override fun playMedia(media: CapturedMedia) {
+            app.startActivity(
+                PlayerActivity.newStandaloneIntent(app, media.url, media.headers, media.page.toUri().host.orEmpty())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+
+        // Secondary choice: whichever installed video player (mpv, VLC...) accepts it, with its headers.
+        override fun playMediaExternal(media: CapturedMedia) {
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(media.url), "video/*")
+                .putExtra("headers", media.headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
+                .putExtra("http-header-fields", media.headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(Intent.createChooser(intent, "Play").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        override fun saveToLibrary(url: String, title: String) {
+            val host = url.toUri().host
+            if (host.isNullOrBlank() || !url.startsWith("http")) {
+                toast(app, app.stringResource(KSR.strings.library_save_no_page))
+                return
+            }
+            val site = Injekt.get<WebsiteStore>().sites.value.firstOrNull { it.id == SiteDetector.idFor(host) }
+            if (site != null) {
+                scope.launch { saveEntry(app, site, url, title) }
+            } else {
+                pendingSave.value = PendingSave(url, title)
+            }
+        }
+
+        override fun addSiteFromPage(url: String) {
+            val host = url.toUri().host
+            if (host.isNullOrBlank() || !url.startsWith("http")) {
+                toast(app, app.stringResource(KSR.strings.library_save_no_page))
+                return
+            }
+            toast(app, app.stringResource(KSR.strings.website_detecting))
+            scope.launch {
+                val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), url) }.getOrNull() }
+                if (out is DetectionOutcome.Success) {
+                    Injekt.get<WebsiteStore>().save(out.config)
+                    toast(app, app.stringResource(KSR.strings.website_saved, out.config.name))
+                } else {
+                    // Couldn't read it automatically (or a bot check): teach Kanshō on this very page, in place.
+                    Teach.begin(url)
+                    toast(app, app.stringResource(KSR.strings.teach_started))
+                }
+            }
+        }
+
+        override fun teachDone(startUrl: String, picks: TeachPicks) {
+            val store = Injekt.get<WebsiteStore>()
+            val host = startUrl.toUri().host.orEmpty()
+            val existing = store.sites.value.firstOrNull { it.id == SiteDetector.idFor(host) }
+            val taught = TeachSelectors(picks.show, picks.episode, picks.video)
+            val step = ReportStep("Taught by you", true, listOfNotNull(picks.show?.let { "show list" }, picks.episode?.let { "episode list" }, picks.video?.let { "video" }).joinToString(", "))
+            val config = existing?.copy(
+                listing = picks.show?.let { ListingSelectors(it) } ?: existing.listing,
+                taught = TeachSelectors(
+                    picks.show ?: existing.taught?.show,
+                    picks.episode ?: existing.taught?.episode,
+                    picks.video ?: existing.taught?.video,
+                ),
+                report = DetectionReport(existing.report.steps + step),
+            ) ?: SiteConfig(
+                id = SiteDetector.idFor(host),
+                name = host.removePrefix("www."),
+                baseUrl = SiteDetector.originOf(startUrl),
+                listingUrl = startUrl,
+                listing = picks.show?.let { ListingSelectors(it) },
+                report = DetectionReport(listOf(step)),
+                taught = taught,
+            )
+            store.save(config)
+            toast(app, app.stringResource(KSR.strings.teach_saved, config.name))
+        }
+    }
+}
+
+/** Adds [url] to the library under [site]. Waits for the source to be registered first. */
+private suspend fun saveEntry(context: Context, site: SiteConfig, url: String, title: String) {
+    val sources = Injekt.get<SourceManager>()
+    var tries = 0
+    while (sources.get(site.id) == null && tries++ < 20) delay(150)
+    val clean = title.substringBefore(" | ").substringBefore(" - ").trim().ifBlank { site.name }
+    val added = withContext(Dispatchers.IO) {
+        val local = Injekt.get<NetworkToLocalManga>().invoke(
+            Manga.create().copy(url = url, ogTitle = clean, source = site.id),
+        )
+        if (local.favorite) {
+            false
+        } else {
+            Injekt.get<UpdateManga>().awaitUpdateFavorite(local.id, true)
+            true
+        }
+    }
+    toast(context, context.stringResource(if (added) KSR.strings.library_saved else KSR.strings.library_already, clean))
+}
+
+/** Shows the "add this site first?" question raised by Save to library. Include once per browser screen. */
+@Composable
+fun SaveToLibraryDialog() {
+    val pending by pendingSave.collectAsState()
+    val p = pending ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val host = p.url.toUri().host.orEmpty()
+    AlertDialog(
+        onDismissRequest = { pendingSave.value = null },
+        title = { Text(stringResource(KSR.strings.library_add_site_title)) },
+        text = { Text(stringResource(KSR.strings.library_add_site_body, host)) },
+        confirmButton = {
+            TextButton(onClick = {
+                pendingSave.value = null
+                scope.launch {
+                    val origin = SiteDetector.originOf(p.url)
+                    val site = when (val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), origin) }.getOrNull() }) {
+                        is DetectionOutcome.Success -> out.config
+                        else -> SiteConfig(
+                            id = SiteDetector.idFor(host),
+                            name = host.removePrefix("www."),
+                            baseUrl = origin,
+                            listingUrl = origin,
+                            report = DetectionReport(listOf(ReportStep("Detection", false, "Layout not detected; added from the page you saved"))),
+                        )
+                    }
+                    Injekt.get<WebsiteStore>().save(site)
+                    saveEntry(context, site, p.url, p.title)
+                }
+            }) { Text(stringResource(KSR.strings.library_add_site_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { pendingSave.value = null }) { Text(stringResource(tachiyomi.i18n.MR.strings.action_cancel)) }
+        },
+    )
+}
+// <-- KANSHO
