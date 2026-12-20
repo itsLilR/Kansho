@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.manga.components.MangaCover
@@ -87,6 +88,9 @@ fun MigrationListScreenContent(
     onSearchSeasons: (Anime, Anime) -> Unit,
     // <-- AY
     onSkip: (Long) -> Unit,
+    // KANSHO -->
+    onConfirm: (Long) -> Unit,
+    // <-- KANSHO
     onMigrate: (Long) -> Unit,
     onCopy: (Long) -> Unit,
     openMigrationDialog: (Boolean) -> Unit,
@@ -165,6 +169,9 @@ fun MigrationListScreenContent(
                     )
 
                     val result by item.searchResult.collectAsState()
+                    // KANSHO -->
+                    val confirmed by item.confirmed.collectAsState()
+                    // <-- KANSHO
                     MigrationListItemResult(
                         modifier = Modifier
                             .weight(1f)
@@ -182,6 +189,10 @@ fun MigrationListScreenContent(
                         onSearchSeasons = { onSearchSeasons(item.manga, it) },
                         // <-- AY
                         onSkip = { onSkip(item.manga.id) },
+                        // KANSHO -->
+                        confirmed = confirmed,
+                        onConfirm = { onConfirm(item.manga.id) },
+                        // <-- KANSHO
                         onMigrate = { onMigrate(item.manga.id) },
                         onCopy = { onCopy(item.manga.id) },
                         // KMK -->
@@ -440,6 +451,10 @@ private fun MigrationListItemAction(
     // KMK -->
     onCancel: () -> Unit,
     // KMK <--
+    // KANSHO -->
+    confirmed: Boolean,
+    onConfirm: () -> Unit,
+    // <-- KANSHO
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val closeMenu = { menuExpanded = false }
@@ -463,7 +478,13 @@ private fun MigrationListItemAction(
             -> {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        imageVector = Icons.Outlined.MoreVert,
+                        // KANSHO -->
+                        imageVector = if (confirmed && result is MigratingManga.SearchResult.Success) {
+                            Icons.Outlined.Done
+                        } else {
+                            Icons.Outlined.MoreVert
+                        },
+                        // <-- KANSHO
                         contentDescription = null,
                     )
                 }
@@ -507,6 +528,17 @@ private fun MigrationListItemAction(
                         },
                     )
                     if (result is MigratingManga.SearchResult.Success) {
+                        // KANSHO -->
+                        if (!confirmed) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(KSR.strings.migration_confirm_match)) },
+                                onClick = {
+                                    closeMenu()
+                                    onConfirm()
+                                },
+                            )
+                        }
+                        // <-- KANSHO
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.migrationListScreen_migrateNowActionLabel)) },
                             onClick = {

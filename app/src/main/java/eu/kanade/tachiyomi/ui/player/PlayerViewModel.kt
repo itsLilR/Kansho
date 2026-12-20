@@ -30,7 +30,10 @@ import androidx.lifecycle.viewModelScope
 import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.anime.interactor.GetSeriesLanguage
 import eu.kanade.domain.anime.interactor.SetAnimeViewerFlags
+import eu.kanade.domain.anime.interactor.SetSeriesLanguage
+import eu.kanade.domain.anime.interactor.rememberableLanguage
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.episode.model.toDbEpisode
 import eu.kanade.domain.source.interactor.GetIncognitoState
@@ -162,6 +165,10 @@ class PlayerViewModel @JvmOverloads constructor(
     private val trackPreferences: TrackPreferences = Injekt.get(),
     private val trackEpisode: TrackEpisode = Injekt.get(),
     private val getAnime: GetAnime = Injekt.get(),
+    // KANSHO -->
+    private val getSeriesLanguage: GetSeriesLanguage = Injekt.get(),
+    private val setSeriesLanguage: SetSeriesLanguage = Injekt.get(),
+    // <-- KANSHO
     private val getNextChapters: GetNextChapters = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val getCategories: GetCategories = Injekt.get(),
@@ -649,9 +656,17 @@ class PlayerViewModel @JvmOverloads constructor(
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
 
+        // KANSHO -->
+        val seriesLang = currentAnime.value?.id?.let { id ->
+            runBlocking { runCatching { getSeriesLanguage.await(id) }.getOrNull() }
+        }
+        // <-- KANSHO
         val preferredSubtitle = trackSelect.getPreferredTrackIndex(
             tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
             subtitle = true,
+            // KANSHO -->
+            seriesLang = seriesLang?.sub,
+            // <-- KANSHO
         )
         if (preferredSubtitle == null) {
             hasLoadedSubs.update { _ -> true }
@@ -662,6 +677,9 @@ class PlayerViewModel @JvmOverloads constructor(
         val preferredAudio = trackSelect.getPreferredTrackIndex(
             tracks = embeddedAudio.map { VideoTrack.Internal(it) } + externalAudio,
             subtitle = false,
+            // KANSHO -->
+            seriesLang = seriesLang?.audio,
+            // <-- KANSHO
         )
         if (preferredAudio == null) {
             hasLoadedAudio.update { _ -> true }
@@ -702,6 +720,24 @@ class PlayerViewModel @JvmOverloads constructor(
             mpv.command("sub-add", path, "cached", name)
         }
     }
+
+    // KANSHO -->
+    /** A subtitle pick made by the user from the track sheet: also remembered for this series. */
+    fun userSelectSub(track: VideoTrack) {
+        selectSub(track)
+        val animeId = currentAnime.value?.id ?: return
+        val lang = rememberableLanguage(track.lang) ?: return
+        viewModelScope.launchIO { setSeriesLanguage.sub(animeId, lang) }
+    }
+
+    /** An audio pick made by the user from the track sheet: also remembered for this series. */
+    fun userSelectAudio(track: VideoTrack) {
+        selectAudio(track)
+        val animeId = currentAnime.value?.id ?: return
+        val lang = rememberableLanguage(track.lang) ?: return
+        viewModelScope.launchIO { setSeriesLanguage.audio(animeId, lang) }
+    }
+    // <-- KANSHO
 
     fun selectSub(track: VideoTrack) {
         when (track) {

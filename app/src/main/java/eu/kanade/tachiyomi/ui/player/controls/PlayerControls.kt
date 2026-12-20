@@ -634,10 +634,10 @@ fun PlayerControls(
             sheetShown = sheetShown,
             subtitles = subtitles.toImmutableList(),
             onAddSubtitle = viewModel::addSubtitle,
-            onSelectSubtitle = viewModel::selectSub,
+            onSelectSubtitle = viewModel::userSelectSub, // KANSHO
             audioTracks = audioTracks.toImmutableList(),
             onAddAudio = viewModel::addAudio,
-            onSelectAudio = viewModel::selectAudio,
+            onSelectAudio = viewModel::userSelectAudio, // KANSHO
 
             isLoadingHosters = isLoadingHosters,
 

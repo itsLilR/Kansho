@@ -18,7 +18,7 @@ import tachiyomi.i18n.animiru.AMMR
 class SubtitlePreferences(
     private val preferenceStore: PreferenceStore,
 ) {
-    fun preferredSubLanguages() = preferenceStore.getString("pref_subtitle_lang", "")
+    fun preferredSubLanguages() = preferenceStore.getString("pref_subtitle_lang", /* KANSHO --> */ "eng" /* <-- KANSHO */)
     fun subtitleWhitelist() = preferenceStore.getString("pref_subtitle_whitelist", "")
     fun subtitleBlacklist() = preferenceStore.getString("pref_subtitle_blacklist", "")
     fun subtitleBlackBars() = preferenceStore.getBoolean("pref_subtitle_black_bars", false)

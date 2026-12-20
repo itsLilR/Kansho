@@ -150,6 +150,10 @@ class DomainModule : InjektModule {
         addFactory { UpdateManga(get(), get()) }
         addFactory { UpdateMangaNotes(get()) }
         addFactory { SetMangaCategories(get()) }
+        // KANSHO -->
+        addFactory { eu.kanade.domain.anime.interactor.GetSeriesLanguage(get()) }
+        addFactory { eu.kanade.domain.anime.interactor.SetSeriesLanguage(get()) }
+        // <-- KANSHO
         addFactory { GetExcludedScanlators(get()) }
         addFactory { SetExcludedScanlators(get()) }
         addFactory {

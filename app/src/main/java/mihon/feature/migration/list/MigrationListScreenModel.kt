@@ -305,6 +305,9 @@ class MigrationListScreenModel(
     fun useMangaForMigration(current: Long, target: Long, onMissingChapters: (FetchType) -> Unit) {
         val migratingManga = items.find { it.manga.id == current } ?: return
         migratingManga.searchResult.value = SearchResult.Searching
+        // KANSHO -->
+        migratingManga.confirmed.value = false
+        // <-- KANSHO
         screenModelScope.launchIO {
             val result = migratingManga.migrationScope.async {
                 val manga = getManga.await(target) ?: return@async null
@@ -362,6 +365,12 @@ class MigrationListScreenModel(
         }
     }
 
+    // KANSHO -->
+    fun confirmManga(mangaId: Long) {
+        items.find { it.manga.id == mangaId }?.let { it.confirmed.value = true }
+    }
+    // <-- KANSHO
+
     fun migrateMangas() {
         migrateMangas(replace = true)
     }
@@ -385,7 +394,9 @@ class MigrationListScreenModel(
                                 null
                             }
                         }
-                        if (target != null) {
+                        // KANSHO -->
+                        if (target != null && manga.confirmed.value) {
+                            // <-- KANSHO
                             migrateManga(current = manga.manga, target = target, replace = replace)
                         }
                     } catch (e: Exception) {
@@ -463,8 +474,10 @@ class MigrationListScreenModel(
                 dialog = Dialog.Migrate(
                     copy = copy,
                     // KMK -->
-                    totalCount = state.items.size,
-                    skippedCount = state.items.count { it.searchResult.value == SearchResult.NotFound },
+                    // KANSHO -->
+                    totalCount = state.items.count { it.confirmed.value && it.searchResult.value is SearchResult.Success },
+                    skippedCount = state.items.count { !(it.confirmed.value && it.searchResult.value is SearchResult.Success) },
+                    // <-- KANSHO
                     // KMK <--
                 ),
             )

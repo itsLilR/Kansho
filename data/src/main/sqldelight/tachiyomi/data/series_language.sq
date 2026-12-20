@@ -1,0 +1,24 @@
+-- KANSHO -->
+CREATE TABLE series_language(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    audio_lang TEXT,
+    sub_lang TEXT,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+getByAnimeId:
+SELECT audio_lang, sub_lang
+FROM series_language
+WHERE anime_id = :animeId;
+
+upsertAudio:
+INSERT INTO series_language(anime_id, audio_lang, sub_lang)
+VALUES (:animeId, :lang, NULL)
+ON CONFLICT(anime_id) DO UPDATE SET audio_lang = :lang;
+
+upsertSub:
+INSERT INTO series_language(anime_id, audio_lang, sub_lang)
+VALUES (:animeId, NULL, :lang)
+ON CONFLICT(anime_id) DO UPDATE SET sub_lang = :lang;
+-- <-- KANSHO

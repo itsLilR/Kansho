@@ -127,6 +127,9 @@ class MigrationListScreen(
             },
             // <-- AY
             onSkip = { screenModel.removeManga(it) },
+            // KANSHO -->
+            onConfirm = screenModel::confirmManga,
+            // <-- KANSHO
             onMigrate = { screenModel.migrateNow(mangaId = it, replace = true) },
             onCopy = { screenModel.migrateNow(mangaId = it, replace = false) },
             openMigrationDialog = screenModel::showMigrateDialog,

@@ -25,6 +25,11 @@ class MigratingManga(
 
     val searchResult = MutableStateFlow<SearchResult>(SearchResult.Searching)
 
+    // KANSHO -->
+    /** Bulk migration only touches matches the user has explicitly confirmed. */
+    val confirmed = MutableStateFlow(false)
+    // <-- KANSHO
+
     sealed interface SearchResult {
         data object Searching : SearchResult
         data object NotFound : SearchResult
