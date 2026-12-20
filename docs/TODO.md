@@ -3,6 +3,7 @@
 Priority order. Each item: implement, back up the phone, install, test, release.
 
 ## Fixes
+0. **Back up Kanshō data (top priority):** include the `tmdb_link`, `tmdb_info` (incl. saved originals) and `kansho_entry` (Add to Home pins, ratings, manual-category flag) tables in backups and restore them: extend the backup proto with new optional fields (high field numbers, `// KANSHO`) on BackupAnime, so old backups still restore. Make sure the TMDB key (`kansho_tmdb_key`, a normal app pref) stays in backups. Unit test: a backup round-trip keeps pins, ratings and TMDB links.
 1. **Home top inset:** "Recently added" heading sits under the status bar. Pad Home for the status bar like the Browser fix in 0.5.0.
 2. **Browser start page:** new tabs open blank with the address bar focused, not DuckDuckGo. Typing a non-URL still searches.
 3. **Browser settings stay:** any browser setting the user changes (search engine, pop-ups, ad blocking, etc.) must persist across app restarts.
@@ -31,3 +32,6 @@ Priority order. Each item: implement, back up the phone, install, test, release.
 
 ## Later
 15. Separate collections, preferred video server per site with fallback, private tabs, app lock, profiles.
+
+## Versioning
+When everything above "Later" is shipped and tested, the release is **2.0.1**. Until then: 0.x.
