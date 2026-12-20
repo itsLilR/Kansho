@@ -1,24 +1,26 @@
-# Project Status
+# Kanshō — Project Status
 
 Last updated: 2026-12-20
 
 ## Current phase
-**Phase 2 — Architecture** (proposal written, awaiting approval). App name to be chosen.
+**Phase 2 — Architecture v2** (fork of Anikku), awaiting approval.
 
 ## Done
-- Phase 1 requirements gathered and approved → `docs/REQUIREMENTS.md`
-- Reusable website test checklist → `docs/SITE_TEST_CHECKLIST.md`
-- Architecture proposal → `ARCHITECTURE.md`
+- Phase 1 requirements approved → `docs/REQUIREMENTS.md` (revision 2 note at the top)
+- Website test checklist → `docs/SITE_TEST_CHECKLIST.md`
+- Decisions: fork Anikku; app name Kanshō; repo `kansho`
+- Anikku history imported (upstream `komikku-app/anikku` @ e7c7793)
+- Architecture v2 → `ARCHITECTURE.md`
 
 ## Next
-1. Approve architecture (engine, ad blocking, stack, modules, schema, roadmap).
-2. Choose app name, package name and repo name.
-3. Phase 3: UI/UX layouts.
-4. Phase 4 (M0): project setup + technical spikes.
+1. Approve architecture v2.
+2. Allow build hosts (ARCHITECTURE §8).
+3. M0: build stock Anikku in the cloud, rebrand, first Kanshō APK.
+4. Phase 3: UI/UX for Home, Browser and website sources.
 
 ## Blockers
-- Cloud build needs network access to `dl.google.com` and `maven.mozilla.org`.
-- Test sites (archive.org, studio.blender.org, www.nfb.ca, www.mewatch.sg, www.viu.com, www.bilibili.tv) are blocked in the cloud session; detection research on real pages waits for access.
+- The cloud build needs `dl.google.com`, `maven.mozilla.org`, `jitpack.io`, `www.jitpack.io`.
+- Test sites are not reachable from the cloud session yet.
 
 ## Known bugs
-None yet (no code).
+None of our own yet.

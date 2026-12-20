@@ -1,7 +1,10 @@
-# Changelog
+# Kanshō Changelog
+
+Upstream Anikku changes are in the root `CHANGELOG.md`. This file lists Kanshō's own changes.
 
 ## [Unreleased]
 ### Added
-- Requirements document (Phase 1, approved).
+- Requirements document (Phase 1, approved; revision 2 for the Anikku fork).
 - Website test checklist.
-- Architecture proposal (Phase 2).
+- Architecture v2: Kanshō as a fork of Anikku.
+- Imported Anikku (komikku-app/anikku @ e7c7793) with full history as the base.

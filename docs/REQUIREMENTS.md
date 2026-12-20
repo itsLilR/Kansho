@@ -1,8 +1,10 @@
-# ReelShelf — Requirements (Phase 1)
+# Kanshō — Requirements (Phase 1)
 
-Status: **approved** · Last updated: 2026-12-20
+Status: **approved (revision 2)** · Last updated: 2026-12-20
 
-ReelShelf is a personal Android app for browsing websites, discovering anime and movies, managing a local library, following feeds, migrating entries between sources and watching supported videos. Inspirations: **Mihon** (UI, library, categories), **Moebrowser** (multi-site browser, pinned sources), **Anikku** (feeds, saved searches, migration), **YouTube** (player gestures).
+> **Revision 2 (2026-12-20):** Kanshō is a **fork of Anikku**. Anime sources come from **Aniyomi-compatible extensions** (repos added by URL, as in Anikku/Animiru). TV shows and movies use **Moebrowser-style website sources** added by URL with automatic detection (§5). The player is Anikku's **mpv** player instead of Media3. Where this document conflicts with `ARCHITECTURE.md`, the architecture document wins.
+
+Kanshō is a personal Android app for browsing websites, discovering anime and movies, managing a local library, following feeds, migrating entries between sources and watching supported videos. Inspirations: **Mihon** (UI, library, categories), **Moebrowser** (multi-site browser, pinned sources), **Anikku** (feeds, saved searches, migration), **YouTube** (player gestures).
 
 ## 1. Platform & delivery
 - Android **14+** (minSdk 34), phone. Main test device: OPPO Find X9 Pro.
