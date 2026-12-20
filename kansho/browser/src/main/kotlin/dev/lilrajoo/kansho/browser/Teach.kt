@@ -46,6 +46,19 @@ object Teach {
 
     fun pick(step: TeachStep, pick: TeachPick) = _state.update { it.copy(picks = it.picks + (step to pick)) }
 
+    /**
+     * A tap in the page picked [pick] for [step]. Show and episode picks move on to the next step at once, paused, so
+     * the user can open a show / an episode (taps pass through) before picking again. Stale picks are ignored.
+     */
+    @Synchronized
+    fun pickAndAdvance(step: TeachStep, pick: TeachPick) {
+        val s = _state.value ?: return
+        if (s.step != step || s.paused) return
+        val picks = s.picks + (step to pick)
+        val following = TeachStep.entries.getOrNull(step.ordinal + 1)
+        _state.value = if (following == null) s.copy(picks = picks) else s.copy(picks = picks, step = following, paused = true)
+    }
+
     /** Moves to the next step; returns the result once the last one is done. */
     fun next(): TeachPicks? {
         val s = _state.value ?: return null
@@ -68,7 +81,8 @@ object Teach {
     /** What the page script is told: which step is active, or none while paused. */
     fun activeStepName(): String = _state.value?.takeIf { !it.paused }?.step?.name?.lowercase().orEmpty()
 
-    private inline fun MutableStateFlow<TeachState?>.update(f: (TeachState) -> TeachState) {
+    @Synchronized
+    private fun MutableStateFlow<TeachState?>.update(f: (TeachState) -> TeachState) {
         value = value?.let(f)
     }
 }

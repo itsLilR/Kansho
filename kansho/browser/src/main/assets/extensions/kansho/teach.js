@@ -73,9 +73,14 @@
       n = r.n;
     }
     if (!selector) return false;
+    const sent = step;
     flash(target);
+    // Stop capturing until the app has said what comes next, so one tap can't pick twice.
+    step = null;
+    clearOverlays();
+    note("\u2713 Picked. Follow the steps in Kansh\u014d.");
     browser.runtime.sendMessage({
-      type: "teach-pick", step, selector, count: n,
+      type: "teach-pick", step: sent, selector, count: n,
       sample: (target.innerText || target.alt || "").trim().slice(0, 60), url: location.href,
     }).catch(() => {});
     return true;
@@ -83,9 +88,22 @@
 
   function flash(el) {
     const old = el.style.outline;
-    el.style.outline = "3px solid #ffb300";
-    setTimeout(() => { el.style.outline = old; }, 900);
+    el.style.outline = "4px solid #ffb300";
+    setTimeout(() => { el.style.outline = old; }, 1500);
   }
+
+  // A small label on the page while picking, so it is obvious taps are being captured (and when they are not).
+  let label = null;
+  function note(text) {
+    if (!text) { if (label) { label.remove(); label = null; } return; }
+    if (!label) {
+      label = document.createElement("div");
+      label.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:#ffb300;color:#000;font:600 14px sans-serif;padding:8px 12px;border-radius:8px;text-align:center;pointer-events:none;";
+    }
+    label.textContent = text;
+    (document.body || document.documentElement).appendChild(label);
+  }
+  const WHAT = { show: "Tap one show in the list", episode: "Tap one episode in the list", video: "Tap the video player" };
 
   // Players (video / cross-origin iframes) swallow taps, so cover each with a tappable overlay while picking one.
   function clearOverlays() { overlays.forEach((o) => o.remove()); overlays = []; }
@@ -95,19 +113,32 @@
       const r = el.getBoundingClientRect();
       if (r.width < 120 || r.height < 80) return;
       const o = document.createElement("div");
-      o.style.cssText = `position:absolute;z-index:2147483647;background:rgba(255,179,0,.25);border:3px solid #ffb300;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;`;
+      o.style.cssText = `position:absolute;z-index:2147483646;background:rgba(255,179,0,.25);border:3px solid #ffb300;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;`;
       o.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); pick(el); }, true);
       document.documentElement.appendChild(o);
       overlays.push(o);
     });
   }
 
-  document.addEventListener("click", (ev) => {
-    if (!step || overlays.includes(ev.target)) return;
+  // While a step is active, a tap picks and never reaches the page. The listeners sit on window in the capture phase,
+  // ahead of the site's own handlers, and cover pointer and mouse events too (some sites navigate on pointerup).
+  let lastPickAt = 0;
+  function onPick(ev) {
+    if (!step || overlays.includes(ev.target) || ev.target === label) return;
     ev.preventDefault();
-    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    const now = Date.now();
+    if (now - lastPickAt < 600) return;
+    lastPickAt = now;
     pick(ev.target);
-  }, true);
+  }
+  function swallow(ev) {
+    if (!step || overlays.includes(ev.target)) return;
+    ev.stopImmediatePropagation();
+  }
+  window.addEventListener("click", onPick, true);
+  window.addEventListener("pointerup", onPick, true);
+  ["pointerdown", "mousedown", "mouseup", "touchstart", "touchend", "auxclick"].forEach((t) => window.addEventListener(t, swallow, true));
 
   async function poll() {
     let next = null;
@@ -118,8 +149,13 @@
     if (next !== step) {
       step = next;
       if (step === "video") addOverlays(); else clearOverlays();
+      note(step ? WHAT[step] : "");
+    } else if (step === "video") {
+      addOverlays();
     }
   }
   poll();
-  setInterval(poll, 1500);
+  setInterval(poll, 500);
+  window.addEventListener("pageshow", poll);
+  document.addEventListener("visibilitychange", poll);
 })();
