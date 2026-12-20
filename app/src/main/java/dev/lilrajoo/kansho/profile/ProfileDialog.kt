@@ -53,6 +53,7 @@ fun ProfileDialog(store: ProfileStore, onDismiss: () -> Unit) {
                         ) { Text(stringResource(KSR.strings.profile_edit)) }
                         if (p.id != ProfileStore.DEFAULT_ID && p.id != activeId) {
                             TextButton(onClick = {
+                                store.deleteFiles(context, p.id)
                                 store.delete(p.id) { context.deleteDatabase(it) }
                                 version++
                             }) {

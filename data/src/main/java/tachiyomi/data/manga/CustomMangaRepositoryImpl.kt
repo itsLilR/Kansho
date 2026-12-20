@@ -7,8 +7,13 @@ import tachiyomi.domain.manga.model.CustomMangaInfo
 import tachiyomi.domain.manga.repository.CustomMangaRepository
 import java.io.File
 
-class CustomMangaRepositoryImpl(context: Context) : CustomMangaRepository {
-    private val editJson = File(context.getExternalFilesDir(null), "edits.json")
+class CustomMangaRepositoryImpl(
+    context: Context,
+    // KANSHO --> each profile has its own database, so its own ids: it needs its own edits file
+    fileSuffix: String = "",
+    // <-- KANSHO
+) : CustomMangaRepository {
+    private val editJson = File(context.getExternalFilesDir(null), "edits$fileSuffix.json")
 
     private val customMangaMap = fetchCustomData()
 
@@ -22,6 +27,9 @@ class CustomMangaRepositoryImpl(context: Context) : CustomMangaRepository {
                 editJson.bufferedReader().use { it.readText() },
             )
         } catch (e: Exception) {
+            // KANSHO --> keep an unreadable file instead of overwriting it with an empty one on the next save
+            runCatching { editJson.copyTo(File(editJson.parentFile, editJson.name + ".bak"), overwrite = true) }
+            // <-- KANSHO
             null
         } ?: return mutableMapOf()
 

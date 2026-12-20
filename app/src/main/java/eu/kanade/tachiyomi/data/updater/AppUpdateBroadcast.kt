@@ -20,7 +20,11 @@ class AppUpdateBroadcast : BroadcastReceiver() {
             when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val confirmIntent = intent.getParcelableExtraCompat<Intent>(Intent.EXTRA_INTENT)
-                    context.startActivity(confirmIntent?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    // KANSHO --> startActivity(null) would crash the receiver
+                    if (confirmIntent != null) {
+                        runCatching { context.startActivity(confirmIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    // <-- KANSHO
 
                     appUpdateNotifier.cancelInstallNotification()
                     val uri = intent.getStringExtra(AppUpdateDownloadJob.EXTRA_FILE_URI) ?: return
@@ -57,6 +61,9 @@ class AppUpdateBroadcast : BroadcastReceiver() {
              * System broadcast that is sent when the current application package has been replaced with a new version,
              * to perform actions when app is updated or reinstalled.
              */
+            // KANSHO --> the installed APK is no longer needed
+            runCatching { java.io.File(context.externalCacheDir, "update.apk").delete() }
+            // <-- KANSHO
             appUpdateNotifier.onInstallFinished()
         }
     }

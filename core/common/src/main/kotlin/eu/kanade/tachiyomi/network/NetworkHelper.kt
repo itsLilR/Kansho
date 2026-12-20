@@ -209,7 +209,12 @@ import kotlin.random.Random
 
         // Use RandomAccessFile to write from specific position
         RandomAccessFile(outputFile, "rw").use { file ->
-            file.seek(startPosition)
+            // KANSHO --> a plain 200 means the server ignored our Range header and is sending the whole file:
+            // appending that after the old bytes produced a corrupt APK. Start over instead.
+            val start = if (response.code == 206) startPosition else 0L
+            file.setLength(start)
+            file.seek(start)
+            // <-- KANSHO
             body.byteStream().use { input ->
                 val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
