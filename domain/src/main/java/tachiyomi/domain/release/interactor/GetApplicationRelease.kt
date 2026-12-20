@@ -58,7 +58,9 @@ class GetApplicationRelease(
     // KMK -->
     suspend fun awaitReleaseNotes(arguments: Arguments): Result {
         val releases = service.releaseNotes(arguments)
-            .filter { !it.preRelease }
+            // KANSHO --> "What's coming" (isPreview) reads the "upcoming" pre-release, "What's new" the stable ones
+            .filter { if (arguments.isPreview) it.preRelease else !it.preRelease }
+        // <-- KANSHO
 
         val latest = releases.getLatest() ?: return Result.NoNewUpdate
         return Result.NewUpdate(latest)

@@ -223,11 +223,7 @@ fun MoreScreen(
                     onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
                 )
             }
-            // KMK -->
-            item {
-                Sponsor()
-            }
-            // KMK <--
+            // KANSHO: Anikku's "Sponsor me" button removed
         }
     }
 }
