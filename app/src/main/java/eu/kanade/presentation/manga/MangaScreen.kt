@@ -756,7 +756,7 @@ private fun MangaScreenSmallImpl(
                                 // <-- AY
                             )
                             // KANSHO -->
-                            dev.lilrajoo.kansho.library.PinRateRow(state.manga.id, Modifier.padding(top = 4.dp))
+                            dev.lilrajoo.kansho.library.RatingRow(state.manga.id, Modifier.padding(top = 4.dp))
                             // <-- KANSHO
                         }
                     }
@@ -1332,7 +1332,7 @@ private fun MangaScreenLargeImpl(
                                 // KMK <--
                             )
                             // KANSHO -->
-                            dev.lilrajoo.kansho.library.PinRateRow(state.manga.id, Modifier.padding(top = 4.dp))
+                            dev.lilrajoo.kansho.library.RatingRow(state.manga.id, Modifier.padding(top = 4.dp))
                             // <-- KANSHO
                             ExpandableMangaDescription(
                                 defaultExpandState = true,
