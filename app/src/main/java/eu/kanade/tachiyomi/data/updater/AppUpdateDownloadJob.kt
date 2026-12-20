@@ -353,6 +353,10 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         // KANSHO -->
         @RequiresApi(31)
         internal suspend fun installSession(context: Context, notifier: AppUpdateNotifier, file: File, title: String) {
+            // KANSHO --> the silent session install takes minutes on some phones (ColorOS), while the system
+            // installer screen takes seconds with the same APK, so open that screen instead.
+            if (openSystemInstaller(context, notifier, file, title)) return
+            // <-- KANSHO
             try {
                 val packageInstaller = context.packageManager.packageInstaller
                 val data = file.inputStream()
@@ -409,6 +413,23 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 context.toast(error.message)
                 notifier.cancelInstallNotification()
                 notifier.promptInstall(file.getUriCompat(context))
+            }
+        }
+        // <-- KANSHO
+
+        // KANSHO -->
+        /** Opens Android's own install screen for [file]; also leaves the "Install" notification as a fallback. */
+        private fun openSystemInstaller(context: Context, notifier: AppUpdateNotifier, file: File, title: String): Boolean {
+            return try {
+                val uri = file.getUriCompat(context)
+                notifier.promptInstall(uri, title)
+                val intent = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(intent)
+                true
+            } catch (_: Exception) {
+                false
             }
         }
         // <-- KANSHO

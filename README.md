@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.12.0-blue)
+![Status](https://img.shields.io/badge/version-0.12.1-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -82,6 +82,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **0.12.1:** Update now opens Android's own installer, which installs in seconds instead of minutes
 - **0.12.0:** Updates and History share one tab (tap it again to resume); four Library tabs: Anime, Anime movies, TV shows, Movies
 - **0.11.0:** update screen shows download progress, then Update now; Cancel really stops the download; faster installs; edit profiles; server list suggests a site's servers
 - **0.10.0:** preferred video server per site with automatic fallback; profiles (own library and progress per person, switch from More); browser wording tidy-up
