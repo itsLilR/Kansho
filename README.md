@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.11.0-blue)
+![Status](https://img.shields.io/badge/version-0.12.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -22,7 +22,7 @@ Kanshō (鑑賞, *watching and appreciating*) is built on [Anikku](https://githu
 |---|---|---|
 | 🧩 | **Anime extensions** | Add an extension repo URL, install extensions, pick a **server**, **language** and **subtitles** per episode |
 | 🌐 | **Website sources** | Paste a site's URL; Kanshō finds its search, titles, posters and episodes automatically. If it can't, tap the search box and one result once and it learns the pattern |
-| 📚 | **Library** | Shows sorted automatically into **Anime, TV shows and Movies**; your own rating (Not for me / Like / Love) next to the tracker or TMDB score; adjustable items per row |
+| 📚 | **Library** | Shows sorted automatically into **Anime, Anime movies, TV shows and Movies**; your own rating (Not for me / Like / Love) next to the tracker or TMDB score; adjustable items per row |
 | 🔎 | **One search, every source** | Library first, then pinned sources, results stream in as they arrive, duplicates merged |
 | 📰 | **Feeds & saved searches** | New episodes from your sources in one tab; turn any search into a feed |
 | 🔁 | **Migration** | Move entries between sources one by one or in bulk; you confirm every series, and progress is never moved when episodes don't match |
@@ -69,9 +69,9 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 ### Done
 - [x] **M0–M4:** fork and rebrand, Routines look, browser with uBlock Origin, website sources with teach-once, migration audit
 - [x] **Browser essentials:** blank start page, search suggestions, long-press menus, ⋮ menu, tab switcher, settings kept
-- [x] **Library:** auto categories (Anime / TV shows / Movies), own ratings, items per row, safer migration
+- [x] **Library:** auto categories (Anime / Anime movies / TV shows / Movies), own ratings, items per row, safer migration
 - [x] **TMDB:** matching, TMDB info replaces the website's, clean titles, TMDB data in backups
-- [x] **Simpler layout:** no Home tab; tabs Library, Browser, Updates, Browse, History, More; one "Add to library" button; tap History again to resume
+- [x] **Simpler layout:** no Home tab; tabs Library, Browser, Updates (with History inside), Browse, More; one "Add to library" button; tap History again to resume
 - [x] **Collections**, **private browser tabs**, **app lock** for private tabs, faster startup
 - [x] **Popular / Latest / Trending** on websites, **Updates widget**, update check on every launch
 
@@ -82,6 +82,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **0.12.0:** Updates and History share one tab (tap it again to resume); four Library tabs: Anime, Anime movies, TV shows, Movies
 - **0.11.0:** update screen shows download progress, then Update now; Cancel really stops the download; faster installs; edit profiles; server list suggests a site's servers
 - **0.10.0:** preferred video server per site with automatic fallback; profiles (own library and progress per person, switch from More); browser wording tidy-up
 - **0.9.0:** Home tab removed (Library first, History tab: tap it again to resume); one "Add to library" button with your rating next to the tracker score; collections; private browser tabs; faster startup
