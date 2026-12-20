@@ -74,6 +74,26 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
             ReportStep("Pagination", false, "No next-page link; only the first page is listed")
         }
 
+        // KANSHO -->
+        val found = SectionFinder.find(doc, base)
+        val homeUrls = cards.map { it.url }.toSet()
+        suspend fun verified(label: String, target: String?): String? {
+            if (target == null || target == home.finalUrl) return null
+            kotlinx.coroutines.delay(pauseMillis)
+            val res = runCatching { fetcher.fetch(target) }.getOrNull()
+            val page = res?.takeIf { it.code in 200..299 && !PageAnalyzer.looksBlocked(it.code, it.body) }
+                ?.let { Jsoup.parse(it.body, it.finalUrl) }
+            val list = page?.let { PageAnalyzer.parseListing(it, listing) }.orEmpty()
+            // A section page must list shows, and not just be the front page again.
+            val ok = list.size >= 3 && list.map { it.url }.toSet() != homeUrls
+            steps += ReportStep(label, ok, if (ok) "$target (${list.size} titles)" else "$target did not list shows")
+            return target.takeIf { ok }
+        }
+        val popularUrl = verified("Popular page", found.popular)
+        val latestUrl = verified("Latest page", found.latest)
+        val trendingUrl = verified("Trending page", found.trending)
+        // <-- KANSHO
+
         // One sample title page, politely after a pause.
         kotlinx.coroutines.delay(pauseMillis)
         val sample = runCatching { fetcher.fetch(cards.first().url) }.getOrNull()
@@ -110,6 +130,11 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
                 listingUrl = home.finalUrl,
                 listing = listing,
                 report = report(),
+                // KANSHO -->
+                popularUrl = popularUrl,
+                latestUrl = latestUrl,
+                trendingUrl = trendingUrl,
+                // <-- KANSHO
             ),
         )
     }
