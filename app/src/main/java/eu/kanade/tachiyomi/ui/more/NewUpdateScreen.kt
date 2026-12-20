@@ -30,6 +30,10 @@ class NewUpdateScreen(
         }
         // KANSHO -->
         val download by AppUpdateState.state.collectAsState()
+        // A finished or failed download from an earlier visit may belong to another version: start clean
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (AppUpdateState.state.value !is UpdateDownload.Downloading) AppUpdateState.set(UpdateDownload.Idle)
+        }
         val startDownload = {
             AppUpdateDownloadJob.start(
                 context = context,
