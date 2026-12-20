@@ -319,7 +319,17 @@ object SettingsDataScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) + "\n\n" +
-                        stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
+                        // KANSHO -->
+                        if (lastAutoBackup > 0L) {
+                            stringResource(
+                                dev.lilrajoo.kansho.i18n.KSR.strings.last_auto_backup_date,
+                                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                                    .format(java.util.Date(lastAutoBackup)),
+                            )
+                        } else {
+                            stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.last_auto_backup_never)
+                        },
+                    // <-- KANSHO
                 ),
                 // KMK -->
                 Preference.PreferenceItem.SwitchPreference(

@@ -15,6 +15,7 @@ data class BackupKanshoEntry(
     @ProtoNumber(6) var info: BackupTmdbInfo? = null,
     @ProtoNumber(8) var server: String? = null,
     @ProtoNumber(7) var collections: List<String> = emptyList(),
+    @ProtoNumber(9) var notify: Boolean = false,
 )
 
 @Serializable

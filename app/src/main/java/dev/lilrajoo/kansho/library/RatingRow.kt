@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AssistChip
@@ -79,6 +81,16 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
                 )
             },
         )
+        // KANSHO -->
+        val bell by remember(animeId) { repo.subscribeNotify(animeId) }.collectAsState(false)
+        AssistChip(
+            onClick = { scope.launch { repo.setNotify(animeId, !bell) } },
+            label = { Text(stringResource(if (bell) KSR.strings.alerts_on else KSR.strings.alerts_off)) },
+            leadingIcon = {
+                Icon(if (bell) Icons.Filled.Notifications else Icons.Outlined.NotificationsNone, null)
+            },
+        )
+        // <-- KANSHO
         AssistChip(
             onClick = { showCollections = true },
             label = { Text(stringResource(KSR.strings.add_to_collection)) },

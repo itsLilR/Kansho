@@ -169,4 +169,11 @@
     <string name="browser_play_in">Play in Kanshō: %1$s</string>
     <string name="browser_got_it">Got it: %1$d matched</string>
     <string name="browser_taps_passed">Taps are passed to the page. Resume when you\'re on the right page.</string>
+    <string name="last_auto_backup_date">Last automatic backup: %1$s</string>
+    <string name="last_auto_backup_never">Last automatic backup: never</string>
+    <string name="pref_notify_for">Notify for</string>
+    <string name="notify_for_all">All shows</string>
+    <string name="notify_for_bell">Only shows with the bell on</string>
+    <string name="alerts_on">Alerts on</string>
+    <string name="alerts_off">Alerts off</string>
 </resources>
