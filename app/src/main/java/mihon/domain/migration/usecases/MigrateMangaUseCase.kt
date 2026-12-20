@@ -101,54 +101,23 @@ class MigrateMangaUseCase(
                 val prevMangaChapters = getChaptersByMangaId.await(current.id)
                 val mangaChapters = getChaptersByMangaId.await(target.id)
 
-                val maxChapterRead = prevMangaChapters
-                    .filter { it.read }
-                    .maxOfOrNull { it.chapterNumber }
-
-                // SY -->
+                // KANSHO -->
                 val historyUpdates = mutableListOf<HistoryUpdate>()
-                val prevHistoryList = getHistory.await(current.id)
-                    // SY <--
-                    // KMK -->
-                    .associateBy { it.chapterId }
-                // KMK <--
+                val prevHistoryList = getHistory.await(current.id).associateBy { it.chapterId }
 
-                val updatedMangaChapters = mangaChapters.map { mangaChapter ->
-                    var updatedChapter = mangaChapter
-                    if (updatedChapter.isRecognizedNumber) {
-                        val prevChapter = prevMangaChapters
-                            .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
-
-                        if (prevChapter != null) {
-                            updatedChapter = updatedChapter.copy(
-                                // SY -->
-                                // If chapters match then mark new manga's chapters read/unread as old one
-                                read = prevChapter.read,
-                                // SY <--
-                                dateFetch = prevChapter.dateFetch,
-                                bookmark = prevChapter.bookmark,
+                // Only confidently matched episodes get progress; unmatched ones are left untouched.
+                val updatedMangaChapters = ChapterProgressMatcher.apply(mangaChapters, prevMangaChapters)
+                    .map { (updated, prev) ->
+                        prev?.let { prevHistoryList[it.id] }?.let { prevHistory ->
+                            historyUpdates += HistoryUpdate(
+                                updated.id,
+                                prevHistory.readAt ?: return@let,
+                                prevHistory.readDuration,
                             )
-                            // SY -->
-                            // KMK -->
-                            prevHistoryList[prevChapter.id]?.let { prevHistory ->
-                                // KMK <--
-                                historyUpdates += HistoryUpdate(
-                                    mangaChapter.id,
-                                    prevHistory.readAt ?: return@let,
-                                    prevHistory.readDuration,
-                                )
-                            }
-                            // SY <--
                         }
-                        // KMK -->
-                        // If chapters which only present on new manga then mark read up to latest read chapter number
-                        else /* KMK <-- */ if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
-                            updatedChapter = updatedChapter.copy(read = true)
-                        }
+                        updated
                     }
-
-                    updatedChapter
-                }
+                // <-- KANSHO
 
                 val chapterUpdates = updatedMangaChapters.map { it.toChapterUpdate() }
                 updateChapter.awaitAll(chapterUpdates)
