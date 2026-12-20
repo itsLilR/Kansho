@@ -114,6 +114,9 @@ class LibraryScreenModel(
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getCategories: GetCategories = Injekt.get(),
     private val getTracksPerManga: GetTracksPerManga = Injekt.get(),
+    // KANSHO -->
+    private val kanshoEntries: dev.lilrajoo.kansho.library.KanshoEntryRepository = Injekt.get(),
+    // <-- KANSHO
     private val getNextChapters: GetNextChapters = Injekt.get(),
     private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
     private val setReadStatus: SetReadStatus = Injekt.get(),
@@ -169,7 +172,10 @@ class LibraryScreenModel(
                 ),
                 // KMK <--
                 getLibraryItemPreferencesFlow(),
-            ) { (searchQuery, categories, favorites), (tracksMap, trackingFilters), (includedCategories, excludedCategories), itemPreferences ->
+                // KANSHO -->
+                kanshoEntries.subscribeAll().map { all -> all.mapValues { it.value.rating } }.distinctUntilChanged(),
+                // <-- KANSHO
+            ) { (searchQuery, categories, favorites), (tracksMap, trackingFilters), (includedCategories, excludedCategories), itemPreferences, ratings ->
                 val filteredFavorites = favorites
                     .applyFilters(
                         tracksMap,
@@ -179,6 +185,9 @@ class LibraryScreenModel(
                         includedCategories,
                         excludedCategories,
                         // KMK <--
+                        // KANSHO -->
+                        ratings,
+                        // <-- KANSHO
                     )
                     .let {
                         if (searchQuery == null) {
@@ -200,6 +209,9 @@ class LibraryScreenModel(
                     favorites = filteredFavorites,
                     tracksMap = tracksMap,
                     loggedInTrackerIds = trackingFilters.keys,
+                    // KANSHO -->
+                    ratings = ratings,
+                    // <-- KANSHO
                 )
             }
                 .distinctUntilChanged()
@@ -256,6 +268,9 @@ class LibraryScreenModel(
                         data.favoritesById,
                         data.tracksMap,
                         data.loggedInTrackerIds,
+                        // KANSHO -->
+                        data.ratings,
+                        // <-- KANSHO
                         // SY -->
                         sort.takeIf { groupType != LibraryGroup.BY_DEFAULT },
                         // SY <--
@@ -321,6 +336,9 @@ class LibraryScreenModel(
                 // SY -->
                 prefs.filterLewd,
                 // SY <--
+                // KANSHO -->
+                prefs.filterLoved,
+                // <-- KANSHO
                 *trackFilters.values.toTypedArray(),
             )
                 .fastAny { it != TriState.DISABLED } ||
@@ -387,6 +405,9 @@ class LibraryScreenModel(
         includedCategories: ImmutableSet<Long>,
         excludedCategories: ImmutableSet<Long>,
         // KMK <--
+        // KANSHO -->
+        ratings: Map<Long, Int>,
+        // <-- KANSHO
     ): List<LibraryItem> {
         val downloadedOnly = preferences.globalFilterDownloaded
         val skipOutsideReleasePeriod = preferences.skipOutsideReleasePeriod
@@ -480,6 +501,13 @@ class LibraryScreenModel(
             !isExcluded && isIncluded
         }
 
+        // KANSHO -->
+        val filterLoved = preferences.filterLoved
+        val filterFnLoved: (LibraryItem) -> Boolean = {
+            applyFilter(filterLoved) { (ratings[it.id] ?: 0) >= 2 }
+        }
+        // <-- KANSHO
+
         // KMK -->
         val filterFnCategories: (LibraryItem) -> Boolean = categories@{ item ->
             if (!filterCategories) return@categories true
@@ -509,6 +537,9 @@ class LibraryScreenModel(
                 // SY -->
                 filterFnLewd(it) &&
                 // SY <--
+                // KANSHO -->
+                filterFnLoved(it) &&
+                // <-- KANSHO
                 // KMK -->
                 filterFnCategories(it)
             // KMK <--
@@ -581,6 +612,9 @@ class LibraryScreenModel(
         favoritesById: Map<Long, LibraryItem>,
         trackMap: Map<Long, List<Track>>,
         loggedInTrackerIds: Set<Long>,
+        // KANSHO -->
+        ratings: Map<Long, Int>,
+        // <-- KANSHO
         // SY -->
         groupSort: LibrarySort? = null,
         // SY <--
@@ -659,6 +693,11 @@ class LibraryScreenModel(
                     val item2Score = trackerScores[manga2.id] ?: defaultTrackerScoreSortValue
                     item1Score.compareTo(item2Score)
                 }
+                // KANSHO -->
+                LibrarySort.Type.UserRating -> {
+                    (ratings[manga1.id] ?: 0).compareTo(ratings[manga2.id] ?: 0)
+                }
+                // <-- KANSHO
                 LibrarySort.Type.AiringTime -> when {
                     manga1.libraryManga.unreadCount != manga2.libraryManga.unreadCount ->
                         manga1.libraryManga.unreadCount.compareTo(manga2.libraryManga.unreadCount)
@@ -730,6 +769,9 @@ class LibraryScreenModel(
             libraryPreferences.useLangIcon().changes(),
             libraryPreferences.filterCategories().changes(),
             // KMK <--
+            // KANSHO -->
+            libraryPreferences.filterLoved().changes(),
+            // <-- KANSHO
         ) {
             ItemPreferences(
                 downloadBadge = it[0] as Boolean,
@@ -752,6 +794,9 @@ class LibraryScreenModel(
                 useLangIcon = it[14] as Boolean,
                 filterCategories = it[15] as Boolean,
                 // KMK <--
+                // KANSHO -->
+                filterLoved = it[16] as TriState,
+                // <-- KANSHO
             )
         }
     }
@@ -1535,6 +1580,9 @@ class LibraryScreenModel(
         // KMK -->
         val filterCategories: Boolean,
         // KMK <--
+        // KANSHO -->
+        val filterLoved: TriState,
+        // <-- KANSHO
     )
 
     @Immutable
@@ -1544,6 +1592,9 @@ class LibraryScreenModel(
         val favorites: List<LibraryItem> = emptyList(),
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
         val loggedInTrackerIds: Set<Long> = emptySet(),
+        // KANSHO -->
+        val ratings: Map<Long, Int> = emptyMap(),
+        // <-- KANSHO
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
     }

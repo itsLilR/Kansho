@@ -86,9 +86,6 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val TABS = listOf(
-        // KANSHO -->
-        dev.lilrajoo.kansho.home.HomeTab,
-        // <-- KANSHO
         LibraryTab,
         UpdatesTab,
         HistoryTab,

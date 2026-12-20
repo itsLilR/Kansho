@@ -119,6 +119,13 @@ class LibraryPreferences(
         TriState.DISABLED,
     )
 
+    // KANSHO -->
+    fun filterLoved() = preferenceStore.getEnum(
+        "pref_filter_library_loved",
+        TriState.DISABLED,
+    )
+    // <-- KANSHO
+
     // SY -->
     fun filterLewd() = preferenceStore.getEnum(
         "pref_filter_library_lewd_v2",

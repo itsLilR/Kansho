@@ -173,6 +173,14 @@ private fun ColumnScope.FilterPage(
             onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
         )
     }
+    // KANSHO -->
+    val filterLoved by screenModel.libraryPreferences.filterLoved().collectAsState()
+    TriStateItem(
+        label = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.filter_loved),
+        state = filterLoved,
+        onClick = { screenModel.toggleFilter(LibraryPreferences::filterLoved) },
+    )
+    // <-- KANSHO
     // SY -->
     val filterLewd by screenModel.libraryPreferences.filterLewd().collectAsState()
     TriStateItem(
@@ -265,6 +273,9 @@ private fun ColumnScope.SortPage(
             AYMR.strings.action_sort_episode_fetch_date to LibrarySort.Type.ChapterFetchDate,
             MR.strings.action_sort_date_added to LibrarySort.Type.DateAdded,
             trackerMeanPair,
+            // KANSHO -->
+            dev.lilrajoo.kansho.i18n.KSR.strings.sort_user_rating to LibrarySort.Type.UserRating,
+            // <-- KANSHO
             AYMR.strings.action_sort_airing_time to LibrarySort.Type.AiringTime,
             // SY -->
             tagSortPair,
