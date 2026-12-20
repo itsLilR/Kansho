@@ -63,51 +63,33 @@ fun HistoryScreen(
     hasActiveFilters: Boolean,
     usePanoramaCover: Boolean,
     // KMK <--
+    // KANSHO -->
+    embedded: Boolean = false,
+    // <-- KANSHO
 ) {
     // KMK -->
     BackHandler(enabled = state.selectionMode, onBack = toggleSelectionMode)
     // KMK <--
 
     Scaffold(
+        // KANSHO -->
+        contentWindowInsets = if (embedded) androidx.compose.foundation.layout.WindowInsets(0) else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
+        // <-- KANSHO
         topBar = { scrollBehavior ->
-            // KMK -->
-            when {
-                state.selectionMode -> HistorySelectionToolbar(
-                    selectedCount = state.selection.size,
-                    onCancelActionMode = toggleSelectionMode,
-                    onClickSelectAll = { onSelectAll(true) },
-                    onClickInvertSelection = onInvertSelection,
-                    onClickClearHistory = { onDialogChange(HistoryScreenModel.Dialog.Delete(state.selected)) },
-                )
-                // KMK <--
-                else -> SearchToolbar(
-                    titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
-                    searchQuery = state.searchQuery,
-                    onChangeSearchQuery = onSearchQueryChange,
-                    actions = {
-                        AppBarActions(
-                            persistentListOf(
-                                // KMK -->
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.action_filter),
-                                    icon = Icons.Outlined.FilterList,
-                                    iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
-                                    onClick = onFilterClicked,
-                                ),
-                                // KMK <--
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.pref_clear_history),
-                                    // KMK -->
-                                    icon = Icons.Outlined.Checklist,
-                                    onClick = toggleSelectionMode,
-                                    // KMK <--
-                                ),
-                            ),
-                        )
-                    },
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+            // KANSHO -->
+            if (embedded) return@Scaffold
+            HistoryTopBar(
+                state = state,
+                onSearchQueryChange = onSearchQueryChange,
+                onDialogChange = onDialogChange,
+                toggleSelectionMode = toggleSelectionMode,
+                onSelectAll = onSelectAll,
+                onInvertSelection = onInvertSelection,
+                onFilterClicked = onFilterClicked,
+                hasActiveFilters = hasActiveFilters,
+                scrollBehavior = scrollBehavior,
+            )
+            // <-- KANSHO
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
@@ -242,6 +224,60 @@ private fun HistoryScreenContent(
         }
     }
 }
+
+// KANSHO -->
+@Composable
+fun HistoryTopBar(
+    state: HistoryScreenModel.State,
+    onSearchQueryChange: (String?) -> Unit,
+    onDialogChange: (HistoryScreenModel.Dialog?) -> Unit,
+    toggleSelectionMode: () -> Unit,
+    onSelectAll: (Boolean) -> Unit,
+    onInvertSelection: () -> Unit,
+    onFilterClicked: () -> Unit,
+    hasActiveFilters: Boolean,
+    scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
+) {
+    // KMK -->
+    when {
+        state.selectionMode -> HistorySelectionToolbar(
+            selectedCount = state.selection.size,
+            onCancelActionMode = toggleSelectionMode,
+            onClickSelectAll = { onSelectAll(true) },
+            onClickInvertSelection = onInvertSelection,
+            onClickClearHistory = { onDialogChange(HistoryScreenModel.Dialog.Delete(state.selected)) },
+        )
+        // KMK <--
+        else -> SearchToolbar(
+            titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
+            searchQuery = state.searchQuery,
+            onChangeSearchQuery = onSearchQueryChange,
+            actions = {
+                AppBarActions(
+                    persistentListOf(
+                        // KMK -->
+                        AppBar.Action(
+                            title = stringResource(MR.strings.action_filter),
+                            icon = Icons.Outlined.FilterList,
+                            iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
+                            onClick = onFilterClicked,
+                        ),
+                        // KMK <--
+                        AppBar.Action(
+                            title = stringResource(MR.strings.pref_clear_history),
+                            // KMK -->
+                            icon = Icons.Outlined.Checklist,
+                            onClick = toggleSelectionMode,
+                            // KMK <--
+                        ),
+                    ),
+                )
+            },
+            scrollBehavior = scrollBehavior,
+        )
+    }
+}
+// <-- KANSHO
 
 sealed interface HistoryUiModel {
     data class Header(val date: LocalDate) : HistoryUiModel

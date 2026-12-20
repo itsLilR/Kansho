@@ -78,11 +78,21 @@ fun UpdateScreen(
     usePanoramaCover: Boolean,
     collapseToggle: (key: String) -> Unit,
     // KMK <--
+    // KANSHO -->
+    /** True when a parent screen owns the top app bar (the Updates | History pager). */
+    embedded: Boolean = false,
+    // <-- KANSHO
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
     Scaffold(
+        // KANSHO -->
+        contentWindowInsets = if (embedded) androidx.compose.foundation.layout.WindowInsets(0) else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
+        // <-- KANSHO
         topBar = { scrollBehavior ->
+            // KANSHO -->
+            if (embedded) return@Scaffold
+            // <-- KANSHO
             UpdatesAppBar(
                 onCalendarClicked = { onCalendarClicked() },
                 onUpdateLibrary = { onUpdateLibrary() },
@@ -166,7 +176,7 @@ fun UpdateScreen(
 }
 
 @Composable
-private fun UpdatesAppBar(
+fun UpdatesAppBar(
     onCalendarClicked: () -> Unit,
     onUpdateLibrary: () -> Unit,
     onFilterClicked: () -> Unit,

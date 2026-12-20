@@ -88,10 +88,14 @@ data object HistoryTab : Tab {
     override fun Content() = HistoryContent()
 
     @Composable
-    fun HistoryContent() {
+    fun HistoryContent(
+        // KANSHO -->
+        embedded: Boolean = false,
+        screenModel: HistoryScreenModel = rememberScreenModel { HistoryScreenModel() },
+        // <-- KANSHO
+    ) {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        val screenModel = rememberScreenModel { HistoryScreenModel() }
         val state by screenModel.state.collectAsState()
         // KMK -->
         val settingsScreenModel = rememberScreenModel { HistorySettingsScreenModel() }
@@ -115,6 +119,9 @@ data object HistoryTab : Tab {
             hasActiveFilters = state.hasActiveFilters,
             usePanoramaCover = usePanoramaCover,
             // KMK <--
+            // KANSHO -->
+            embedded = embedded,
+            // <-- KANSHO
         )
 
         val onDismissRequest = { screenModel.setDialog(null) }
