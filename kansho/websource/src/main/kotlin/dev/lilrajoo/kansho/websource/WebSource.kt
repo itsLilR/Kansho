@@ -10,6 +10,8 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.network.GET
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -27,6 +29,7 @@ class WebSource(
     private val httpClient: OkHttpClient,
     // KANSHO -->
     private val fallback: ListFallback? = null,
+    private val renderer: PageRenderer? = null,
     // <-- KANSHO
 ) : AnimeHttpSource() {
 
@@ -56,19 +59,47 @@ class WebSource(
     }
     // <-- KANSHO
 
+    // KANSHO -->
+    /** Fewer than this many links means the page is an empty shell its JavaScript fills in. */
+    private fun looksLikeShell(doc: org.jsoup.nodes.Document) = doc.select("a[href]").size < 8
+
+    /** The page as a browser would show it: raw HTML when that has content, else rendered with JavaScript. */
+    private suspend fun loadRendered(url: String, waitFor: String?): org.jsoup.nodes.Document {
+        val raw = load(url)
+        val hasContent = if (waitFor != null) runCatching { raw.select(waitFor).isNotEmpty() }.getOrDefault(false) else !looksLikeShell(raw)
+        if (hasContent || renderer == null) return raw
+        val html = renderer.render(url, waitFor) ?: return raw
+        return Jsoup.parse(html, url)
+    }
+    // <-- KANSHO
+
     private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null): AnimesPage {
         val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
-        val doc = load(url)
+        val doc = loadRendered(url, config.taught?.show) // KANSHO
         val next = PageAnalyzer.nextPageUrl(doc)
         if (next != null && next != url) nextPages["$key#${page + 1}"] = next
         var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
+        // KANSHO -->
+        // TMDB posters when there's a key: many sites' own images need the site's cookies or lazy-load, so they show blank.
+        val fb = fallback?.takeIf { it.available }
+        val posters: List<String?> = if (fb == null) {
+            cards.map { null }
+        } else {
+            kotlinx.coroutines.coroutineScope {
+                val gate = kotlinx.coroutines.sync.Semaphore(6)
+                cards.map { c ->
+                    async { gate.withPermit { runCatching { fb.poster(TitleCleaner.clean(c.title, config.name)) }.getOrNull() } }
+                }.map { it.await() }
+            }
+        }
+        // <-- KANSHO
         return AnimesPage(
-            cards.map { c ->
+            cards.mapIndexed { i, c ->
                 SAnime.create().apply {
                     this.url = c.url
                     title = TitleCleaner.clean(c.title, config.name) // KANSHO
-                    thumbnail_url = c.thumbnail
+                    thumbnail_url = posters[i] ?: c.thumbnail // KANSHO
                 }
             },
             next != null && next != url,
@@ -128,7 +159,7 @@ class WebSource(
         val found = LinkedHashMap<String, SAnime>()
         for (title in titles.take(FALLBACK_LOOKUPS)) {
             val url = PageAnalyzer.fillTemplate(tpl, title).let { if (it.startsWith("http")) it else baseUrl + it }
-            val cards: List<Card> = suspendCatching { PageAnalyzer.parseListing(load(url), config.listing) }
+            val cards: List<Card> = suspendCatching { PageAnalyzer.parseListing(loadRendered(url, config.taught?.show), config.listing) }
                 .getOrDefault(emptyList())
             FallbackMatcher.pick(title, cards)?.let { c ->
                 found.getOrPut(c.url) {
@@ -146,7 +177,7 @@ class WebSource(
     // <-- KANSHO
 
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val doc = load(anime.url)
+        val doc = loadRendered(anime.url, config.taught?.episode) // KANSHO
         val meta = PageAnalyzer.pageMeta(doc)
         return anime.copy().apply {
             meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) } // KANSHO
@@ -160,7 +191,7 @@ class WebSource(
     }
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val doc = load(anime.url)
+        val doc = loadRendered(anime.url, config.taught?.episode) // KANSHO
         val eps = PageAnalyzer.detectEpisodes(doc, config.taught?.episode)
         if (eps.isEmpty()) {
             // A movie or single video: the page itself is the one episode.

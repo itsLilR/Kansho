@@ -155,7 +155,7 @@ fun SourcesScreen(
                                     source = model.source,
                                     // SY -->
                                     showLatest = state.showLatest,
-                                    showPin = state.showPin && !state.mySources, // KANSHO: long-press pins in My sources
+                                    showPin = state.showPin, // KANSHO: pin beside each source, as in Mihon
                                     // SY <--
                                     // KANSHO -->
                                     lastUsed = state.lastUsed[model.source.id],

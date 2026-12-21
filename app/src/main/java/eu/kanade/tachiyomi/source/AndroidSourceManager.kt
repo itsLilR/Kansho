@@ -104,7 +104,7 @@ class AndroidSourceManager(
                     }
                     // KANSHO -->
                     websites.forEach { site ->
-                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback()) }.getOrNull()?.let { mutableMap[it.id] = it }
+                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback(), dev.lilrajoo.kansho.web.WebViewRenderer) }.getOrNull()?.let { mutableMap[it.id] = it }
                     }
                     // <-- KANSHO
                     sourcesMapFlow.value = mutableMap
