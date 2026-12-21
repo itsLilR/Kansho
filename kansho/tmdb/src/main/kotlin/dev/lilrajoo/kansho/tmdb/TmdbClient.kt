@@ -89,6 +89,9 @@ class TmdbClient(
     suspend fun discover(request: DiscoverRequest, page: Int = 1): List<TmdbHit> =
         TmdbParser.parseSearch(get(request.path, request.params + ("page" to page.toString())), request.type)
 
+    /** Next unaired episode of a TV show. Always asks TMDB (no cache); the caller keeps its own short cache. */
+    suspend fun nextEpisode(tvId: Long): NextEpisode? = NextEpisode.parse(fetch("tv/$tvId", emptyMap()))
+
     suspend fun details(id: Long, type: MediaType): TmdbDetails =
         TmdbParser.parseDetails(get("${type.path}/$id", mapOf("append_to_response" to "credits")), type)
 

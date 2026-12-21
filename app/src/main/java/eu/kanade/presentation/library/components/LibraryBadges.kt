@@ -41,6 +41,14 @@ internal fun UnreadBadge(count: Long) {
     }
 }
 
+// KANSHO -->
+@Composable
+internal fun NextEpisodeBadge(animeId: Long) {
+    val text = dev.lilrajoo.kansho.library.nextEpisodeLabel(animeId, short = true) ?: return
+    Badge(text = text, color = MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
+}
+// <-- KANSHO
+
 @Composable
 internal fun LanguageBadge(
     isLocal: Boolean,

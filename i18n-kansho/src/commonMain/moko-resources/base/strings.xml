@@ -235,4 +235,9 @@
     <string name="discover_find_on_sites">Find on my sites</string>
     <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
+    <string name="next_ep_days">S%1$dE%2$d in %3$d days</string>
+    <string name="next_ep_tomorrow">S%1$dE%2$d tomorrow</string>
+    <string name="next_ep_today">New episode today</string>
+    <string name="next_ep_short">S%1$dE%2$d · %3$dd</string>
+    <string name="next_ep_short_today">New today</string>
 </resources>
