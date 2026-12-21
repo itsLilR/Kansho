@@ -381,23 +381,15 @@ private fun UpdatesUiItem(
                 // KMK <--
             }
 
-            Column(
+            // KANSHO -->
+            dev.lilrajoo.kansho.KanshoRowText(
+                title = if (isLeader) update.mangaTitle else null,
+                alpha = textAlpha,
+                time = if (isLeader) relativeTimeSpanString(update.dateFetch) else null,
                 modifier = Modifier
                     .padding(horizontal = MaterialTheme.padding.medium)
                     .weight(1f),
             ) {
-                // KMK -->
-                if (isLeader) {
-                    // KMK <--
-                    Text(
-                        text = update.mangaTitle,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalContentColor.current.copy(alpha = textAlpha),
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     var textHeight by remember { mutableIntStateOf(0) }
                     if (!update.read) {
@@ -447,12 +439,14 @@ private fun UpdatesUiItem(
                         Text(
                             text = readProgress,
                             maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
                             color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
+            // <-- KANSHO
 
             // KMK -->
             if (isLeader && isExpandable) {

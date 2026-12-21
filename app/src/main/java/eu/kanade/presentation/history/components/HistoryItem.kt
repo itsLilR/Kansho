@@ -36,6 +36,7 @@ import eu.kanade.presentation.manga.components.MangaCoverHide
 import eu.kanade.presentation.manga.components.RatioSwitchToPanorama
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import exh.debug.DebugToggles
 import tachiyomi.domain.history.model.HistoryWithRelations
@@ -150,27 +151,16 @@ fun HistoryItem(
                 )
             }
         }
-        Column(
+        // KANSHO -->
+        dev.lilrajoo.kansho.KanshoRowText(
+            title = history.title,
+            alpha = textAlpha,
+            time = history.readAt?.let { relativeTimeSpanString(it.time) },
             modifier = Modifier
                 .weight(1f)
                 .padding(start = MaterialTheme.padding.medium, end = MaterialTheme.padding.small),
         ) {
-            Text(
-                text = history.title,
-                // KMK -->
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                // KMK <--
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val readAt = remember { history.readAt?.toTimestampString() ?: "" }
-            // KMK -->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (hasUnread) {
                     Icon(
                         imageVector = Icons.Filled.Circle,
@@ -181,23 +171,15 @@ fun HistoryItem(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                // KMK <--
                 Text(
                     text = if (history.chapterNumber > -1) {
-                        stringResource(
-                            AYMR.strings.recent_anime_time,
-                            formatChapterNumber(history.chapterNumber),
-                            readAt,
-                        )
+                        stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.row_episode, formatChapterNumber(history.chapterNumber))
                     } else {
-                        readAt
+                        ""
                     },
-                    // KMK -->
                     color = LocalContentColor.current.copy(alpha = textAlpha),
                     style = MaterialTheme.typography.bodySmall,
-                    // KMK <--
                 )
-                // KMK -->
                 if (readProgress != null) {
                     DotSeparatorText()
                     Text(
@@ -208,9 +190,9 @@ fun HistoryItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                // KMK <--
             }
         }
+        // <-- KANSHO
 
         if (!history.coverData.isMangaFavorite) {
             IconButton(onClick = onClickFavorite) {
