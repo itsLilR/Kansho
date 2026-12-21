@@ -450,7 +450,7 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
                 // KMK <--
                 .asSequence()
                 .filterIsInstance<HttpSource>()
-                .filter { it.lang in languages }
+                .filter { it.lang in languages || it.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG } // KANSHO: added sites too
                 // KMK -->
                 .sortedWith(compareBy { includedSources[it.id] ?: Int.MAX_VALUE })
                 // KMK <--

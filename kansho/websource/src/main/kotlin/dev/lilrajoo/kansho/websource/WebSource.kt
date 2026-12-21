@@ -80,13 +80,14 @@ class WebSource(
     }
     // <-- KANSHO
 
-    private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null): AnimesPage {
+    private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null, kind: ShowKind? = null): AnimesPage {
         val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
         val doc = loadRendered(url, config.taught?.show) // KANSHO
         val next = PageAnalyzer.nextPageUrl(doc)
         if (next != null && next != url) nextPages["$key#${page + 1}"] = next
         var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
+        if (kind != null) cards = cards.filter { ShowKind.of(it.url) == kind } // KANSHO
         // KANSHO -->
         // TMDB posters when there's a key: many sites' own images need the site's cookies or lazy-load, so they show blank.
         val fb = fallback?.takeIf { it.available }
@@ -118,6 +119,9 @@ class WebSource(
     override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage {
         // KANSHO -->
         if (query.isBlank()) {
+            (filters.firstOrNull { it is KindFilter } as? KindFilter)?.kind()?.let { kind ->
+                return listingPage("kind:$kind", page, config.popularUrl ?: config.listingUrl, kind = kind)
+            }
             val choice = (filters.firstOrNull { it is BrowseFilter } as? BrowseFilter)?.selected()
             when (choice) {
                 BrowseChoice.TRENDING -> return config.trendingUrl?.let { listingPage("trending", page, it) }
@@ -155,7 +159,12 @@ class WebSource(
             if (config.trendingUrl != null || fallback?.available == true) add(BrowseChoice.TRENDING)
             if (config.popularUrl == null && fallback?.available == true) add(BrowseChoice.TMDB_POPULAR)
         }
-        return if (choices.size > 1) AnimeFilterList(BrowseFilter(choices)) else AnimeFilterList()
+        return AnimeFilterList(
+            buildList {
+                if (choices.size > 1) add(BrowseFilter(choices))
+                add(KindFilter())
+            },
+        )
     }
 
     /** TMDB's list, kept to titles this site actually has (found by searching the site). */
@@ -278,4 +287,33 @@ class WebSource(
 }
 
 class WebSourceException(message: String) : Exception(message)
+// <-- KANSHO
+
+// KANSHO -->
+/** TV show or movie, guessed from a card's address ("/movie/…", "/tv/…", "/series/…"). */
+enum class ShowKind {
+    Tv,
+    Movie,
+    ;
+
+    companion object {
+        private val movie = Regex("""(?i)/(movies?|films?|watch-movie)(/|-|$)|-movie(/|$)""")
+        private val tv = Regex("""(?i)/(tv|tv-?shows?|tv-?series|series|shows?|seasons?|episodes?|drama|anime)(/|-|$)""")
+
+        fun of(url: String): ShowKind? = when {
+            movie.containsMatchIn(url) -> Movie
+            tv.containsMatchIn(url) -> Tv
+            else -> null
+        }
+    }
+}
+
+/** The "TV shows / Movies" choice; the browse screen shows it as two chips beside Popular. */
+class KindFilter : AnimeFilter.Select<String>("Type", arrayOf("All", "TV shows", "Movies")) {
+    fun kind(): ShowKind? = when (state) {
+        1 -> ShowKind.Tv
+        2 -> ShowKind.Movie
+        else -> null
+    }
+}
 // <-- KANSHO

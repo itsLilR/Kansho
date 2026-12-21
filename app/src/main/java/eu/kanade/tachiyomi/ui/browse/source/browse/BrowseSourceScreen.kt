@@ -258,6 +258,33 @@ data class BrowseSourceScreen(
                                 Text(text = stringResource(MR.strings.popular))
                             },
                         )
+                        // KANSHO -->
+                        // Added sites: TV shows / Movies chips beside Popular.
+                        if ((screenModel.source as CatalogueSource).lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG) {
+                            val current = (
+                                (state.listing as? Listing.Search)?.filters?.firstOrNull {
+                                    it is dev.lilrajoo.kansho.websource.KindFilter
+                                } as? dev.lilrajoo.kansho.websource.KindFilter
+                                )?.kind()
+                            listOf(
+                                dev.lilrajoo.kansho.websource.ShowKind.Tv to stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.discover_kind_tv),
+                                dev.lilrajoo.kansho.websource.ShowKind.Movie to stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.discover_kind_movies),
+                            ).forEach { (kind, label) ->
+                                FilterChip(
+                                    selected = current == kind,
+                                    onClick = {
+                                        val filters = (screenModel.source as CatalogueSource).getFilterList()
+                                        filters.filterIsInstance<dev.lilrajoo.kansho.websource.KindFilter>().forEach {
+                                            it.state = if (kind == dev.lilrajoo.kansho.websource.ShowKind.Tv) 1 else 2
+                                        }
+                                        screenModel.setListing(Listing.Search(query = null, filters = filters))
+                                        screenModel.search(filters = filters)
+                                    },
+                                    label = { Text(text = label) },
+                                )
+                            }
+                        }
+                        // <-- KANSHO
                         if ((screenModel.source as CatalogueSource).supportsLatest) {
                             FilterChip(
                                 selected = state.listing == Listing.Latest,

@@ -96,7 +96,8 @@ abstract class SearchScreenModel(
 
     open fun getEnabledSources(): List<CatalogueSource> {
         return sourceManager.getVisibleCatalogueSources()
-            .filter { it.lang in enabledLanguages && "${it.id}" !in disabledSources }
+            // KANSHO: added sites have their own language, so they are always searched
+            .filter { (it.lang in enabledLanguages || it.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG) && "${it.id}" !in disabledSources }
             .sortedWith(
                 compareBy(
                     { "${it.id}" !in pinnedSources },
