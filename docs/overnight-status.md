@@ -17,3 +17,8 @@
 - No linked sessions running; every claude/* branch is fully merged into `kansho`. Nothing to merge or release.
 - Latest release is 0.15.1. Remaining unchecked roadmap items need the phone test pass (2.0.1 waits on that).
 - Next: user tests 0.15.1 on the phone and reports issues.
+
+## Run 2026-12-21 (afternoon scheduled check)
+- No linked Kanshō sessions running; no claude/* branch has unmerged commits. Nothing to merge.
+- Latest release is 1.7.4. `kansho` has 2 newer pushed commits (Discover trending month/year, Browse Migrate tab) that are not released yet; the main session owns them, so I did not cut a release in parallel.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
