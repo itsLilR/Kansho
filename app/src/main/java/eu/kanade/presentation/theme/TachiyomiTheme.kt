@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
@@ -75,7 +76,9 @@ fun TachiyomiTheme(
             style = uiPreferences.themeCoverBasedStyle().get(),
             typography = typography,
             animate = true,
-            content = content,
+            // KANSHO -->
+            content = { KanshoShapes(content) },
+            // <-- KANSHO
         )
     }
 }
@@ -105,9 +108,33 @@ private fun BaseTachiyomiTheme(
                 isAmoled = isAmoled,
             )
         },
+        // KANSHO -->
+        shapes = KanshoShapeSet,
+        // <-- KANSHO
         content = content,
     )
 }
+
+// KANSHO -->
+/** Rounder corners everywhere: menus, popups, cards, chips and sheets. */
+private val KanshoShapeSet = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+)
+
+@Composable
+private fun KanshoShapes(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        typography = MaterialTheme.typography,
+        shapes = KanshoShapeSet,
+        content = content,
+    )
+}
+// <-- KANSHO
 
 private fun getThemeColorScheme(
     context: Context,

@@ -266,7 +266,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
             // <-- KANSHO
             Box(Modifier.fillMaxWidth().wrapContentSize(androidx.compose.ui.Alignment.TopEnd)) {
                 // KANSHO -->
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.DpOffset((-8).dp, 6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         IconButton(onClick = {
                             menu = false
