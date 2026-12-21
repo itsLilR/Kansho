@@ -61,7 +61,7 @@ data object BrowseTab : Tab {
         // <-- KANSHO
         // KANSHO -->
         // Browse is the sources list. Extensions and Migrate moved to its overflow menu, and the Feed tab is gone
-        // (its code is kept). The Discover tab is added in front of this one.
+        // (its code is removed). The Discover tab is added in front of this one.
         val tabs = persistentListOf(discoverTab(), sourcesTab())
         // <-- KANSHO
 
