@@ -130,7 +130,7 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
                         Poster(
                             hit.title,
                             TmdbImages.poster(hit.posterPath),
-                            state.libraryKeys.contains(dev.lilrajoo.kansho.tmdb.TitleKey.normalise(hit.title)),
+                            state.library.contains(hit),
                         ) { model.openDetail(hit) }
                     }
                 }
@@ -213,8 +213,7 @@ private fun SearchResults(state: DiscoverState, model: DiscoverModel, openManga:
 @Composable
 private fun DetailSheet(state: DiscoverState, hit: TmdbHit, model: DiscoverModel) {
     val info = state.detailInfo
-    val inLibrary = state.libraryKeys.contains(dev.lilrajoo.kansho.tmdb.TitleKey.normalise(hit.title)) ||
-        model.isInLibrary(hit.title)
+    val inLibrary = state.library.contains(hit)
     ModalBottomSheet(onDismissRequest = model::closeDetail) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

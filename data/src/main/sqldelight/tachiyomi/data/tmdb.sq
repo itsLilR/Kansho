@@ -58,3 +58,11 @@ VALUES (:animeId, :backdrop, :year, :rating, :votes, :country, :cast, :applied, 
 deleteInfo:
 DELETE FROM tmdb_info WHERE anime_id = :animeId;
 -- <-- KANSHO
+
+-- KANSHO -->
+getAllLinks:
+SELECT anime_id, tmdb_id, media_type FROM tmdb_link;
+
+getAllInfoYears:
+SELECT anime_id, year FROM tmdb_info WHERE year IS NOT NULL;
+-- <-- KANSHO
