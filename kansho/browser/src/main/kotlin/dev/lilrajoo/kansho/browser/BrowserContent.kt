@@ -560,6 +560,13 @@ private fun BrowserTopBar(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().background(if (tab.private) androidx.compose.ui.graphics.Color(0xFF1C1C22) else androidx.compose.ui.graphics.Color.Transparent).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
     ) {
+        // KANSHO: the tap that focuses the bar moves the cursor afterwards; select the whole address again, like Chrome
+        androidx.compose.runtime.LaunchedEffect(addr.focused) {
+            if (addr.focused) {
+                kotlinx.coroutines.delay(60)
+                addr.field = addr.field.copy(selection = androidx.compose.ui.text.TextRange(0, addr.field.text.length))
+            }
+        }
         androidx.compose.foundation.text.BasicTextField(
             value = if (addr.focused) addr.field else androidx.compose.ui.text.input.TextFieldValue(domain),
             onValueChange = { if (addr.focused) addr.field = it },
