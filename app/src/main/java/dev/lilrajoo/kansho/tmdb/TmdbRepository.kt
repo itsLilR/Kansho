@@ -3,6 +3,7 @@ package dev.lilrajoo.kansho.tmdb
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withPermit
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.data.DatabaseHandler
@@ -68,6 +69,35 @@ class TmdbRepository(
 
     suspend fun setLink(animeId: Long, hit: TmdbHit) {
         handler.await { tmdbQueries.upsertLink(animeId, hit.id, hit.type.path) }
+    }
+
+    // ---- next episode ----
+
+    private val netLimit = kotlinx.coroutines.sync.Semaphore(3)
+
+    /**
+     * The next unaired episode of a linked TV show, cached per show for about 12 hours (also when there is
+     * none, so finished shows aren't asked again). Null with no key, no link, a movie, or when offline and
+     * nothing is cached.
+     */
+    suspend fun nextEpisode(animeId: Long): NextEpisode? {
+        val link = link(animeId)?.takeIf { it.type == MediaType.Tv } ?: return null
+        val key = "kansho_next/${link.tmdbId}"
+        val row = handler.awaitOneOrNull { tmdbQueries.getCache(key) }
+        val fresh = row != null && System.currentTimeMillis() - row.fetched_at < NEXT_TTL_MS
+        if (!fresh) {
+            val client = client()
+            if (client != null) {
+                val result = runCatching { netLimit.withPermit { client.nextEpisode(link.tmdbId) } }
+                result.onSuccess { next ->
+                    val body = next?.encode() ?: NextEpisode.NONE
+                    handler.await { tmdbQueries.putCache(key, body, System.currentTimeMillis()) }
+                    return next
+                }
+            }
+        }
+        // Fresh, or the refresh failed: use what we have.
+        return row?.body?.let(NextEpisode::decode)
     }
 
     // ---- info API ----
@@ -164,6 +194,7 @@ class TmdbRepository(
     companion object {
         private const val SEP = '\u001F'
         private const val TTL_MS = 7L * 24 * 60 * 60 * 1000
+        private const val NEXT_TTL_MS = 12L * 60 * 60 * 1000
 
         /** Overview plus the year and top cast, since entries have no fields of their own for those. */
         fun description(d: TmdbDetails): String? {

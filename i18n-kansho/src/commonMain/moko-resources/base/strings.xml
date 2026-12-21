@@ -237,4 +237,9 @@
     <string name="row_episode">Episode %1$s</string>
     <string name="action_mark_watched_up_to_here">Mark watched up to here</string>
     <string name="move_to_kind">Move to (stays put when auto-sorting)</string>
+    <string name="next_ep_days">S%1$dE%2$d in %3$d days</string>
+    <string name="next_ep_tomorrow">S%1$dE%2$d tomorrow</string>
+    <string name="next_ep_today">New episode today</string>
+    <string name="next_ep_short">S%1$dE%2$d · %3$dd</string>
+    <string name="next_ep_short_today">New today</string>
 </resources>
