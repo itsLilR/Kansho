@@ -5,6 +5,9 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import dev.lilrajoo.kansho.tmdb.DiscoverKind
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
 import dev.lilrajoo.kansho.tmdb.DiscoverRows
+import dev.lilrajoo.kansho.tmdb.LibraryEntryInfo
+import dev.lilrajoo.kansho.tmdb.LibraryIndex
+import dev.lilrajoo.kansho.tmdb.MediaType
 import dev.lilrajoo.kansho.tmdb.TitleKey
 import dev.lilrajoo.kansho.tmdb.TmdbClient
 import dev.lilrajoo.kansho.tmdb.TmdbDetails
@@ -70,7 +73,7 @@ data class DiscoverState(
     val sections: List<Section> = emptyList(),
     val detail: TmdbHit? = null,
     val detailInfo: TmdbDetails? = null,
-    val libraryKeys: Set<String> = emptySet(),
+    val library: LibraryIndex = LibraryIndex.EMPTY,
 ) {
     val searching: Boolean get() = query.isNotBlank()
 }
@@ -83,6 +86,7 @@ class DiscoverModel(
     private val getLibrary: GetLibraryManga = Injekt.get(),
     private val networkToLocal: NetworkToLocalManga = Injekt.get(),
     private val network: eu.kanade.tachiyomi.network.NetworkHelper = Injekt.get(),
+    private val handler: tachiyomi.data.DatabaseHandler = Injekt.get(),
     private val tmdbPrefs: dev.lilrajoo.kansho.tmdb.TmdbPreferences = Injekt.get(),
 ) : StateScreenModel<DiscoverState>(DiscoverState()) {
 
@@ -91,8 +95,8 @@ class DiscoverModel(
     init {
         loadRows()
         screenModelScope.launch(Dispatchers.IO) {
-            val keys = runCatching { libraryKeys() }.getOrDefault(emptySet())
-            mutableState.update { it.copy(libraryKeys = keys) }
+            val index = runCatching { libraryIndex() }.getOrDefault(LibraryIndex.EMPTY)
+            mutableState.update { it.copy(library = index) }
         }
         screenModelScope.launch(Dispatchers.IO) {
             queryFlow.debounce(400).distinctUntilChanged().collectLatest { search(it.trim()) }
@@ -170,20 +174,34 @@ class DiscoverModel(
         queryFlow.value = title
     }
 
-    private suspend fun libraryKeys(): Set<String> =
-        getLibrary.await().map { TitleKey.normalise(it.manga.title) }.toSet()
+    /** Library entries with their TMDB link (id + type) and year, so same-named shows aren't confused. */
+    private suspend fun libraryIndex(): LibraryIndex {
+        val links = handler.awaitList { tmdbQueries.getAllLinks() }.associateBy { it.anime_id }
+        val years = handler.awaitList { tmdbQueries.getAllInfoYears() }.associate { it.anime_id to it.year?.toInt() }
+        return LibraryIndex(
+            getLibrary.await().map {
+                val link = links[it.manga.id]
+                LibraryEntryInfo(
+                    title = it.manga.title,
+                    year = years[it.manga.id],
+                    tmdbId = link?.tmdb_id,
+                    type = link?.let { l -> MediaType.entries.firstOrNull { t -> t.path == l.media_type } },
+                )
+            },
+        )
+    }
 
-    fun isInLibrary(title: String) = TitleKey.normalise(title) in state.value.libraryKeys
+    fun isInLibrary(hit: TmdbHit) = state.value.library.contains(hit)
 
     private suspend fun search(query: String) {
         if (query.isEmpty()) {
             mutableState.update { it.copy(sections = emptyList()) }
             return
         }
-        val library = withContext(Dispatchers.IO) { libraryKeys() }
+        val library = withContext(Dispatchers.IO) { runCatching { libraryIndex() }.getOrDefault(LibraryIndex.EMPTY) }
         mutableState.update {
             it.copy(
-                libraryKeys = library,
+                library = library,
                 sections = Origin.entries.map { o -> Section(o) },
             )
         }
@@ -197,7 +215,7 @@ class DiscoverModel(
         mutableState.update { s -> s.copy(sections = s.sections.map { if (it.origin == origin) transform(it) else it }) }
     }
 
-    private suspend fun searchTmdb(query: String, library: Set<String>) {
+    private suspend fun searchTmdb(query: String, library: LibraryIndex) {
         val client = client()
         val hits = if (client == null) {
             emptyList()
@@ -210,14 +228,14 @@ class DiscoverModel(
                     title = h.title,
                     year = h.year,
                     thumbnail = dev.lilrajoo.kansho.tmdb.TmdbImages.poster(h.posterPath),
-                    inLibrary = TitleKey.normalise(h.title) in library,
+                    inLibrary = library.contains(h),
                     hit = h,
                 )
             }
         setSection(Origin.Tmdb) { it.copy(items = items, loading = false) }
     }
 
-    private suspend fun searchSources(query: String, library: Set<String>) {
+    private suspend fun searchSources(query: String, library: LibraryIndex) {
         val enabledLanguages = sourcePreferences.enabledLanguages().get()
         val disabled = sourcePreferences.disabledSources().get()
         val sources = sourceManager.getVisibleCatalogueSources()
@@ -236,7 +254,7 @@ class DiscoverModel(
                             title = it.title,
                             year = null,
                             thumbnail = it.thumbnailUrl,
-                            inLibrary = it.favorite || TitleKey.normalise(it.title) in library,
+                            inLibrary = it.favorite || library.containsTitle(it.title),
                             mangaId = it.id,
                             sourceName = source.name,
                         )
