@@ -190,7 +190,9 @@ fun MangaBottomActionMenu(
                 }
                 if (onMarkPreviousAsReadClicked != null) {
                     Button(
-                        title = stringResource(AYMR.strings.action_mark_previous_as_seen),
+                        // KANSHO -->
+                        title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_mark_watched_up_to_here),
+                        // <-- KANSHO
                         icon = ImageVector.vectorResource(R.drawable.ic_done_prev_24dp),
                         toConfirm = confirm[6],
                         onLongClick = { onLongClickItem(6) },

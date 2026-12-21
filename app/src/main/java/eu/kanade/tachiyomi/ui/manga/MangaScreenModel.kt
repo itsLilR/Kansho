@@ -1542,10 +1542,13 @@ class MangaScreenModel(
 
     fun markPreviousChapterRead(pointer: Chapter) {
         val manga = successState?.manga ?: return
-        val chapters = filteredChapters.orEmpty().map { it.chapter }
+        // KANSHO -->
+        // "Mark watched up to here": the pointer and every earlier episode, ignoring list filters.
+        val chapters = allChapters.orEmpty().map { it.chapter }
         val prevChapters = if (manga.sortDescending()) chapters.asReversed() else chapters
         val pointerPos = prevChapters.indexOf(pointer)
-        if (pointerPos != -1) markChaptersRead(prevChapters.take(pointerPos), true)
+        if (pointerPos != -1) markChaptersRead(prevChapters.take(pointerPos + 1), true)
+        // <-- KANSHO
     }
 
     /**
