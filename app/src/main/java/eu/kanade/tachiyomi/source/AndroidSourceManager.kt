@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.repository.StubSourceRepository
@@ -104,7 +105,11 @@ class AndroidSourceManager(
                     }
                     // KANSHO -->
                     websites.forEach { site ->
-                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback(), dev.lilrajoo.kansho.web.WebViewRenderer) }.getOrNull()?.let { mutableMap[it.id] = it }
+                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback(), dev.lilrajoo.kansho.web.WebViewRenderer) }.getOrNull()?.let {
+                            mutableMap[it.id] = it
+                            // Remembered like an extension's, so its shows keep a name if the site goes away.
+                            registerStubSource(StubSource(id = it.id, lang = it.lang, name = it.name))
+                        }
                     }
                     // <-- KANSHO
                     sourcesMapFlow.value = mutableMap
@@ -183,6 +188,21 @@ class AndroidSourceManager(
             registerStubSource(it)
             return it
         }
+        // KANSHO -->
+        // A web site removed or re-added before its name was remembered: name it after its shows' host.
+        siteNameFromShows(id)?.let {
+            val stub = StubSource(id = id, lang = "", name = it)
+            registerStubSource(stub)
+            return stub
+        }
+        // <-- KANSHO
         return StubSource(id = id, lang = "", name = "")
     }
+
+    // KANSHO -->
+    private suspend fun siteNameFromShows(id: Long): String? = runCatching {
+        Injekt.get<tachiyomi.domain.manga.repository.MangaRepository>().getMangaBySourceId(id)
+            .firstNotNullOfOrNull { m -> m.url.toHttpUrlOrNull()?.host?.removePrefix("www.") }
+    }.getOrNull()
+    // <-- KANSHO
 }
