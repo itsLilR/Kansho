@@ -93,7 +93,7 @@ fun Screen.sourcesTab(
             }
         }.let {
             // KANSHO -->
-            // Extensions and Migrate are rarely used, so they live in the overflow menu.
+            // Extensions is rarely used, so it lives in the overflow menu. Migrate is its own Browse tab.
             if (smartSearchConfig == null) {
                 val updates by remember {
                     Injekt.get<eu.kanade.domain.source.service.SourcePreferences>().extensionUpdatesCount().changes()
@@ -103,11 +103,6 @@ fun Screen.sourcesTab(
                     AppBar.OverflowAction(
                         title = if (updates > 0) "$extLabel ($updates)" else extLabel,
                         onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen()) },
-                    ),
-                ).add(
-                    AppBar.OverflowAction(
-                        title = stringResource(MR.strings.label_migration),
-                        onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.migration.sources.MigrateSourcesScreen()) },
                     ),
                 )
             } else {

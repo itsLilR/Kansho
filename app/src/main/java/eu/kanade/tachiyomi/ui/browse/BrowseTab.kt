@@ -17,6 +17,7 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
+import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -60,9 +61,13 @@ data object BrowseTab : Tab {
         val navigator = cafe.adriel.voyager.navigator.LocalNavigator.currentOrThrow
         // <-- KANSHO
         // KANSHO -->
-        // Browse is the sources list. Extensions and Migrate moved to its overflow menu, and the Feed tab is gone
+        // Browse is Discover, the sources list and Migrate. Extensions is in the sources overflow menu, and the Feed tab is gone
         // (its code is removed). The Discover tab is added in front of this one.
-        val tabs = persistentListOf(discoverTab(), sourcesTab())
+        val tabs = persistentListOf(
+            discoverTab(),
+            sourcesTab(),
+            migrateSourceTab(),
+        )
         // <-- KANSHO
 
         val state = rememberPagerState { tabs.size }
