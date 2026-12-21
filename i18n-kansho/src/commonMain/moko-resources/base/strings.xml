@@ -242,4 +242,5 @@
     <string name="next_ep_today">New episode today</string>
     <string name="next_ep_short">S%1$dE%2$d · %3$dd</string>
     <string name="next_ep_short_today">New today</string>
+    <string name="search_from_history">From History</string>
 </resources>

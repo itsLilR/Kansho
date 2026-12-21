@@ -351,6 +351,24 @@ data object LibraryTab : Tab {
                         getItemsForCategory = { state.getItemsForCategory(it) },
                         // KANSHO -->
                         header = {
+                            // KANSHO: matching History entries sit above the results while searching
+                            if (!state.searchQuery.isNullOrBlank()) {
+                                dev.lilrajoo.kansho.library.HistorySearchSection(
+                                    query = state.searchQuery.orEmpty(),
+                                    onClick = { h ->
+                                        scope.launchIO {
+                                            val next = Injekt.get<tachiyomi.domain.history.interactor.GetNextChapters>()
+                                                .await(h.mangaId, h.chapterId, onlyUnread = false).firstOrNull()
+                                            if (next != null) {
+                                                val extPlayer = Injekt.get<PlayerPreferences>().alwaysUseExternalPlayer().get()
+                                                MainActivity.startPlayerActivity(context, next.animeId, next.id, extPlayer)
+                                            } else {
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { navigator.push(MangaScreen(h.mangaId)) }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
                             if (showContinue && state.selection.isEmpty() && state.searchQuery.isNullOrEmpty()) {
                                 dev.lilrajoo.kansho.library.ContinueWatchingRow(
                                     items = continueItems,
