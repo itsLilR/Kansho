@@ -31,6 +31,8 @@ object TmdbParser {
                 overview = item.overview?.takeIf { it.isNotBlank() },
                 posterPath = item.posterPath,
                 popularity = item.popularity,
+                genreIds = item.genreIds,
+                originalLanguage = item.originalLanguage,
             )
         }
 
@@ -53,6 +55,9 @@ object TmdbParser {
             seasons = d.seasons.map { TmdbSeason(it.seasonNumber, it.name, it.airDate, emptyList()) },
         )
     }
+
+    fun parseGenres(body: String): List<TmdbGenre> =
+        json.decodeFromString<GenreListResponse>(body).genres.map { TmdbGenre(it.id, it.name) }
 
     fun parseSeason(body: String): TmdbSeason {
         val s = json.decodeFromString<SeasonItem>(body)

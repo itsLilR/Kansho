@@ -242,4 +242,14 @@
     <string name="torrent_not_supported">Torrent links are not supported</string>
     <string name="browser_learn_sites">Learn sites while I browse</string>
     <string name="incognito_summary">Pauses watch history</string>
+    <string name="discover_kind_all">All</string>
+    <string name="discover_genre">Genre</string>
+    <string name="discover_time_today">Today</string>
+    <string name="discover_time_week">This week</string>
+    <string name="discover_time_month">This month</string>
+    <string name="discover_time_year">This year</string>
+    <string name="discover_time_all">All time</string>
+    <string name="discover_reset">Reset</string>
+    <string name="discover_done">Done</string>
+    <string name="discover_genres_unavailable">Genres could not be loaded. Check your connection.</string>
 </resources>

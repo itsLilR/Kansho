@@ -1,6 +1,7 @@
 package dev.lilrajoo.kansho.discover
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -28,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,11 +48,13 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import dev.lilrajoo.kansho.i18n.KSR
-import dev.lilrajoo.kansho.tmdb.DiscoverKind
+import dev.lilrajoo.kansho.tmdb.DiscoverPlans
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
-import dev.lilrajoo.kansho.tmdb.DiscoverRows
+import dev.lilrajoo.kansho.tmdb.FilterType
+import dev.lilrajoo.kansho.tmdb.PopularWindow
 import dev.lilrajoo.kansho.tmdb.TmdbHit
 import dev.lilrajoo.kansho.tmdb.TmdbImages
+import dev.lilrajoo.kansho.tmdb.TrendingWindow
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
@@ -93,23 +103,11 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
         }
         return
     }
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            DiscoverKind.Anime to KSR.strings.discover_kind_anime,
-            DiscoverKind.Tv to KSR.strings.discover_kind_tv,
-            DiscoverKind.Movies to KSR.strings.discover_kind_movies,
-        ).forEach { (kind, label) ->
-            FilterChip(
-                selected = state.kind == kind,
-                onClick = { model.setKind(kind) },
-                label = { Text(stringResource(label)) },
-            )
-        }
-    }
+    FilterRow(state, model)
     LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
         items(DiscoverRow.entries.toList()) { row ->
             val title = when {
-                DiscoverRows.isCinemas(state.kind, row) -> KSR.strings.discover_row_cinemas
+                DiscoverPlans.isCinemas(state.filters.type, row) -> KSR.strings.discover_row_cinemas
                 row == DiscoverRow.Trending -> KSR.strings.discover_row_trending
                 row == DiscoverRow.Popular -> KSR.strings.discover_row_popular
                 row == DiscoverRow.TopRated -> KSR.strings.discover_row_top_rated
@@ -141,6 +139,119 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
                 else -> Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(5f))
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
+    val f = state.filters
+    var typeMenu by remember { mutableStateOf(false) }
+    var trendMenu by remember { mutableStateOf(false) }
+    var popMenu by remember { mutableStateOf(false) }
+    var genreDialog by remember { mutableStateOf(false) }
+
+    @Composable
+    fun menuChip(
+        open: Boolean,
+        setOpen: (Boolean) -> Unit,
+        label: String,
+        selected: Boolean,
+        options: List<Pair<String, () -> Unit>>,
+    ) {
+        Box {
+            FilterChip(selected = selected, onClick = { setOpen(true) }, label = { Text(label) })
+            DropdownMenu(expanded = open, onDismissRequest = { setOpen(false) }) {
+                options.forEach { (text, action) ->
+                    DropdownMenuItem(text = { Text(text) }, onClick = {
+                        setOpen(false)
+                        action()
+                    })
+                }
+            }
+        }
+    }
+
+    val typeNames = listOf(
+        FilterType.All to stringResource(KSR.strings.discover_kind_all),
+        FilterType.Tv to stringResource(KSR.strings.discover_kind_tv),
+        FilterType.Movies to stringResource(KSR.strings.discover_kind_movies),
+        FilterType.Anime to stringResource(KSR.strings.discover_kind_anime),
+    )
+    val trendNames = listOf(
+        TrendingWindow.Day to stringResource(KSR.strings.discover_time_today),
+        TrendingWindow.Week to stringResource(KSR.strings.discover_time_week),
+    )
+    val popNames = listOf(
+        PopularWindow.Week to stringResource(KSR.strings.discover_time_week),
+        PopularWindow.Month to stringResource(KSR.strings.discover_time_month),
+        PopularWindow.Year to stringResource(KSR.strings.discover_time_year),
+        PopularWindow.AllTime to stringResource(KSR.strings.discover_time_all),
+    )
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        menuChip(
+            typeMenu,
+            { typeMenu = it },
+            typeNames.first { it.first == f.type }.second,
+            f.type != FilterType.All,
+            typeNames.map { (t, n) -> n to { model.setKind(t) } },
+        )
+        FilterChip(
+            selected = f.genres.isNotEmpty(),
+            onClick = { genreDialog = true },
+            label = {
+                val base = stringResource(KSR.strings.discover_genre)
+                Text(if (f.genres.isEmpty()) base else "$base · ${f.genres.size}")
+            },
+        )
+        menuChip(
+            trendMenu,
+            { trendMenu = it },
+            stringResource(KSR.strings.discover_row_trending) + " · " + trendNames.first { it.first == f.trending }.second,
+            f.trending != TrendingWindow.Week,
+            trendNames.map { (w, n) -> n to { model.setTrending(w) } },
+        )
+        menuChip(
+            popMenu,
+            { popMenu = it },
+            stringResource(KSR.strings.discover_row_popular) + " · " + popNames.first { it.first == f.popular }.second,
+            f.popular != PopularWindow.AllTime,
+            popNames.map { (w, n) -> n to { model.setPopular(w) } },
+        )
+        if (!f.isDefault) {
+            AssistChip(onClick = model::resetFilters, label = { Text(stringResource(KSR.strings.discover_reset)) })
+        }
+    }
+    if (genreDialog) {
+        AlertDialog(
+            onDismissRequest = { genreDialog = false },
+            confirmButton = {
+                TextButton(onClick = { genreDialog = false }) { Text(stringResource(KSR.strings.discover_done)) }
+            },
+            title = { Text(stringResource(KSR.strings.discover_genre)) },
+            text = {
+                val names = state.genres.names()
+                if (names.isEmpty()) {
+                    Text(stringResource(KSR.strings.discover_genres_unavailable))
+                } else {
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        names.forEach { name ->
+                            FilterChip(
+                                selected = name in f.genres,
+                                onClick = { model.toggleGenre(name) },
+                                label = { Text(name) },
+                            )
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 

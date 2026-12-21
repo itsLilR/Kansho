@@ -16,6 +16,8 @@ data class TmdbHit(
     val overview: String?,
     val posterPath: String?,
     val popularity: Double,
+    val genreIds: List<Int> = emptyList(),
+    val originalLanguage: String? = null,
 )
 
 data class TmdbEpisode(val number: Int, val name: String?, val airDate: String?)
@@ -65,6 +67,8 @@ internal data class SearchItem(
     val overview: String? = null,
     @SerialName("poster_path") val posterPath: String? = null,
     val popularity: Double = 0.0,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
+    @SerialName("original_language") val originalLanguage: String? = null,
 )
 
 @Serializable
@@ -113,4 +117,14 @@ internal data class DetailsResponse(
     @SerialName("production_countries") val productionCountries: List<Country> = emptyList(),
     val seasons: List<SeasonItem> = emptyList(),
 )
+// <-- KANSHO
+
+// KANSHO -->
+data class TmdbGenre(val id: Int, val name: String)
+
+@Serializable
+internal data class GenreItem(val id: Int, val name: String)
+
+@Serializable
+internal data class GenreListResponse(val genres: List<GenreItem> = emptyList())
 // <-- KANSHO

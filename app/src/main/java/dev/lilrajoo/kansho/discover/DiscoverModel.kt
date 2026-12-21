@@ -2,17 +2,22 @@ package dev.lilrajoo.kansho.discover
 
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import dev.lilrajoo.kansho.tmdb.DiscoverKind
+import dev.lilrajoo.kansho.tmdb.DiscoverFilters
+import dev.lilrajoo.kansho.tmdb.DiscoverPlans
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
-import dev.lilrajoo.kansho.tmdb.DiscoverRows
+import dev.lilrajoo.kansho.tmdb.FilterType
+import dev.lilrajoo.kansho.tmdb.GenreLists
 import dev.lilrajoo.kansho.tmdb.LibraryEntryInfo
 import dev.lilrajoo.kansho.tmdb.LibraryIndex
 import dev.lilrajoo.kansho.tmdb.MediaType
+import dev.lilrajoo.kansho.tmdb.PlanItem
+import dev.lilrajoo.kansho.tmdb.PopularWindow
 import dev.lilrajoo.kansho.tmdb.TitleKey
 import dev.lilrajoo.kansho.tmdb.TmdbClient
 import dev.lilrajoo.kansho.tmdb.TmdbDetails
 import dev.lilrajoo.kansho.tmdb.TmdbHit
 import dev.lilrajoo.kansho.tmdb.TmdbRepository
+import dev.lilrajoo.kansho.tmdb.TrendingWindow
 import dev.lilrajoo.kansho.websource.WebSource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -67,7 +72,8 @@ sealed interface RowState {
 
 data class DiscoverState(
     val hasKey: Boolean = true,
-    val kind: DiscoverKind = DiscoverKind.Anime,
+    val filters: DiscoverFilters = DiscoverFilters(),
+    val genres: GenreLists = GenreLists(),
     val rows: Map<DiscoverRow, RowState> = emptyMap(),
     val query: String = "",
     val sections: List<Section> = emptyList(),
@@ -93,6 +99,7 @@ class DiscoverModel(
     private val queryFlow = MutableStateFlow("")
 
     init {
+        mutableState.update { it.copy(filters = DiscoverFilters.decode(tmdbPrefs.discoverFilters().get())) }
         loadRows()
         screenModelScope.launch(Dispatchers.IO) {
             val index = runCatching { libraryIndex() }.getOrDefault(LibraryIndex.EMPTY)
@@ -115,40 +122,83 @@ class DiscoverModel(
         }
     }
 
-    fun setKind(kind: DiscoverKind) {
-        if (kind == state.value.kind) return
-        mutableState.update { it.copy(kind = kind, rows = emptyMap()) }
+    fun setKind(type: FilterType) = setFilters { it.copy(type = type) }
+
+    fun toggleGenre(name: String) = setFilters {
+        it.copy(genres = if (name in it.genres) it.genres - name else it.genres + name)
+    }
+
+    fun setTrending(window: TrendingWindow) = setFilters { it.copy(trending = window) }
+
+    fun setPopular(window: PopularWindow) = setFilters { it.copy(popular = window) }
+
+    fun resetFilters() = setFilters { DiscoverFilters() }
+
+    private fun setFilters(change: (DiscoverFilters) -> DiscoverFilters) {
+        val next = change(state.value.filters)
+        if (next == state.value.filters) return
+        tmdbPrefs.discoverFilters().set(next.encode())
+        mutableState.update { it.copy(filters = next, rows = emptyMap()) }
         loadRows()
     }
 
+    /** TV and movie genre lists, once; the client's cache keeps them for a week. */
+    private suspend fun ensureGenres() {
+        if (state.value.genres.names().isNotEmpty()) return
+        val client = tmdb.client() ?: return
+        val lists = runCatching {
+            GenreLists(client.genres(MediaType.Tv), client.genres(MediaType.Movie))
+        }.getOrNull() ?: return
+        mutableState.update { it.copy(genres = lists) }
+    }
+
     private fun loadRows() {
-        val kind = state.value.kind
         val client = client()
         mutableState.update { it.copy(hasKey = client != null) }
         if (client == null) return
+        val filters = state.value.filters
         val today = LocalDate.now()
         DiscoverRow.entries.forEach { row ->
             mutableState.update { it.copy(rows = it.rows + (row to RowState.Loading)) }
             screenModelScope.launch(Dispatchers.IO) {
-                val request = DiscoverRows.request(kind, row, today)
-                val key = request.path + request.params.toSortedMap()
-                val cached = DiscoverCache.get(key)
-                val result = if (cached != null) {
-                    RowState.Loaded(cached)
-                } else {
-                    try {
-                        RowState.Loaded(client.discover(request).also { DiscoverCache.put(key, it) })
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        RowState.Failed
-                    }
+                if (filters.genres.isNotEmpty()) ensureGenres()
+                val plan = DiscoverPlans.plan(row, filters, state.value.genres, today)
+                val result = try {
+                    RowState.Loaded(mergePlan(plan.map { fetchItem(client, it) }))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    RowState.Failed
                 }
-                // Ignore a late answer for a kind the user already left.
-                mutableState.update { if (it.kind == kind) it.copy(rows = it.rows + (row to result)) else it }
+                // Ignore a late answer for filters the user already changed.
+                mutableState.update { if (it.filters == filters) it.copy(rows = it.rows + (row to result)) else it }
             }
         }
     }
+
+    /** Pages are cached for an hour. Client-side filtering reads up to a few pages so the row isn't nearly empty. */
+    private suspend fun fetchItem(client: TmdbClient, item: PlanItem): List<TmdbHit> {
+        val maxPages = if (item.needsClientFilter) MAX_FILTER_PAGES else 1
+        val out = ArrayList<TmdbHit>()
+        for (page in 1..maxPages) {
+            val key = item.request.path + item.request.params.toSortedMap() + "#$page"
+            val raw = DiscoverCache.get(key) ?: try {
+                client.discover(item.request, page).also { DiscoverCache.put(key, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (page == 1) throw e else break
+            }
+            if (raw.isEmpty()) break
+            out += raw.filter(item::accepts)
+            if (out.size >= ROW_TARGET) break
+        }
+        return out
+    }
+
+    /** One list stays as TMDB ordered it; several (TV + movies) are interleaved by popularity. */
+    private fun mergePlan(lists: List<List<TmdbHit>>): List<TmdbHit> =
+        if (lists.size == 1) lists[0] else lists.flatten().sortedByDescending { it.popularity }.distinctBy { it.type to it.id }
 
     fun retry() = loadRows()
 
@@ -281,6 +331,9 @@ class DiscoverModel(
         setSection(Origin.Websites) { it.copy(loading = false) }
     }
 }
+
+private const val MAX_FILTER_PAGES = 4
+private const val ROW_TARGET = 20
 
 /** Rows stay for an hour so flipping tabs doesn't re-hit TMDB. */
 object DiscoverCache {

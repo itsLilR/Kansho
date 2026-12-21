@@ -92,6 +92,10 @@ class TmdbClient(
     /** Next unaired episode of a TV show. Always asks TMDB (no cache); the caller keeps its own short cache. */
     suspend fun nextEpisode(tvId: Long): NextEpisode? = NextEpisode.parse(fetch("tv/$tvId", emptyMap()))
 
+    /** Genre names and ids for TV or movies (cached by the client's cache, if it has one). */
+    suspend fun genres(type: MediaType): List<TmdbGenre> =
+        TmdbParser.parseGenres(get("genre/${type.path}/list"))
+
     suspend fun details(id: Long, type: MediaType): TmdbDetails =
         TmdbParser.parseDetails(get("${type.path}/$id", mapOf("append_to_response" to "credits")), type)
 
