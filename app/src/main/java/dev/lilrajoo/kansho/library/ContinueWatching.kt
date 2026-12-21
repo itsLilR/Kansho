@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,13 +19,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import coil3.compose.AsyncImage
 import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.manga.components.MangaCover
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +44,7 @@ import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.File
 import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 
 // KANSHO -->
@@ -51,6 +57,8 @@ data class ContinueWatchingItem(
     val episodeNumber: Double,
     /** 0f..1f; 0 for an episode that hasn't been started. */
     val progress: Float,
+    /** Resume position in ms. */
+    val positionMs: Long,
     /** When the show was last watched; used to un-hide it after the next watch. */
     val watchedAt: Long,
 )
@@ -104,6 +112,7 @@ class ContinueWatching(
                         } else {
                             0f
                         },
+                        positionMs = target.lastPageRead,
                         watchedAt = h.readAt?.time ?: 0L,
                     )
                 }
@@ -158,10 +167,25 @@ fun ContinueWatchingRow(
                             .width(104.dp)
                             .combinedClickable(onClick = { onClick(item) }, onLongClick = { menu = true }),
                     ) {
-                        MangaCover.Book(
-                            data = item.cover,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        // A still at the resume position when there is a file to take it from.
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val frame by produceState<File?>(null, item.episodeId, item.positionMs / ResumeFrameFiles.BUCKET_MS) {
+                            value = ResumeFrames.frameFor(context, item)
+                        }
+                        val shown = frame
+                        if (shown != null) {
+                            AsyncImage(
+                                model = shown,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+                            )
+                        } else {
+                            MangaCover.Book(
+                                data = item.cover,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         if (item.progress > 0f) {
                             LinearProgressIndicator(
                                 progress = { item.progress },
