@@ -23,7 +23,7 @@ class AutoCategorizer(
 ) {
     suspend fun run() {
         resortOnce()
-        val done = entries.subscribeAll().first().filterValues { it.autoDone }.keys
+        val done = entries.subscribeAll().first().filterValues { it.autoDone || it.categoryOverride != null }.keys
         val pending = getLibraryManga.await().filter { it.manga.id !in done }
         if (pending.isEmpty()) return
         val ids = ensureCategories()
@@ -49,7 +49,7 @@ class AutoCategorizer(
     private suspend fun resortOnce() {
         val flag = preferenceStore.getBoolean("kansho_four_categories_done", false)
         if (flag.get()) return
-        val done = entries.subscribeAll().first().filterValues { it.autoDone }.keys
+        val done = entries.subscribeAll().first().filterValues { it.autoDone && it.categoryOverride == null }.keys
         val library = getLibraryManga.await().filter { it.manga.id in done }
         if (library.isEmpty()) {
             flag.set(true)
@@ -74,18 +74,7 @@ class AutoCategorizer(
         flag.set(true)
     }
 
-    private suspend fun ensureCategories(): Map<ShowKind, Long> {
-        var all = getCategories.await()
-        for (kind in ShowKind.entries) {
-            if (all.none { it.name.equals(kind.categoryName, ignoreCase = true) }) {
-                createCategory.await(kind.categoryName)
-                all = getCategories.await()
-            }
-        }
-        return ShowKind.entries.mapNotNull { k ->
-            all.firstOrNull { it.name.equals(k.categoryName, ignoreCase = true) }?.let { k to it.id }
-        }.toMap()
-    }
+    private suspend fun ensureCategories() = ensureKindCategories(getCategories, createCategory)
 
     private suspend fun hints(item: LibraryManga): CategorizerHints? {
         val base = CategorizerHints(sourceGenres = item.manga.genre.orEmpty(), episodeCount = item.totalChapters)
@@ -104,5 +93,19 @@ class AutoCategorizer(
             originJapan = LibraryCategorizer.originJapan(details.originCountry),
         )
     }
+}
+
+/** Creates any missing Anime / Anime movies / TV shows / Movies category and returns their ids. */
+suspend fun ensureKindCategories(getCategories: GetCategories, createCategory: CreateCategoryWithName): Map<ShowKind, Long> {
+    var all = getCategories.await()
+    for (kind in ShowKind.entries) {
+        if (all.none { it.name.equals(kind.categoryName, ignoreCase = true) }) {
+            createCategory.await(kind.categoryName)
+            all = getCategories.await()
+        }
+    }
+    return ShowKind.entries.mapNotNull { k ->
+        all.firstOrNull { it.name.equals(k.categoryName, ignoreCase = true) }?.let { k to it.id }
+    }.toMap()
 }
 // <-- KANSHO

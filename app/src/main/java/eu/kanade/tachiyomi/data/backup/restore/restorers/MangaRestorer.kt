@@ -409,6 +409,7 @@ class MangaRestorer(
             )
             data.server?.let { kansho_entryQueries.setServer(it, animeId) }
             if (data.notify) kansho_entryQueries.setNotify(1, animeId)
+            data.categoryOverride?.let { kansho_entryQueries.setCategoryOverride(it, animeId) }
             if (data.tmdbId != null && data.tmdbType != null) {
                 tmdbQueries.upsertLink(animeId, data.tmdbId!!, data.tmdbType!!)
             }

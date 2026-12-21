@@ -125,6 +125,7 @@ class MangaBackupCreator(
             tmdbType = link?.media_type,
             server = handler.awaitOneOrNull { kansho_entryQueries.getServer(animeId) }?.server,
             notify = handler.awaitOneOrNull { kansho_entryQueries.getNotify(animeId) } == 1L,
+            categoryOverride = entry?.category_override,
             collections = collections,
             info = info?.let {
                 BackupTmdbInfo(

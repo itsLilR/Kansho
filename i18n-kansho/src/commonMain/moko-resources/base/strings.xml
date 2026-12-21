@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Kanshō-only strings. Kept out of the upstream i18n modules. -->
     <string name="theme_kansho">Kanshō</string>
@@ -236,4 +236,5 @@
     <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
     <string name="action_mark_watched_up_to_here">Mark watched up to here</string>
+    <string name="move_to_kind">Move to (stays put when auto-sorting)</string>
 </resources>

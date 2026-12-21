@@ -225,6 +225,9 @@ fun ChangeCategoryDialog(
     onDismissRequest: () -> Unit,
     onEditCategories: () -> Unit,
     onConfirm: (List<Long>, List<Long>) -> Unit,
+    // KANSHO -->
+    onMoveToKind: ((dev.lilrajoo.kansho.library.ShowKind) -> Unit)? = null,
+    // <-- KANSHO
 ) {
     if (initialSelection.isEmpty()) {
         AlertDialog(
@@ -287,6 +290,24 @@ fun ChangeCategoryDialog(
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
+                // KANSHO -->
+                if (onMoveToKind != null) {
+                    Text(
+                        text = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.move_to_kind),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    dev.lilrajoo.kansho.library.ShowKind.entries.forEach { kind ->
+                        tachiyomi.presentation.core.components.material.TextButton(
+                            onClick = {
+                                onDismissRequest()
+                                onMoveToKind(kind)
+                            },
+                        ) {
+                            Text(text = kind.categoryName)
+                        }
+                    }
+                }
+                // <-- KANSHO
                 selection.forEach { checkbox ->
                     val onChange: (CheckboxState<Category>) -> Unit = {
                         val index = selection.indexOf(it)

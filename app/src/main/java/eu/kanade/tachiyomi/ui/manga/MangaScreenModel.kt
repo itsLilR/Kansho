@@ -1540,6 +1540,14 @@ class MangaScreenModel(
         updateDownloadState(activeDownload.apply { status = Download.State.NOT_DOWNLOADED })
     }
 
+    // KANSHO -->
+    fun moveToKind(manga: Manga, kind: dev.lilrajoo.kansho.library.ShowKind) {
+        screenModelScope.launchIO {
+            Injekt.get<dev.lilrajoo.kansho.library.CategoryOverride>().move(listOf(manga.id), kind)
+        }
+    }
+    // <-- KANSHO
+
     fun markPreviousChapterRead(pointer: Chapter) {
         val manga = successState?.manga ?: return
         // KANSHO -->

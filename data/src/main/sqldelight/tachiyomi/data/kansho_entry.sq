@@ -6,21 +6,25 @@ CREATE TABLE kansho_entry(
     rating INTEGER NOT NULL DEFAULT 0,
     server TEXT,
     notify INTEGER NOT NULL DEFAULT 0,
+    category_override TEXT,
     FOREIGN KEY(anime_id) REFERENCES animes (_id)
     ON DELETE CASCADE
 );
 
 getAll:
-SELECT anime_id, auto_done, pinned, rating FROM kansho_entry;
+SELECT anime_id, auto_done, pinned, rating, category_override FROM kansho_entry;
 
 get:
-SELECT anime_id, auto_done, pinned, rating FROM kansho_entry WHERE anime_id = :animeId;
+SELECT anime_id, auto_done, pinned, rating, category_override FROM kansho_entry WHERE anime_id = :animeId;
 
 ensure:
 INSERT OR IGNORE INTO kansho_entry(anime_id) VALUES (:animeId);
 
 setAutoDone:
 UPDATE kansho_entry SET auto_done = 1 WHERE anime_id = :animeId;
+
+setCategoryOverride:
+UPDATE kansho_entry SET category_override = :kind WHERE anime_id = :animeId;
 
 setPinned:
 UPDATE kansho_entry SET pinned = :pinned WHERE anime_id = :animeId;

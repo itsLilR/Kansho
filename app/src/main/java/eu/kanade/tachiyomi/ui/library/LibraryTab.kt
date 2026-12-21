@@ -399,6 +399,12 @@ data object LibraryTab : Tab {
                         screenModel.clearSelection()
                         screenModel.setMangaCategories(dialog.manga, include, exclude)
                     },
+                    // KANSHO -->
+                    onMoveToKind = { kind ->
+                        screenModel.clearSelection()
+                        screenModel.moveToKind(dialog.manga, kind)
+                    },
+                    // <-- KANSHO
                 )
             }
             is LibraryScreenModel.Dialog.DeleteManga -> {
