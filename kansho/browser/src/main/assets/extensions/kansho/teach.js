@@ -155,7 +155,8 @@
     let next = null;
     try {
       const r = await browser.runtime.sendMessage({ type: "teach-state" });
-      next = r && r.step ? r.step : null;
+      const v = typeof r === "string" ? r : r && r.step;
+      next = v || null;
     } catch (e) { next = null; }
     if (next !== step) {
       step = next;

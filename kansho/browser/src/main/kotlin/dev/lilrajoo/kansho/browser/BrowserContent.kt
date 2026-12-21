@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -263,7 +264,7 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
                 BrowserTopBar(tabs.size, tab, addr, onTabs = { panel = Panel.Tabs }, onMenu = { menu = true })
             }
             // <-- KANSHO
-            Box {
+            Box(Modifier.fillMaxWidth().wrapContentSize(androidx.compose.ui.Alignment.TopEnd)) {
                 // KANSHO -->
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

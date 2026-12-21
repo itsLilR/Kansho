@@ -145,7 +145,8 @@ object KanshoBrowser {
                 "cloudflare" -> _cloudflare.tryEmit(json.optString("url"))
                 "cookie" -> bridgeClearance(json)
                 // KANSHO -->
-                "teach-state" -> return GeckoResult.fromValue(JSONObject().put("step", Teach.activeStepName()))
+                // A plain string: GeckoView rejects a JSONObject reply ("Invalid event data for callback").
+                "teach-state" -> return GeckoResult.fromValue(Teach.activeStepName())
                 "teach-pick" -> {
                     val step = runCatching { TeachStep.valueOf(json.optString("step").uppercase()) }.getOrNull()
                     if (step != null && json.optString("selector").isNotBlank()) {

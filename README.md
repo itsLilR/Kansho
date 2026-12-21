@@ -95,17 +95,17 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [ ] Resume-position thumbnails on Continue Watching cards
 - [ ] Player remembers audio track, subtitle language and speed per show
 - [ ] Manual "Move to Anime / TV / Movie" override that auto-categorise respects
-- [ ] Settings clean-up: hide leftover Anikku and manga-era options that do nothing in Kanshō
+- [ ] Settings clean-up: hide leftover Anikku and manga-era options and wording (e.g. "chapter downloads" in setup)
 - [ ] Remove dead code and strings from dropped features (Home, Feed, Recently added) for a smaller APK
 - [ ] One loading and empty-state style across all tabs
 
 ### 2.0.1: Fixes
-- [ ] Teach Kanshō step 1 (pick a show) on cinejoy.pk
+- [x] Teach Kanshō step 1 (pick a show) on cinejoy.pk
 - [ ] Bugs found while testing Library tabs, Updates/History, Browser, player, TMDB, profiles and backup
 
 ## 📝 Changelog
 
-- **0.16.0:** Updates and History rows share one layout (title, episode, time ago); Extensions menu shows pending updates; Discover's "In library" matches by TMDB ID; tidier Collection button on show pages
+- **0.16.0:** Updates and History rows share one layout (title, episode, time ago); Extensions menu shows pending updates; Discover's "In library" matches by TMDB ID; tidier Collection button on show pages; Teach Kanshō works again (the app's reply to the page was being dropped); browser menu opens on the right
 - **0.15.2:** Teach Kanshō: a tap on a show picks it instead of opening it, even on an icon inside the card; browser extension updates now reach installed apps
 - **0.15.1:** browser shows one small Play in Kanshō chip instead of repeated video buttons; Teach Kanshō picks up taps reliably
 - **0.15.0:** Browse redesigned: Discover (TMDB trending/popular/top rated/upcoming), one search across TMDB, sources and your sites, and a single My sources list; Updates and History swipe, with search and cleaner headers
