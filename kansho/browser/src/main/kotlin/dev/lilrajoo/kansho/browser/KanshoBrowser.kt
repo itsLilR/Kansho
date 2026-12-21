@@ -115,6 +115,7 @@ object KanshoBrowser {
         )
         geckoRuntime = rt
         AdblockManager.install(rt)
+        // ensureBuiltIn only reloads the extension when its manifest "version" changes: bump it with every JS edit.
         rt.webExtensionController.ensureBuiltIn(KANSHO_URI, KANSHO_ID).accept({ ext ->
             ext?.setMessageDelegate(messageDelegate, "kansho")
         }, { error ->

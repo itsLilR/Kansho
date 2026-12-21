@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Kanshō",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Built-in Kanshō helper: reports media streams and Cloudflare checks to the app.",
   "browser_specific_settings": { "gecko": { "id": "kansho@lilrajoo.dev" } },
   "permissions": [

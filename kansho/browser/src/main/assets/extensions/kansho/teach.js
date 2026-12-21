@@ -30,8 +30,8 @@
 
   // Climb from the tapped element to the item that repeats (>= 3 same-shaped siblings).
   function repeated(e) {
-    let cur = e;
-    for (let i = 0; i < 7 && cur && cur !== document.body; i++) {
+    let cur = e.closest("a") || e;
+    for (let i = 0; i < 10 && cur && cur !== document.body; i++) {
       const p = cur.parentElement;
       if (!p) break;
       const k = key(cur);
@@ -43,6 +43,13 @@
   }
 
   function listSelector(e) {
+    // A link whose own shape repeats across the page (poster cards) is the most reliable pick.
+    const a = e.closest("a[href]");
+    if (a && a.classList.length) {
+      const k = key(a);
+      const n = count(k);
+      if (n >= 3) return { selector: k, n };
+    }
     const r = repeated(e);
     if (!r) return { selector: path(e.closest("a") || e, 4), n: 1 };
     const candidates = [path(r.parent, 4) + " > " + r.k, path(r.parent, 7) + " > " + r.k, r.k];
@@ -122,8 +129,11 @@
 
   // While a step is active, a tap picks and never reaches the page. The listeners sit on window in the capture phase,
   // ahead of the site's own handlers, and cover pointer and mouse events too (some sites navigate on pointerup).
+  // After a pick, keep eating the rest of that tap (the click after pointerup) so the site doesn't navigate away.
   let lastPickAt = 0;
+  const justPicked = () => Date.now() - lastPickAt < 800;
   function onPick(ev) {
+    if (!step && justPicked() && !overlays.includes(ev.target)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
     if (!step || overlays.includes(ev.target) || ev.target === label) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
@@ -133,6 +143,7 @@
     pick(ev.target);
   }
   function swallow(ev) {
+    if (justPicked() && !step) { ev.stopImmediatePropagation(); return; }
     if (!step || overlays.includes(ev.target)) return;
     ev.stopImmediatePropagation();
   }
