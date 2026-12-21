@@ -239,6 +239,7 @@
     <string name="action_bookmark_episode">Bookmark episode</string>
     <string name="learned_site">Kanshō learned %1$s. Find it in Browse.</string>
     <string name="learned_undo">Undo</string>
+    <string name="torrent_not_supported">Torrent links are not supported</string>
     <string name="browser_learn_sites">Learn sites while I browse</string>
     <string name="incognito_summary">Pauses watch history</string>
 </resources>

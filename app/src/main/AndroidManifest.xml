@@ -360,11 +360,6 @@
             tools:node="merge" />
 
         <service
-            android:name=".data.torrentServer.service.TorrentServerService"
-            android:foregroundServiceType="dataSync"
-            />
-
-        <service
             android:name=".util.LocalHttpServerService"
             android:exported="false" />
 

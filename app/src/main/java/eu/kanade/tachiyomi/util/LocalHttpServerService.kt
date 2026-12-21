@@ -9,12 +9,13 @@ import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService.Companion.applicationContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.io.IOException
 
@@ -27,6 +28,9 @@ class LocalHttpServerService : Service() {
         const val ACTION_STOP = "eu.kanade.tachiyomi.ACTION_STOP_SERVER"
         fun stop() {
             try {
+                // KANSHO -->
+                val applicationContext = Injekt.get<android.app.Application>()
+                // <-- KANSHO
                 val intent =
                     Intent(applicationContext, LocalHttpServerService::class.java).apply {
                         action = ACTION_STOP

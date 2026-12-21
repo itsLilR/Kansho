@@ -12,18 +12,16 @@ import com.arthenica.ffmpegkit.Level
 import com.arthenica.ffmpegkit.LogCallback
 import com.arthenica.ffmpegkit.StatisticsCallback
 import com.hippo.unifile.UniFile
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.tachiyomi.animesource.UnmeteredSource
 import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
-import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.util.storage.DiskUtil
@@ -520,7 +518,9 @@ class Downloader(
             val videoFile = tmpDir.createFile("$filename.tmp")!!
             try {
                 if (isTor(download.video!!)) {
-                    torrentDownload(download, tmpDir, videoFile, filename)
+                    // KANSHO -->
+                    throw Exception(context.stringResource(KSR.strings.torrent_not_supported))
+                    // <-- KANSHO
                 } else {
                     ffmpegDownload(download, tmpDir, videoFile, filename)
                 }
@@ -546,34 +546,6 @@ class Downloader(
 
     private fun isTor(video: Video): Boolean {
         return (video.videoUrl.startsWith("magnet") || video.videoUrl.endsWith(".torrent"))
-    }
-
-    private suspend fun torrentDownload(
-        download: Download,
-        tmpDir: UniFile,
-        videoFile: UniFile,
-        filename: String,
-    ) {
-        val video = download.video!!
-        TorrentServerService.start()
-        // ANK -->
-        if (!TorrentServerService.setTrackersAndWait(10)) {
-            throw Exception(context.stringResource(AMR.strings.torrentserver_not_responding))
-        }
-        // ANK <--
-        val currentTorrent = TorrentServerApi.addTorrent(video.videoUrl, video.videoTitle, "", "", false)
-        var index = 0
-        if (video.videoUrl.contains("index=")) {
-            index = try {
-                video.videoUrl.substringAfter("index=")
-                    .substringBefore("&").toInt()
-            } catch (_: Exception) {
-                0
-            }
-        }
-        val torrentUrl = TorrentServerUtils.getTorrentPlayLink(currentTorrent, index)
-        video.videoUrl = torrentUrl
-        return ffmpegDownload(download, tmpDir, videoFile, filename)
     }
 
     // ffmpeg is always on safe mode

@@ -1,30 +1,19 @@
 package eu.kanade.tachiyomi.torrentutils
 
-import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
-import eu.kanade.tachiyomi.torrentutils.model.DeadTorrentException
-import eu.kanade.tachiyomi.torrentutils.model.TorrentFile
 import eu.kanade.tachiyomi.torrentutils.model.TorrentInfo
-import java.net.SocketTimeoutException
 
+// KANSHO -->
+/**
+ * Kept so extensions that still link against it load. The torrent server is no longer bundled, so
+ * torrent links are not supported.
+ */
 object TorrentUtils {
+    @Suppress("UNUSED_PARAMETER")
     fun getTorrentInfo(
         url: String,
         title: String,
     ): TorrentInfo {
-        @Suppress("SwallowedException")
-        try {
-            val torrent = TorrentServerApi.addTorrent(url, title, "", "", false)
-            return TorrentInfo(
-                torrent.title,
-                torrent.file_stats?.map { file ->
-                    TorrentFile(file.path, file.id ?: 0, file.length, torrent.hash!!, torrent.trackers ?: emptyList())
-                } ?: emptyList(),
-                torrent.hash!!,
-                torrent.torrent_size!!,
-                torrent.trackers ?: emptyList(),
-            )
-        } catch (e: SocketTimeoutException) {
-            throw DeadTorrentException()
-        }
+        throw UnsupportedOperationException("Torrent links are not supported")
     }
 }
+// <-- KANSHO

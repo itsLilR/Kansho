@@ -139,7 +139,6 @@ android {
                 "libc++_shared",
                 "libffmpegkit",
                 "libffmpegkit_abidetect",
-                "libgojni",
                 "libmpv",
                 "libplayer",
                 "libpostproc",
@@ -390,7 +389,6 @@ dependencies {
     // true type parser
     implementation(aniyomilibs.truetypeparser)
     // torrserver
-    implementation(aniyomilibs.torrentserver)
     // Cast
     implementation(aniyomilibs.bundles.cast)
     // nanohttpd server

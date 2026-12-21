@@ -67,7 +67,6 @@ dependencies {
     // SY <--
 
     implementation(libs.injekt)
-    implementation(aniyomilibs.torrentserver)
 
     // Tests
     testImplementation(libs.bundles.test)

@@ -65,7 +65,6 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
@@ -270,20 +269,6 @@ class MangaScreen(
             navigateUp = navigator::pop,
             onChapterClicked = { chapter, alt ->
                 scope.launchIO {
-                    // ANK -->
-                    // Use the already-loaded state: querying the merge references could fail for a corrupted merge
-                    if (successState.isTorrentSource()) {
-                        // ANK <--
-                        TorrentServerService.start()
-                        // ANK -->
-                        if (!TorrentServerService.setTrackersAndWait(10)) {
-                            withUIContext { context.toast(AMR.strings.torrentserver_not_responding) }
-                            // The player would wait for the server again, then fail to load a torrent link.
-                            // Only a merged entry may have this episode from a source that does not need it
-                            if (successState.mergedData == null) return@launchIO
-                        }
-                        // ANK <--
-                    }
                     val extPlayer = screenModel.alwaysUseExternalPlayer != alt
                     openEpisode(context, chapter, extPlayer)
                 }

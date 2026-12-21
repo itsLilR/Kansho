@@ -66,6 +66,7 @@ import androidx.media.AudioManagerCompat
 import animiru.feature.mpvfiles.MpvConfig
 import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.hippo.unifile.UniFile
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
@@ -76,10 +77,7 @@ import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.PlayerData
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
-import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.player.controls.PlayerControls
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
@@ -1152,36 +1150,9 @@ class PlayerActivity : BaseActivity() {
             }
         }
 
-        if (video.videoUrl.startsWith(TorrentServerUtils.hostUrl) ||
-            video.videoUrl.startsWith("magnet") ||
-            video.videoUrl.endsWith(".torrent")
-        ) {
-            // ANK -->
-            val episodeId = viewModel.currentEpisode.value?.id
-            // ANK <--
-            launchIO {
-                TorrentServerService.start()
-                // ANK -->
-                // This coroutine has no exception handler, so a failed torrent request would crash the app
-                try {
-                    if (!TorrentServerService.setTrackersAndWait(10)) {
-                        throw Exception(stringResource(AMR.strings.torrentserver_not_responding))
-                    }
-                    val url = torrentLinkHandler(video.videoUrl, video.videoTitle)
-                    withUIContext {
-                        if (isTorrentLoadCurrent(video, episodeId)) loadFile(url, video.mpvArgs)
-                    }
-                } catch (e: Exception) {
-                    withUIContext {
-                        if (isTorrentLoadCurrent(video, episodeId)) {
-                            setTorrentError(e)
-                        } else {
-                            xLogE("Failed to load an outdated torrent", e)
-                        }
-                    }
-                }
-                // ANK <--
-            }
+        // KANSHO -->
+        if (video.videoUrl.startsWith("magnet") || video.videoUrl.endsWith(".torrent")) {
+            setTorrentError(Exception(stringResource(KSR.strings.torrent_not_supported)))
         } else {
             // ANK -->
             loadFile(parseVideoUrl(video.videoUrl)!!, video.mpvArgs)
@@ -1247,44 +1218,6 @@ class PlayerActivity : BaseActivity() {
     }
     // ANK <--
 
-    // ANK -->
-    /**
-     * Adds the torrent at [videoUrl] to the torrent server and returns the link that streams it. The caller loads it
-     * on the main thread, once it has checked that the player still wants this video.
-     */
-    private fun torrentLinkHandler(
-        videoUrl: String,
-        quality: String,
-    ): String {
-        // ANK <--
-        var index = 0
-
-        // check if link is from localSource
-        if (videoUrl.startsWith("content://")) {
-            val videoInputStream = applicationContext.contentResolver.openInputStream(videoUrl.toUri())
-            val torrent = TorrentServerApi.uploadTorrent(videoInputStream!!, quality, "", "", false)
-            // ANK -->
-            return TorrentServerUtils.getTorrentPlayLink(torrent, 0)
-            // ANK <--
-        }
-
-        // check if link is from magnet, in that check if index is present
-        if (videoUrl.startsWith("magnet")) {
-            if (videoUrl.contains("index=")) {
-                index = try {
-                    videoUrl.substringAfter("index=").toInt()
-                } catch (_: NumberFormatException) {
-                    0
-                }
-            }
-        }
-
-        val currentTorrent = TorrentServerApi.addTorrent(videoUrl, quality, "", "", false)
-        // ANK -->
-        return TorrentServerUtils.getTorrentPlayLink(currentTorrent, index)
-        // ANK <--
-    }
-
     /**
      * Called from the presenter if the initial load couldn't load the videos of the episode. In
      * this case the activity is closed and a toast is shown to the user.
@@ -1299,18 +1232,7 @@ class PlayerActivity : BaseActivity() {
         finish()
     }
 
-    // ANK -->
-    /**
-     * Whether a torrent load that [setVideo] started for [video] of the episode [episodeId] still matters: the user
-     * may have left the player, or moved to another episode or video, while the torrent server was getting ready.
-     * A cleared view model has closed its mpv, even when this activity was destroyed without finishing.
-     */
-    private fun isTorrentLoadCurrent(video: Video, episodeId: Long?): Boolean =
-        !isFinishing &&
-            viewModel.viewModelScope.isActive &&
-            viewModel.currentEpisode.value?.id == episodeId &&
-            viewModel.currentVideo.value === video
-
+    // KANSHO -->
     /**
      * Shows why a torrent video could not be loaded. Nothing would end the episode's loading state then, so an
      * episode that was loading is closed like other failed episode loads.
@@ -1323,7 +1245,7 @@ class PlayerActivity : BaseActivity() {
             toast(error.message ?: error.toString())
         }
     }
-    // ANK <--
+    // <-- KANSHO
 
     private fun parseVideoUrl(videoUrl: String?): String? {
         return videoUrl?.toUri()?.resolveUri(this)

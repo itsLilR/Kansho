@@ -61,7 +61,6 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.model.Download
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
@@ -516,20 +515,6 @@ class MangaScreenModel(
                     // SY <--
                 )
             }
-
-            // --> (Torrent)
-            // ANK -->
-            // Start the server outside the state update (its lambda may be retried) and after the
-            // initial state is shown, but before fetching from a source which may depend on it
-            // Check the already-loaded merged sources instead of querying the merge references again,
-            // which could be missing for a corrupted merge. Keep in sync with State.Success.isTorrentSource()
-            if (source.isSourceForTorrents() || mergedData?.sources?.any { it.isSourceForTorrents() } == true) {
-                TorrentServerService.start()
-                // Keep fetching even if the server never answered: the source may not need it
-                TorrentServerService.setTrackersAndWait(10)
-            }
-            // ANK <--
-            // <-- (Torrent)
 
             // Start observe tracking since it only needs mangaId
             observeTrackers()
