@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
@@ -35,6 +36,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
@@ -93,9 +95,13 @@ fun Screen.sourcesTab(
             // KANSHO -->
             // Extensions and Migrate are rarely used, so they live in the overflow menu.
             if (smartSearchConfig == null) {
+                val updates by remember {
+                    Injekt.get<eu.kanade.domain.source.service.SourcePreferences>().extensionUpdatesCount().changes()
+                }.collectAsState(0)
+                val extLabel = stringResource(MR.strings.label_extensions)
                 it.add(
                     AppBar.OverflowAction(
-                        title = stringResource(MR.strings.label_extensions),
+                        title = if (updates > 0) "$extLabel ($updates)" else extLabel,
                         onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen()) },
                     ),
                 ).add(
