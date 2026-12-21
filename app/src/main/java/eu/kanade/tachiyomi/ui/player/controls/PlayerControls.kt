@@ -599,6 +599,7 @@ fun PlayerControls(
                         onPlaybackSpeedChange = {
                             viewModel.mpv.setPropertyFloat("speed", it)
                             playerPreferences.playerSpeed().set(it)
+                            viewModel.rememberSpeed(it) // KANSHO
                         },
                         onOpenSheet = viewModel::showSheet,
                     )
@@ -670,13 +671,19 @@ fun PlayerControls(
 
             speed = playbackSpeed ?: playerPreferences.playerSpeed().get(),
             speedPresets = speedPresets.map { it.toFloat() }.sorted().toPersistentList(),
-            onSpeedChange = { viewModel.mpv.setPropertyFloat("speed", it.toFixed(2)) },
+            // KANSHO -->
+            onSpeedChange = {
+                viewModel.mpv.setPropertyFloat("speed", it.toFixed(2))
+                viewModel.rememberSpeed(it.toFixed(2))
+            },
+            // <-- KANSHO
             onMakeDefaultSpeed = { playerPreferences.playerSpeed().set(it.toFixed(2)) },
             onAddSpeedPreset = { playerPreferences.speedPresets() += it.toFixed(2).toString() },
             onRemoveSpeedPreset = { playerPreferences.speedPresets() -= it.toFixed(2).toString() },
             onResetSpeedPresets = playerPreferences.speedPresets()::delete,
             onResetDefaultSpeed = {
                 viewModel.mpv.setPropertyFloat("speed", playerPreferences.playerSpeed().deleteAndGet().toFixed(2))
+                viewModel.rememberSpeed(null) // KANSHO
             },
 
             // More sheet state

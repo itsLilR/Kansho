@@ -53,6 +53,7 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory { dev.lilrajoo.kansho.tmdb.TmdbPreferences(get()) }
         addSingletonFactory { dev.lilrajoo.kansho.servers.ServerPreferences(get(), get()) }
         addSingletonFactory { dev.lilrajoo.kansho.skipintro.SkipIntroPreferences(get()) }
+        addSingletonFactory { dev.lilrajoo.kansho.player.PlayerMemoryPreferences(get()) }
         addSingletonFactory { dev.lilrajoo.kansho.sources.SourceUsage(get()) }
         // <-- KANSHO
         addSingletonFactory {
