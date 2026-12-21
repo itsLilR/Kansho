@@ -61,6 +61,13 @@ class WebSource(
 
     // KANSHO -->
     /** Fewer than this many links means the page is an empty shell its JavaScript fills in. */
+    private fun isSiteName(t: String?): Boolean {
+        if (t.isNullOrBlank()) return true
+        val n = t.lowercase().filter { it.isLetterOrDigit() }
+        val site = config.name.lowercase().substringBefore('.').filter { it.isLetterOrDigit() }
+        return site.isNotEmpty() && (n == site || (n.startsWith(site) && TitleCleaner.clean(t, config.name).isBlank()))
+    }
+
     private fun looksLikeShell(doc: org.jsoup.nodes.Document) = doc.select("a[href]").size < 8
 
     /** The page as a browser would show it: raw HTML when that has content, else rendered with JavaScript. */
@@ -180,9 +187,11 @@ class WebSource(
         val doc = loadRendered(anime.url, config.taught?.episode) // KANSHO
         val meta = PageAnalyzer.pageMeta(doc)
         return anime.copy().apply {
-            meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) } // KANSHO
-            description = meta.description
-            meta.image?.let { thumbnail_url = it }
+            // KANSHO: single-page sites keep the site's own name/image on every page; keep the card's then
+            val generic = isSiteName(meta.title)
+            if (!generic) meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) }
+            description = if (generic) anime.description else meta.description
+            if (!generic || anime.thumbnail_url.isNullOrBlank()) meta.image?.let { thumbnail_url = it }
             genre = meta.genres.takeIf { it.isNotEmpty() }?.joinToString(", ")
             status = SAnime.UNKNOWN
             fetch_type = FetchType.Episodes
@@ -198,7 +207,7 @@ class WebSource(
             return listOf(
                 SEpisode.create().apply {
                     url = anime.url
-                    name = PageAnalyzer.pageMeta(doc).title ?: anime.title
+                    name = PageAnalyzer.pageMeta(doc).title?.takeUnless { isSiteName(it) } ?: anime.title // KANSHO
                     episode_number = 1f
                 },
             )

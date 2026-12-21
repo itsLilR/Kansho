@@ -35,6 +35,16 @@ class AutoLearnerTest {
     }
 
     @Test
+    fun `two movies from a list learn the site`() {
+        val l = AutoLearner()
+        val movie = { u: String -> PageSignals(u) }
+        l.onClick(host, click("a.card", "https://site.example/movie/a"), 0)
+        assertNull(l.onPage(host, movie("https://site.example/movie/a"), 1000))
+        l.onClick(host, click("a.card", "https://site.example/movie/b"), 5000)
+        assertEquals("a.card", l.onPage(host, movie("https://site.example/movie/b"), 6000)?.show)
+    }
+
+    @Test
     fun `the same show twice does not count`() {
         val l = AutoLearner()
         repeat(2) {

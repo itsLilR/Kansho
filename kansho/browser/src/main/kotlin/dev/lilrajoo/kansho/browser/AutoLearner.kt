@@ -76,6 +76,7 @@ class AutoLearner {
             }
             page.hasPlayer -> {
                 s.pending = null
+                movieEvidence(s, click) // KANSHO: a poster that opens a movie's page is a show too
                 s.episode.getOrPut(click.selector) { Evidence() }.add(click, normalize(click.href))
                 page.videoSelector?.let { s.videoVotes.merge(it, 1, Int::plus) }
             }
@@ -83,6 +84,7 @@ class AutoLearner {
                 // Not clear yet: a stream request may still show this was an episode page.
                 s.awaitingMedia = Triple(click, page.url, now)
                 s.pending = null
+                movieEvidence(s, click) // KANSHO
             }
         }
         return result(s)
@@ -98,6 +100,14 @@ class AutoLearner {
         s.awaitingMedia = null
         s.episode.getOrPut(click.selector) { Evidence() }.add(click, normalize(click.href))
         return result(s)
+    }
+
+    /** A card from a list (not from a show's own episode list) that opened a page without episodes: a movie. */
+    private fun movieEvidence(s: Site, click: LearnClick) {
+        if (click.count < MIN_ITEMS) return
+        val from = normalize(click.fromUrl)
+        if (s.show.values.any { from in it.hrefs }) return
+        s.show.getOrPut(click.selector) { Evidence() }.add(click, normalize(click.href))
     }
 
     private fun Evidence.add(click: LearnClick, href: String) {
