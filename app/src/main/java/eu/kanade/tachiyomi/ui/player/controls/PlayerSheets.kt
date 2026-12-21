@@ -93,6 +93,8 @@ fun PlayerSheets(
     audioChannels: AudioChannels,
     sleepTimerTimeRemaining: Int,
     onStartSleepTimer: (Int) -> Unit,
+    sleepAtEnd: Boolean = false, // KANSHO
+    onSleepAtEnd: () -> Unit = {}, // KANSHO
     onStatisticsPageChange: (Int) -> Unit,
     onAudioChannelsChange: (AudioChannels) -> Unit,
     onCustomButtonClick: (CustomButton) -> Unit,
@@ -182,6 +184,8 @@ fun PlayerSheets(
                 onSelectDecoder = onUpdateDecoder,
                 remainingTime = sleepTimerTimeRemaining,
                 onStartTimer = onStartSleepTimer,
+                sleepAtEnd = sleepAtEnd, // KANSHO
+                onSleepAtEnd = onSleepAtEnd, // KANSHO
                 onStatisticsPageChange = onStatisticsPageChange,
                 onCustomButtonClick = onCustomButtonClick,
                 onCustomButtonLongClick = onCustomButtonLongClick,

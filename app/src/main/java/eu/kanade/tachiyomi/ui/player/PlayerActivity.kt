@@ -1570,6 +1570,9 @@ class PlayerActivity : BaseActivity() {
     }
 
     private fun endFile(eofReached: Boolean) {
+        // KANSHO -->
+        if (eofReached && viewModel.consumeSleepAtEnd()) return
+        // <-- KANSHO
         if (eofReached && playerPreferences.autoplayEnabled().get()) {
             viewModel.changeEpisode(previous = false, autoPlay = true)
         }

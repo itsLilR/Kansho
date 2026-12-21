@@ -81,6 +81,8 @@ fun MoreSheet(
     onSelectDecoder: (Decoder) -> Unit,
     remainingTime: Int,
     onStartTimer: (Int) -> Unit,
+    sleepAtEnd: Boolean = false, // KANSHO
+    onSleepAtEnd: () -> Unit = {}, // KANSHO
     onStatisticsPageChange: (Int) -> Unit,
     onCustomButtonClick: (CustomButton) -> Unit,
     onCustomButtonLongClick: (CustomButton) -> Unit,
@@ -127,7 +129,15 @@ fun MoreSheet(
                             Text(
                                 text =
                                 if (remainingTime == 0) {
-                                    stringResource(AYMR.strings.timer_title)
+                                    // KANSHO -->
+                                    stringResource(
+                                        if (sleepAtEnd) {
+                                            dev.lilrajoo.kansho.i18n.KSR.strings.sleep_timer_indicator_end
+                                        } else {
+                                            AYMR.strings.timer_title
+                                        },
+                                    )
+                                    // <-- KANSHO
                                 } else {
                                     stringResource(
                                         AYMR.strings.timer_remaining,
@@ -136,11 +146,16 @@ fun MoreSheet(
                                 },
                             )
                             if (isSleepTimerDialogShown) {
-                                TimePickerDialog(
-                                    remainingTime = remainingTime,
-                                    onDismissRequest = { isSleepTimerDialogShown = false },
-                                    onTimeSelect = onStartTimer,
+                                // KANSHO -->
+                                dev.lilrajoo.kansho.player.SleepTimerDialog(
+                                    remainingSeconds = remainingTime,
+                                    atEnd = sleepAtEnd,
+                                    onStartMinutes = { onStartTimer(it * 60) },
+                                    onEndOfEpisode = onSleepAtEnd,
+                                    onOff = { onStartTimer(0) },
+                                    onDismiss = { isSleepTimerDialogShown = false },
                                 )
+                                // <-- KANSHO
                             }
                         }
                     }
