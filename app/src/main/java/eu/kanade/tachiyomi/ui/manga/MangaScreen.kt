@@ -518,6 +518,9 @@ class MangaScreen(
                     onConfirm = { include, _ ->
                         screenModel.moveMangaToCategoriesAndAddToLibrary(dialog.manga, include)
                     },
+                    // KANSHO -->
+                    onMoveToKind = { kind -> screenModel.moveToKind(dialog.manga, kind) },
+                    // <-- KANSHO
                 )
             }
             is MangaScreenModel.Dialog.DeleteChapters -> {

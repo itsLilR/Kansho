@@ -1094,6 +1094,14 @@ class LibraryScreenModel(
      * @param addCategories the categories to add for all mangas.
      * @param removeCategories the categories to remove in all mangas.
      */
+    // KANSHO -->
+    fun moveToKind(manga: List<Manga>, kind: dev.lilrajoo.kansho.library.ShowKind) {
+        screenModelScope.launchIO {
+            Injekt.get<dev.lilrajoo.kansho.library.CategoryOverride>().move(manga.map { it.id }, kind)
+        }
+    }
+    // <-- KANSHO
+
     fun setMangaCategories(mangaList: List<Manga>, addCategories: List<Long>, removeCategories: List<Long>) {
         screenModelScope.launchNonCancellable {
             mangaList.forEach { manga ->

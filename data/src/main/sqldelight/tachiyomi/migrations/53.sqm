@@ -1,0 +1,4 @@
+-- KANSHO -->
+-- ShowKind name the user moved this show to by hand; auto-categorise never touches it again.
+ALTER TABLE kansho_entry ADD COLUMN category_override TEXT;
+-- <-- KANSHO

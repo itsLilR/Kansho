@@ -16,6 +16,7 @@ data class BackupKanshoEntry(
     @ProtoNumber(8) var server: String? = null,
     @ProtoNumber(7) var collections: List<String> = emptyList(),
     @ProtoNumber(9) var notify: Boolean = false,
+    @ProtoNumber(10) var categoryOverride: String? = null,
 )
 
 @Serializable
