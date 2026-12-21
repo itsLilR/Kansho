@@ -27,6 +27,8 @@ private data class StoreData(
     // KANSHO -->
     val openTabs: List<String> = emptyList(),
     val selectedTab: Int = 0,
+    val learnWhileBrowsing: Boolean = true,
+    val learnIgnored: Set<String> = emptySet(),
     // <-- KANSHO
 )
 
@@ -59,6 +61,10 @@ class BrowserStore(private val file: File) {
 
     // KANSHO -->
     val searchEngine get() = data.searchEngine
+    val learnWhileBrowsing get() = data.learnWhileBrowsing
+    val learnIgnored get() = data.learnIgnored
+    fun setLearnWhileBrowsing(on: Boolean) = update { it.copy(learnWhileBrowsing = on) }
+    fun ignoreLearning(host: String) = update { it.copy(learnIgnored = it.learnIgnored + host) }
     val desktopDefault get() = data.desktopDefault
     val closePrivateInBackground get() = data.closePrivateInBackground
     val lockPrivateTabs get() = data.lockPrivateTabs

@@ -235,4 +235,7 @@
     <string name="discover_find_on_sites">Find on my sites</string>
     <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
+    <string name="learned_site">Kanshō learned %1$s. Find it in Browse.</string>
+    <string name="learned_undo">Undo</string>
+    <string name="browser_learn_sites">Learn sites while I browse</string>
 </resources>

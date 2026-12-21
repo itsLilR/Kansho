@@ -141,6 +141,45 @@ fun installKanshoBrowserHost(context: Context) {
             )
         }
 
+        override fun siteLearned(host: String, picks: dev.lilrajoo.kansho.browser.LearnedPicks): dev.lilrajoo.kansho.browser.LearnEvent? {
+            val store = Injekt.get<WebsiteStore>()
+            val id = SiteDetector.idFor(host)
+            val existing = store.sites.value.firstOrNull { it.id == id }
+            val step = ReportStep("Learned while you browsed", true, listOfNotNull("show list", picks.episode?.let { "episode list" }, picks.video?.let { "video" }).joinToString(", "))
+            if (existing == null) {
+                val config = SiteConfig(
+                    id = id,
+                    name = host.removePrefix("www."),
+                    baseUrl = SiteDetector.originOf(picks.listUrl),
+                    listingUrl = picks.listUrl,
+                    listing = ListingSelectors(picks.show),
+                    report = DetectionReport(listOf(step)),
+                    taught = TeachSelectors(picks.show, picks.episode, picks.video),
+                )
+                store.save(config)
+                return dev.lilrajoo.kansho.browser.LearnEvent(host, config.name, true, null)
+            }
+            // A saved site keeps what it has: only the selectors it is missing are filled in.
+            val taught = existing.taught
+            val show = taught?.show ?: if (existing.listing == null) picks.show else null
+            val episode = taught?.episode ?: picks.episode
+            val video = taught?.video ?: picks.video
+            if (show == taught?.show && episode == taught?.episode && video == taught?.video) return null
+            store.save(
+                existing.copy(
+                    listing = existing.listing ?: show?.let { ListingSelectors(it) },
+                    taught = TeachSelectors(show ?: taught?.show, episode, video),
+                    report = DetectionReport(existing.report.steps + step),
+                ),
+            )
+            return dev.lilrajoo.kansho.browser.LearnEvent(host, existing.name, false, existing)
+        }
+
+        override fun undoLearned(event: dev.lilrajoo.kansho.browser.LearnEvent) {
+            val store = Injekt.get<WebsiteStore>()
+            (event.previous as? SiteConfig)?.let { store.save(it) } ?: store.remove(SiteDetector.idFor(event.host))
+        }
+
         override fun teachDone(startUrl: String, picks: TeachPicks) {
             val store = Injekt.get<WebsiteStore>()
             val host = startUrl.toUri().host.orEmpty()

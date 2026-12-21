@@ -24,6 +24,11 @@ data class CapturedMedia(val url: String, val page: String, val headers: Map<Str
 data class EpisodeProgress(val text: String, val continueLabel: String?, val nextUrl: String?)
 // <-- KANSHO
 
+// KANSHO -->
+/** A site that was learned while browsing. [isNew] is false when only missing selectors of a saved site were filled in. */
+data class LearnEvent(val host: String, val name: String, val isNew: Boolean, val previous: Any?)
+// <-- KANSHO
+
 /** Where the app plugs into the browser. Set once by the app. */
 interface KanshoBrowserHost {
     /** "Play in Kanshō": hand a captured stream, with the headers it needs, to the player. */
@@ -46,6 +51,15 @@ interface KanshoBrowserHost {
 
     /** Watch progress for the library show whose page this is, or null if the page isn't a library show. */
     suspend fun episodeProgress(url: String): EpisodeProgress?
+
+    /**
+     * Learning while browsing found a site's selectors. Saves a new site (or fills in a saved site's missing selectors).
+     * Returns what happened, or null when nothing changed.
+     */
+    fun siteLearned(host: String, picks: LearnedPicks): LearnEvent?
+
+    /** The user undid a learned site: put back what was there before (null = nothing, so remove it). */
+    fun undoLearned(event: LearnEvent)
 
     /** Asks for the device lock (biometric or credential); true when it was passed or none is set up. */
     suspend fun authenticate(activity: android.app.Activity, title: String): Boolean
@@ -70,6 +84,27 @@ object KanshoBrowser {
     private val _media = MutableStateFlow<List<CapturedMedia>>(emptyList())
     val media: StateFlow<List<CapturedMedia>> = _media.asStateFlow()
 
+    // KANSHO -->
+    val learner = AutoLearner()
+    private val _learned = MutableSharedFlow<LearnEvent>(extraBufferCapacity = 4)
+
+    /** Sites learned while browsing, for the "Kanshō learned …" snackbar. */
+    val learned: SharedFlow<LearnEvent> = _learned.asSharedFlow()
+
+    fun undoLearned(event: LearnEvent) {
+        learner.ignore(event.host)
+        store.ignoreLearning(event.host)
+        host?.undoLearned(event)
+    }
+
+    private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.").orEmpty()
+
+    private fun learn(host: String, picks: LearnedPicks?) {
+        if (picks == null || host.isBlank()) return
+        this.host?.siteLearned(host, picks)?.takeIf { it.isNew }?.let { _learned.tryEmit(it) }
+    }
+    // <-- KANSHO
+
     private val _cloudflare = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** The URL of every Cloudflare challenge the browser met. The user completes it in the page. */
@@ -80,6 +115,7 @@ object KanshoBrowser {
         geckoRuntime?.let { return it }
         appContext = context.applicationContext
         store = BrowserStore(appContext)
+        store.learnIgnored.forEach(learner::ignore) // KANSHO
         // KANSHO -->
         clearance = ClearanceStore(appContext)
         ClearanceUserAgents.provider = { host -> clearance.userAgentFor(host) }
@@ -141,12 +177,36 @@ object KanshoBrowser {
                     }.orEmpty()
                     val item = CapturedMedia(json.optString("url"), json.optString("page"), headers)
                     _media.value = (_media.value.filterNot { it.url == item.url } + item).takeLast(50)
+                    // KANSHO -->
+                    if (store.learnWhileBrowsing) {
+                        val h = hostOf(item.page)
+                        learn(h, learner.onMedia(h, item.page, System.currentTimeMillis()))
+                    }
+                    // <-- KANSHO
                 }
                 "cloudflare" -> _cloudflare.tryEmit(json.optString("url"))
                 "cookie" -> bridgeClearance(json)
                 // KANSHO -->
                 // A plain string: GeckoView rejects a JSONObject reply ("Invalid event data for callback").
                 "teach-state" -> return GeckoResult.fromValue(Teach.activeStepName())
+                "learn-state" -> return GeckoResult.fromValue(if (store.learnWhileBrowsing) "1" else "0")
+                "learn-click" -> if (store.learnWhileBrowsing) {
+                    val h = hostOf(json.optString("from"))
+                    learner.onClick(h, LearnClick(json.optString("selector"), json.optInt("count"), json.optString("href"), json.optString("from")), System.currentTimeMillis())
+                }
+                "learn-page" -> if (store.learnWhileBrowsing) {
+                    val url = json.optString("url")
+                    val h = hostOf(url)
+                    val signals = PageSignals(
+                        url,
+                        json.optInt("episodeLinks"),
+                        json.optString("episodeSelector").ifBlank { null },
+                        json.optInt("episodeSelectorCount"),
+                        json.optBoolean("hasPlayer"),
+                        json.optString("videoSelector").ifBlank { null },
+                    )
+                    learn(h, learner.onPage(h, signals, System.currentTimeMillis()))
+                }
                 "teach-pick" -> {
                     val step = runCatching { TeachStep.valueOf(json.optString("step").uppercase()) }.getOrNull()
                     if (step != null && json.optString("selector").isNotBlank()) {
