@@ -235,4 +235,12 @@
     <string name="discover_find_on_sites">Find on my sites</string>
     <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_end_of_episode">End of episode</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_close">Close</string>
+    <string name="sleep_timer_indicator">Sleep in %1$s</string>
+    <string name="sleep_timer_indicator_end">Sleep after this episode</string>
+    <string name="sleep_timer_ended_end">Sleep timer: episode finished</string>
 </resources>

@@ -443,11 +443,34 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANK <--
     }
 
+    // KANSHO -->
+    private val _sleepAtEnd = MutableStateFlow(false)
+    val sleepAtEnd = _sleepAtEnd.asStateFlow()
+
+    /** Stop (instead of starting the next episode) once the current one finishes. */
+    fun sleepAtEndOfEpisode() {
+        startTimer(0)
+        _sleepAtEnd.value = true
+    }
+
+    /** True once, when the episode ended while "end of episode" was armed: the caller must not autoplay. */
+    fun consumeSleepAtEnd(): Boolean {
+        if (!_sleepAtEnd.value) return false
+        _sleepAtEnd.value = false
+        mpv.setPropertyBoolean("pause", true)
+        viewModelScope.launch { eventChannel.send(Event.ShowToast(KSR.strings.sleep_timer_ended_end)) }
+        return true
+    }
+    // <-- KANSHO
+
     /**
      * Starts a sleep timer/cancels the current timer if [seconds] is less than 1.
      */
     fun startTimer(seconds: Int) {
         timerJob?.cancel()
+        // KANSHO -->
+        _sleepAtEnd.value = false
+        // <-- KANSHO
         _remainingTime.value = seconds
         if (seconds < 1) return
         timerJob = viewModelScope.launch {

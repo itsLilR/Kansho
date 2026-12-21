@@ -183,6 +183,12 @@ fun PlayerControls(
         interactionSource = interactionSource,
     )
     DoubleTapToSeekOvals(doubleTapSeekAmount, seekText, interactionSource)
+    // KANSHO -->
+    dev.lilrajoo.kansho.player.SleepTimerIndicator(
+        remainingSeconds = viewModel.remainingTime.collectAsState().value,
+        atEnd = viewModel.sleepAtEnd.collectAsState().value,
+    )
+    // <-- KANSHO
     CompositionLocalProvider(
         LocalRippleConfiguration provides playerRippleConfiguration,
         LocalPlayerButtonsClickEvent provides { resetControls = !resetControls },
@@ -613,6 +619,7 @@ fun PlayerControls(
         val expandedState by viewModel.hosterExpandedList.collectAsState()
         val selectedHosterVideoIndex by viewModel.selectedHosterVideoIndex.collectAsState()
         val sleepTimerTimeRemaining by viewModel.remainingTime.collectAsState()
+        val sleepAtEnd by viewModel.sleepAtEnd.collectAsState() // KANSHO
         val speedPresets by playerPreferences.speedPresets().collectAsState()
 
         val showSubtitles by subtitlePreferences.screenshotSubtitles().collectAsState()
@@ -684,6 +691,8 @@ fun PlayerControls(
             audioChannels = audioChannels,
             sleepTimerTimeRemaining = sleepTimerTimeRemaining,
             onStartSleepTimer = viewModel::startTimer,
+            sleepAtEnd = sleepAtEnd, // KANSHO
+            onSleepAtEnd = viewModel::sleepAtEndOfEpisode, // KANSHO
             onStatisticsPageChange = { page ->
                 if ((page == 0) xor
                     (statisticsPage == 0)
