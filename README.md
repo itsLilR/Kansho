@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-0.16.2-blue)
+![Status](https://img.shields.io/badge/version-1.7.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -83,21 +83,21 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [x] Continue Watching row at the top of Library: shows you're partway through, with progress; one tap resumes
 - [x] New-episode alerts per show: a bell on each show's page, so only the ones you pick notify you
 - [x] Skip intro for any show: mark the opening once, then a Skip button appears for every episode (AniSkip still used for anime)
-- [ ] Next-episode countdown on library cards, e.g. "S2E5 in 3 days", from TMDB air dates
-- [ ] Mark watched up to here: long-press an episode to mark it and everything before it
-- [ ] One search across Library and History
-- [ ] Sleep timer in the player: after this episode, 30 or 60 minutes
+- [x] Next-episode countdown on library cards, e.g. "S2E5 in 3 days", from TMDB air dates
+- [x] Mark watched up to here: long-press an episode to mark it and everything before it
+- [x] One search across Library and History
+- [x] Sleep timer in the player: after this episode, 30 or 60 minutes
 
 ### 2.0.1: Improvements
 - [x] Automatic backups keep the last 5 and Settings shows when the last one ran
 - [x] Faster in-app updates through Android's own installer
 - [ ] Polish from the phone test pass: layout, wording and anything that feels off
-- [ ] Resume-position thumbnails on Continue Watching cards
-- [ ] Player remembers audio track, subtitle language and speed per show
-- [ ] Manual "Move to Anime / TV / Movie" override that auto-categorise respects
-- [ ] Settings clean-up: hide leftover Anikku and manga-era options and wording (e.g. "chapter downloads" in setup)
+- [x] Resume-position thumbnails on Continue Watching cards
+- [x] Player remembers audio track, subtitle language and speed per show
+- [x] Manual "Move to Anime / TV / Movie" override that auto-categorise respects
+- [x] Settings clean-up: hide leftover Anikku and manga-era options and wording (e.g. "chapter downloads" in setup)
 - [ ] Remove dead code and strings from dropped features (Home, Feed, Recently added) for a smaller APK
-- [ ] One loading and empty-state style across all tabs
+- [x] One loading and empty-state style across all tabs
 
 ### 2.0.1: Fixes
 - [x] Teach Kanshō step 1 (pick a show) on a taught site
@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.7.0:** next-episode countdown, mark watched up to here, Library search includes History, sleep timer, per-show audio/subtitle/speed memory, manual Anime/TV/Movie override, resume frames for downloads, cleaner empty states, settings clean-up
 - **0.16.2:** websites that build their pages with JavaScript now load in Browse, Popular, search and episodes; TMDB posters when a site's own images don't load; pin button beside each source
 - **0.16.1:** rounder corners on menus, popups, dialogs, cards and chips
 - **0.16.0:** Updates and History rows share one layout (title, episode, time ago); Extensions menu shows pending updates; Discover's "In library" matches by TMDB ID; tidier Collection button on show pages; Teach Kanshō works again (the app's reply to the page was being dropped); browser menu opens on the right
