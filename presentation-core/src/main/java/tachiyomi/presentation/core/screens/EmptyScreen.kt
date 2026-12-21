@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.paddingFromBaseline
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +31,6 @@ import tachiyomi.presentation.core.components.ActionButton
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
-import kotlin.random.Random
 
 data class EmptyScreenAction(
     val stringRes: StringResource,
@@ -39,6 +42,9 @@ data class EmptyScreenAction(
 fun EmptyScreen(
     stringRes: StringResource,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    icon: ImageVector = Icons.Outlined.Inbox,
+    // <-- KANSHO
     actions: ImmutableList<EmptyScreenAction>? = null,
     // KMK -->
     help: @Composable (() -> Unit)? = null,
@@ -47,6 +53,9 @@ fun EmptyScreen(
     EmptyScreen(
         message = stringResource(stringRes),
         modifier = modifier,
+        // KANSHO -->
+        icon = icon,
+        // <-- KANSHO
         actions = actions,
         // KMK -->
         help = help,
@@ -58,12 +67,16 @@ fun EmptyScreen(
 fun EmptyScreen(
     message: String,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    icon: ImageVector = Icons.Outlined.Inbox,
+    // <-- KANSHO
     actions: ImmutableList<EmptyScreenAction>? = null,
     // KMK -->
     help: @Composable (() -> Unit)? = null,
     // KMK <--
 ) {
-    val face = remember { getRandomErrorFace() }
+    // KANSHO -->
+    // One empty state everywhere: icon, one line, optional actions.
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -72,20 +85,21 @@ fun EmptyScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(
-                text = face,
-                modifier = Modifier.secondaryItemAlpha(),
-                style = MaterialTheme.typography.displayMedium,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        )
+        // <-- KANSHO
 
         Text(
             text = message,
-            modifier = Modifier
-                .paddingFromBaseline(top = 24.dp)
-                .secondaryItemAlpha(),
-            style = MaterialTheme.typography.bodyMedium,
+            // KANSHO -->
+            modifier = Modifier.padding(top = 12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
+            // <-- KANSHO
             textAlign = TextAlign.Center,
         )
 
@@ -110,23 +124,4 @@ fun EmptyScreen(
             }
         }
     }
-}
-
-private val ErrorFaces = listOf(
-    "(･o･;)",
-    "Σ(ಠ_ಠ)",
-    "ಥ_ಥ",
-    "(˘･_･˘)",
-    "(；￣Д￣)",
-    "(･Д･。",
-    "(╬ಠ益ಠ)",
-    "(╥﹏╥)",
-    "(⋟﹏⋞)",
-    "Ò︵Ó",
-    " ˙ᯅ˙)",
-    "(¬_¬)",
-)
-
-private fun getRandomErrorFace(): String {
-    return ErrorFaces[Random.nextInt(ErrorFaces.size)]
 }
