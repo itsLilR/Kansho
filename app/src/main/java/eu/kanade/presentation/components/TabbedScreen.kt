@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.zIndex
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.browse.BulkFavoriteScreenModel
-import eu.kanade.tachiyomi.ui.browse.feed.FeedScreenModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -42,7 +41,6 @@ fun TabbedScreen(
     onChangeSearchQuery: (String?) -> Unit = {},
     // KMK -->
     // KANSHO -->
-    feedScreenModel: FeedScreenModel? = null,
     bulkFavoriteScreenModel: BulkFavoriteScreenModel? = null,
     // <-- KANSHO
     // KMK <--
@@ -52,7 +50,6 @@ fun TabbedScreen(
 
     // KMK -->
     // KANSHO -->
-    val feedState = feedScreenModel?.state?.collectAsState()?.value
     val bulkFavoriteState = bulkFavoriteScreenModel?.state?.collectAsState()?.value
     // <-- KANSHO
     // KMK <--
@@ -68,20 +65,8 @@ fun TabbedScreen(
                     isRunning = bulkFavoriteState.isRunning,
                     onClickClearSelection = bulkFavoriteScreenModel::toggleSelectionMode,
                     onChangeCategoryClick = bulkFavoriteScreenModel::addFavorite,
-                    onSelectAll = {
-                        feedState?.items?.let { result ->
-                            result.mapNotNull { it.results }
-                                .flatten()
-                                .forEach { bulkFavoriteScreenModel.select(it) }
-                        }
-                    },
-                    onReverseSelection = {
-                        feedState?.items?.let { result ->
-                            result.mapNotNull { it.results }
-                                .flatten()
-                                .let { bulkFavoriteScreenModel.reverseSelection(it) }
-                        }
-                    },
+                    onSelectAll = {},
+                    onReverseSelection = {},
                 )
             } else {
                 // KMK <--

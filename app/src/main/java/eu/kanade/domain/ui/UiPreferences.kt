@@ -54,10 +54,6 @@ class UiPreferences(
 
     fun expandFilters() = preferenceStore.getBoolean("eh_expand_filters", false)
 
-    fun hideFeedTab() = preferenceStore.getBoolean("hide_latest_tab", false)
-
-    fun feedTabInFront() = preferenceStore.getBoolean("latest_tab_position", false)
-
     // KMK -->
     fun expandRelatedMangas() = preferenceStore.getBoolean("expand_related_animes", true)
 

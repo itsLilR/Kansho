@@ -21,7 +21,6 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.getPopularManga
 import eu.kanade.tachiyomi.source.getSearchManga
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.ui.browse.feed.MaxFeedItems
 import exh.source.LOCAL_SOURCE_PACKAGE
 import exh.util.nullIfBlank
 import kotlinx.collections.immutable.ImmutableList
@@ -163,7 +162,7 @@ open class SourceFeedScreenModel(
     }
 
     private suspend fun hasTooManyFeeds(): Boolean {
-        return countFeedSavedSearchBySourceId.await(source.id) > MaxFeedItems
+        return countFeedSavedSearchBySourceId.await(source.id) > MAX_FEED_ITEMS
     }
 
     fun createFeed(savedSearchId: Long) {
@@ -453,3 +452,7 @@ data class SourceFeedState(
     val isLoading
         get() = items.isEmpty()
 }
+
+// KANSHO -->
+const val MAX_FEED_ITEMS = 20
+// <-- KANSHO

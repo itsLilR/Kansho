@@ -100,3 +100,7 @@ fun SourceFeedOrderScreen(
         }
     }
 }
+
+// KANSHO -->
+internal val FeedSavedSearch.key inline get() = "feed-$id"
+// <-- KANSHO
