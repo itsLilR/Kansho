@@ -67,11 +67,9 @@ class KanshoRoadmapScreen : Screen() {
         ) { contentPadding ->
             val current = sections
             if (current == null) {
-                // centered loading indicator
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.padding(contentPadding).fillMaxSize(),
-                    contentAlignment = androidx.compose.ui.Alignment.Center,
-                ) { CircularProgressIndicator() }
+                // KANSHO -->
+                tachiyomi.presentation.core.screens.LoadingScreen(Modifier.padding(contentPadding))
+                // <-- KANSHO
                 return@Scaffold
             }
             Column(
