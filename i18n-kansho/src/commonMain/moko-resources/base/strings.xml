@@ -235,4 +235,6 @@
     <string name="discover_find_on_sites">Find on my sites</string>
     <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
+    <string name="onboarding_storage_info">Select a folder where %1$s will store episode downloads, backups, and more.\n\nA dedicated folder is recommended.\n\nSelected folder: %2$s</string>
+    <string name="action_bookmark_episode">Bookmark episode</string>
 </resources>
