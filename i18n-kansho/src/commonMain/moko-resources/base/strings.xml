@@ -11,6 +11,7 @@
     <string name="profile_switching_note">The app restarts to open the other profile.</string>
     <string name="collections">Collections</string>
     <string name="add_to_collection">Add to collection</string>
+    <string name="collection_short">Collection</string>
     <string name="new_collection">New collection</string>
     <string name="collection_name">Collection name</string>
     <string name="filter_loved">Loved</string>

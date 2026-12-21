@@ -1,12 +1,15 @@
 package dev.lilrajoo.kansho.library
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.tmdb.TmdbRepository
@@ -56,7 +60,7 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
     }
 
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AssistChip(
@@ -68,7 +72,7 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
                     2 -> KSR.strings.rating_love
                     else -> KSR.strings.action_rate
                 }
-                Text(stringResource(label) + (shownRating?.let { "  ★ %.1f".format(it) } ?: ""))
+                Text(stringResource(label) + (shownRating?.let { "  ★ %.1f".format(it) } ?: ""), maxLines = 1)
             },
             leadingIcon = {
                 Icon(
@@ -85,7 +89,7 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
         val bell by remember(animeId) { repo.subscribeNotify(animeId) }.collectAsState(false)
         AssistChip(
             onClick = { scope.launch { repo.setNotify(animeId, !bell) } },
-            label = { Text(stringResource(if (bell) KSR.strings.alerts_on else KSR.strings.alerts_off)) },
+            label = { Text(stringResource(if (bell) KSR.strings.alerts_on else KSR.strings.alerts_off), maxLines = 1) },
             leadingIcon = {
                 Icon(if (bell) Icons.Filled.Notifications else Icons.Outlined.NotificationsNone, null)
             },
@@ -93,7 +97,8 @@ fun RatingRow(animeId: Long, modifier: Modifier = Modifier) {
         // <-- KANSHO
         AssistChip(
             onClick = { showCollections = true },
-            label = { Text(stringResource(KSR.strings.add_to_collection)) },
+            label = { Text(stringResource(KSR.strings.collection_short), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Outlined.LibraryAdd, null) },
         )
         if (showCollections) {
             CollectionDialog(animeId) { showCollections = false }
