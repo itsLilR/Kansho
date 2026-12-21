@@ -133,7 +133,8 @@ fun Screen.sourcesTab(
                     val screen = when {
                         // Search selected source for entries to merge or for the recommending entry
                         smartSearchConfig != null -> SmartSearchScreen(source.id, smartSearchConfig)
-                        listing == Listing.Popular && screenModel.useNewSourceNavigation -> SourceFeedScreen(source.id)
+                        // KANSHO: added sites open straight to their grid; the feed fetched every row at once and was slow
+                        listing == Listing.Popular && screenModel.useNewSourceNavigation && site == null -> SourceFeedScreen(source.id)
                         else -> BrowseSourceScreen(source.id, listing.query)
                     }
                     navigator.push(screen)

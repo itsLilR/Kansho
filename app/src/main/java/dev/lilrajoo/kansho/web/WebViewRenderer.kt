@@ -30,6 +30,7 @@ object WebViewRenderer : PageRenderer {
     private const val CACHE_MS = 2 * 60 * 1000L
     private const val TIMEOUT_MS = 25_000L
     private const val POLLS = 30
+    private const val LATE_POLLS = 6
 
     override suspend fun render(url: String, waitFor: String?): String? = lock.withLock {
         val key = "$url|$waitFor"
@@ -59,10 +60,14 @@ object WebViewRenderer : PageRenderer {
 
         val sel = waitFor?.let { JSONObject.quote(it) } ?: "null"
         // Content is there when the taught selector matches, or (untaught) when the page has a real number of links.
-        val probe = """
+        fun probe(late: Boolean) = """
             (function(){
-              var s = $sel, ok = false;
-              try { ok = s ? document.querySelectorAll(s).length > 0 : document.querySelectorAll('a[href]').length >= 8; } catch (e) {}
+              var s = $sel, late = ${if (late) "true" else "false"}, ok = false;
+              try {
+                var links = document.querySelectorAll('a[href]').length >= 8;
+                // A taught selector the page no longer has: settle for a page with real content after a few seconds.
+                ok = s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links;
+              } catch (e) {}
               window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
               return ok ? document.documentElement.outerHTML : null;
             })()
@@ -71,7 +76,7 @@ object WebViewRenderer : PageRenderer {
         var started = false
         fun poll() {
             if (done) return
-            view.evaluateJavascript(probe) { v ->
+            view.evaluateJavascript(probe(polls >= LATE_POLLS)) { v ->
                 val html = decode(v)
                 when {
                     html != null -> finish(html)

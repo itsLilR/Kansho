@@ -38,12 +38,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.QuerySanitizer.sanitize
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.source.interactor.CountFeedSavedSearchBySourceId
@@ -243,17 +245,27 @@ open class SourceFeedScreenModel(
                             }
                         }.mangas
                     } catch (e: Exception) {
+                        // KANSHO -->
+                        logcat(LogPriority.ERROR, e) { "Feed row ${sourceFeed.id} of ${source.name} failed" }
+                        // <-- KANSHO
                         emptyList()
                     }
 
-                    val titles = withIOContext {
-                        page.map { it.toDomainManga(source.id) }
-                            .distinctBy { it.url }
-                            .let { networkToLocalManga(it) }
-                            // KMK -->
-                            .filter { !hideInLibraryFeedItems || !it.favorite }
-                        // KMK <--
+                    // KANSHO: a failed save must not leave the row spinning -->
+                    val titles = try {
+                        withIOContext {
+                            page.map { it.toDomainManga(source.id) }
+                                .distinctBy { it.url }
+                                .let { networkToLocalManga(it) }
+                                // KMK -->
+                                .filter { !hideInLibraryFeedItems || !it.favorite }
+                            // KMK <--
+                        }
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Feed row ${sourceFeed.id} of ${source.name}: saving failed" }
+                        emptyList()
                     }
+                    // <-- KANSHO
 
                     mutableState.update { state ->
                         state.copy(

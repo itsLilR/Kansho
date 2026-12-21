@@ -111,6 +111,8 @@ class WebSource(
         val next = PageAnalyzer.nextPageUrl(doc) ?: ListPaging.nextUrl(doc, url, page) // KANSHO
         if (next != null && next != url) nextPages["$key#${page + 1}"] = next
         var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
+        // KANSHO: the site changed its layout since it was taught: find the list again rather than show nothing
+        if (cards.isEmpty() && config.listing != null) cards = PageAnalyzer.parseListing(doc, PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
         if (kind != null) cards = cards.filter { ShowKind.of(it.url) == kind } // KANSHO
         // KANSHO -->
