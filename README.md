@@ -100,7 +100,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 - [ ] One loading and empty-state style across all tabs
 
 ### 2.0.1: Fixes
-- [x] Teach Kanshō step 1 (pick a show) on cinejoy.pk
+- [x] Teach Kanshō step 1 (pick a show) on a taught site
 - [ ] Bugs found while testing Library tabs, Updates/History, Browser, player, TMDB, profiles and backup
 
 ## 📝 Changelog
