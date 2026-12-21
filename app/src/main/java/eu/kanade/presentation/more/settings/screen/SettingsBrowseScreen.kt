@@ -15,7 +15,6 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionReposScreen
-import eu.kanade.tachiyomi.ui.category.sources.SourceCategoryScreen
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.collections.immutable.persistentListOf
 import mihon.domain.extensionrepo.interactor.GetExtensionRepoCount
@@ -84,21 +83,7 @@ object SettingsBrowseScreen : SearchableSettings {
                         enabled = sourcePreferences.relatedMangas().get(),
                     ),
                     // KMK <--
-                    kotlin.run {
-                        val count by sourcePreferences.sourcesTabCategories().collectAsState()
-                        Preference.PreferenceItem.TextPreference(
-                            title = stringResource(MR.strings.action_edit_categories),
-                            subtitle = pluralStringResource(MR.plurals.num_categories, count.size, count.size),
-                            onClick = {
-                                navigator.push(SourceCategoryScreen())
-                            },
-                        )
-                    },
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.sourcesTabCategoriesFilter(),
-                        title = stringResource(SYMR.strings.pref_source_source_filtering),
-                        subtitle = stringResource(SYMR.strings.pref_source_source_filtering_summery),
-                    ),
+                    // KANSHO: "My sources" is one flat list, so source categories and category filtering did nothing.
                     Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.useNewSourceNavigation(),
                         title = stringResource(SYMR.strings.pref_source_navigation),

@@ -251,4 +251,6 @@
     <string name="sleep_timer_indicator">Sleep in %1$s</string>
     <string name="sleep_timer_indicator_end">Sleep after this episode</string>
     <string name="sleep_timer_ended_end">Sleep timer: episode finished</string>
+    <string name="onboarding_storage_info">Select a folder where %1$s will store episode downloads, backups, and more.\n\nA dedicated folder is recommended.\n\nSelected folder: %2$s</string>
+    <string name="action_bookmark_episode">Bookmark episode</string>
 </resources>

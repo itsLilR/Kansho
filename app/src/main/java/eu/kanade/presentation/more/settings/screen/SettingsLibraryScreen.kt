@@ -287,7 +287,7 @@ object SettingsLibraryScreen : SearchableSettings {
                         LibraryPreferences.ChapterSwipeAction.Disabled to
                             stringResource(MR.strings.disabled),
                         LibraryPreferences.ChapterSwipeAction.ToggleBookmark to
-                            stringResource(MR.strings.action_bookmark),
+                            stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_bookmark_episode), // KANSHO
                         // AY -->
                         LibraryPreferences.ChapterSwipeAction.ToggleFillermark to stringResource(
                             AMR.strings.action_fillermark_episode,
@@ -306,7 +306,7 @@ object SettingsLibraryScreen : SearchableSettings {
                         LibraryPreferences.ChapterSwipeAction.Disabled to
                             stringResource(MR.strings.disabled),
                         LibraryPreferences.ChapterSwipeAction.ToggleBookmark to
-                            stringResource(MR.strings.action_bookmark),
+                            stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.action_bookmark_episode), // KANSHO
                         // AY -->
                         LibraryPreferences.ChapterSwipeAction.ToggleFillermark to stringResource(
                             AMR.strings.action_fillermark_episode,
