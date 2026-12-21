@@ -95,5 +95,11 @@ class DiscoverFiltersTest {
 
     private fun hit(id: Long, type: MediaType, g: List<Int>, lang: String? = null) =
         TmdbHit(id, type, "t$id", null, null, null, null, 0.0, g, lang)
+
+    @Test fun `trending this month uses popular releases of the last 30 days`() {
+        val r = plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Movies, trending = TrendingWindow.Month)).single().request
+        r.path shouldBe "discover/movie"
+        r.params["sort_by"] shouldBe "popularity.desc"
+        r.params.containsKey("primary_release_date.gte") shouldBe true
+    }
 }
-// <-- KANSHO

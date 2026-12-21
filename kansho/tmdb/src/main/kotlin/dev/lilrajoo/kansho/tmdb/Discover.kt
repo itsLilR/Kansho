@@ -7,7 +7,16 @@ enum class FilterType { All, Tv, Movies, Anime }
 
 enum class DiscoverRow { Trending, Popular, TopRated, Airing, Upcoming }
 
-enum class TrendingWindow(val path: String) { Day("day"), Week("week") }
+/**
+ * TMDB only trends by day or week; month and year fall back to the most popular releases of that span
+ * ([popular] is the matching Popular window).
+ */
+enum class TrendingWindow(val path: String?, val popular: PopularWindow? = null) {
+    Day("day"),
+    Week("week"),
+    Month(null, PopularWindow.Month),
+    Year(null, PopularWindow.Year),
+}
 
 /** How far back "Popular" looks, by release / first-air date. */
 enum class PopularWindow(val days: Long?) { Week(7), Month(30), Year(365), AllTime(null) }
@@ -84,7 +93,13 @@ data class PlanItem(
 object DiscoverPlans {
     private const val ANIMATION = 16
 
-    fun plan(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> = when (f.type) {
+    fun plan(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> {
+        val span = f.trending.popular
+        if (row == DiscoverRow.Trending && span != null) return plan(DiscoverRow.Popular, f.copy(popular = span), genres, today)
+        return planFor(row, f, genres, today)
+    }
+
+    private fun planFor(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> = when (f.type) {
         FilterType.Anime -> listOf(anime(row, f, genres, today))
         FilterType.Tv -> listOfNotNull(forType(row, MediaType.Tv, f, genres, today))
         FilterType.Movies -> listOfNotNull(forType(row, MediaType.Movie, f, genres, today))

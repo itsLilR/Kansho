@@ -181,6 +181,8 @@ private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
     val trendNames = listOf(
         TrendingWindow.Day to stringResource(KSR.strings.discover_time_today),
         TrendingWindow.Week to stringResource(KSR.strings.discover_time_week),
+        TrendingWindow.Month to stringResource(KSR.strings.discover_time_month),
+        TrendingWindow.Year to stringResource(KSR.strings.discover_time_year),
     )
     val popNames = listOf(
         PopularWindow.Week to stringResource(KSR.strings.discover_time_week),
