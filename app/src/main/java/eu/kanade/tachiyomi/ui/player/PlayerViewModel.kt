@@ -32,6 +32,8 @@ import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.PlayerMemory
+import dev.lilrajoo.kansho.player.PlayerMemoryPreferences
 import dev.lilrajoo.kansho.skipintro.IntroTimes
 import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
 import dev.lilrajoo.kansho.skipintro.SkipKind
@@ -668,14 +670,20 @@ class PlayerViewModel @JvmOverloads constructor(
         val seriesLang = currentAnime.value?.id?.let { id ->
             runBlocking { runCatching { getSeriesLanguage.await(id) }.getOrNull() }
         }
+        val memory = currentAnime.value?.id?.let { playerMemory.get(it) } ?: PlayerMemory()
+        memory.speed?.let { mpv.setPropertyFloat("speed", it) }
         // <-- KANSHO
-        val preferredSubtitle = trackSelect.getPreferredTrackIndex(
-            tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
-            subtitle = true,
-            // KANSHO -->
-            seriesLang = seriesLang?.sub,
-            // <-- KANSHO
-        )
+        val preferredSubtitle = if (memory.subOff) {
+            null
+        } else {
+            trackSelect.getPreferredTrackIndex(
+                tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
+                subtitle = true,
+                // KANSHO -->
+                seriesLang = memory.sub ?: seriesLang?.sub,
+                // <-- KANSHO
+            )
+        }
         if (preferredSubtitle == null) {
             hasLoadedSubs.update { _ -> true }
         } else {
@@ -686,7 +694,7 @@ class PlayerViewModel @JvmOverloads constructor(
             tracks = embeddedAudio.map { VideoTrack.Internal(it) } + externalAudio,
             subtitle = false,
             // KANSHO -->
-            seriesLang = seriesLang?.audio,
+            seriesLang = memory.audio ?: seriesLang?.audio,
             // <-- KANSHO
         )
         if (preferredAudio == null) {
@@ -734,7 +742,16 @@ class PlayerViewModel @JvmOverloads constructor(
     fun userSelectSub(track: VideoTrack) {
         selectSub(track)
         val animeId = currentAnime.value?.id ?: return
+        val loaded = track is VideoTrack.Internal || (track is VideoTrack.External && track.id != null)
+        if (loaded) {
+            val off = mpv.getPropertyInt("sid") == null
+            playerMemory.update(animeId) { it.copy(subOff = off) }
+            if (off) return
+        } else {
+            playerMemory.update(animeId) { it.copy(subOff = false) }
+        }
         val lang = rememberableLanguage(track.lang) ?: return
+        playerMemory.update(animeId) { it.copy(sub = lang) }
         viewModelScope.launchIO { setSeriesLanguage.sub(animeId, lang) }
     }
 
@@ -743,7 +760,14 @@ class PlayerViewModel @JvmOverloads constructor(
         selectAudio(track)
         val animeId = currentAnime.value?.id ?: return
         val lang = rememberableLanguage(track.lang) ?: return
+        playerMemory.update(animeId) { it.copy(audio = lang) }
         viewModelScope.launchIO { setSeriesLanguage.audio(animeId, lang) }
+    }
+
+    /** Remember this speed for the show (null forgets it). */
+    fun rememberSpeed(speed: Float?) {
+        val animeId = currentAnime.value?.id ?: return
+        playerMemory.update(animeId) { it.copy(speed = speed) }
     }
     // <-- KANSHO
 
@@ -2675,6 +2699,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     // KANSHO -->
     private val skipIntroPrefs: SkipIntroPreferences = Injekt.get()
+    private val playerMemory: PlayerMemoryPreferences = Injekt.get()
     private var aniSkipApplied = false
     private val autoSkipped = mutableSetOf<SkipKind>()
 
