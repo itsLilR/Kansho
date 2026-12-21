@@ -30,6 +30,8 @@ class WebSource(
     // KANSHO -->
     private val fallback: ListFallback? = null,
     private val renderer: PageRenderer? = null,
+    /** Called with the updated config when the TV / movie lists of an older saved site were found. */
+    private val onConfigUpdated: ((SiteConfig) -> Unit)? = null,
     // <-- KANSHO
 ) : AnimeHttpSource() {
 
@@ -80,10 +82,33 @@ class WebSource(
     }
     // <-- KANSHO
 
+    // KANSHO -->
+    @Volatile private var kinds: KindLists? = if (config.kindsChecked) KindLists(config.tvUrl, config.movieUrl) else null
+
+    /** The site's full list page for [kind]. Sites saved before these existed are looked at once, on first use. */
+    private suspend fun kindListUrl(kind: ShowKind): String? {
+        val k = kinds ?: detectKinds().also { kinds = it }
+        return if (kind == ShowKind.Tv) k.tv else k.movie
+    }
+
+    private suspend fun detectKinds(): KindLists {
+        val found = suspendCatching {
+            val home = loadRendered(config.listingUrl, config.taught?.show)
+            val raw = SectionFinder.findKinds(home, baseUrl)
+            suspend fun ok(u: String?): String? = u?.takeIf {
+                suspendCatching { PageAnalyzer.parseListing(loadRendered(it, config.taught?.show), config.listing).size >= 3 }.getOrDefault(false)
+            }
+            KindLists(ok(raw.tv), ok(raw.movie))
+        }.getOrNull() ?: return KindLists() // couldn't load: don't remember it, try again next time
+        onConfigUpdated?.invoke(config.copy(tvUrl = found.tv, movieUrl = found.movie, kindsChecked = true))
+        return found
+    }
+    // <-- KANSHO
+
     private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null, kind: ShowKind? = null): AnimesPage {
         val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
         val doc = loadRendered(url, config.taught?.show) // KANSHO
-        val next = PageAnalyzer.nextPageUrl(doc)
+        val next = PageAnalyzer.nextPageUrl(doc) ?: ListPaging.nextUrl(doc, url, page) // KANSHO
         if (next != null && next != url) nextPages["$key#${page + 1}"] = next
         var cards = PageAnalyzer.parseListing(doc, config.listing ?: PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
@@ -120,6 +145,10 @@ class WebSource(
         // KANSHO -->
         if (query.isBlank()) {
             (filters.firstOrNull { it is KindFilter } as? KindFilter)?.kind()?.let { kind ->
+                // KANSHO -->
+                // The site's own full list for this kind, paged; else the shared list filtered by address.
+                kindListUrl(kind)?.let { return listingPage("kindlist:$kind", page, it) }
+                // <-- KANSHO
                 return listingPage("kind:$kind", page, config.popularUrl ?: config.listingUrl, kind = kind)
             }
             val choice = (filters.firstOrNull { it is BrowseFilter } as? BrowseFilter)?.selected()

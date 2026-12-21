@@ -37,6 +37,11 @@ data class SiteConfig(
     val popularUrl: String? = null,
     val latestUrl: String? = null,
     val trendingUrl: String? = null,
+    /** Full list pages for TV shows and for movies. Null = none found. */
+    val tvUrl: String? = null,
+    val movieUrl: String? = null,
+    /** False for sites saved before these lists existed: they are looked for on the next listing load. */
+    val kindsChecked: Boolean = false,
     // <-- KANSHO
 ) {
     /** Automatic: the real site when no list of shows could be read (detection partial or JS-rendered). */

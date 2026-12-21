@@ -105,7 +105,7 @@ class AndroidSourceManager(
                     }
                     // KANSHO -->
                     websites.forEach { site ->
-                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback(), dev.lilrajoo.kansho.web.WebViewRenderer) }.getOrNull()?.let {
+                        runCatching { WebSource(site, network.client, dev.lilrajoo.kansho.tmdb.TmdbListFallback(), dev.lilrajoo.kansho.web.WebViewRenderer, onConfigUpdated = { cfg -> runCatching { Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().save(cfg) } }) }.getOrNull()?.let {
                             mutableMap[it.id] = it
                             // Remembered like an extension's, so its shows keep a name if the site goes away.
                             registerStubSource(StubSource(id = it.id, lang = it.lang, name = it.name))

@@ -106,6 +106,9 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         val popularUrl = verified("Popular page", found.popular)
         val latestUrl = verified("Latest page", found.latest)
         val trendingUrl = verified("Trending page", found.trending)
+        val kinds = SectionFinder.findKinds(doc, base)
+        val tvUrl = verified("TV shows page", kinds.tv)
+        val movieUrl = verified("Movies page", kinds.movie)
         // <-- KANSHO
 
         // One sample title page, politely after a pause.
@@ -148,6 +151,9 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
                 popularUrl = popularUrl,
                 latestUrl = latestUrl,
                 trendingUrl = trendingUrl,
+                tvUrl = tvUrl,
+                movieUrl = movieUrl,
+                kindsChecked = true,
                 // <-- KANSHO
             ),
         )

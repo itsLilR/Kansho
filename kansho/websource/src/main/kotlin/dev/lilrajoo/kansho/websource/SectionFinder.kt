@@ -7,6 +7,9 @@ import java.net.URI
 /** A site's own "popular" / "latest" / "trending" pages, as absolute URLs. Null where the site has none. */
 data class SiteSections(val popular: String? = null, val latest: String? = null, val trending: String? = null)
 
+/** Full list pages for TV shows and movies, as absolute URLs. */
+data class KindLists(val tv: String? = null, val movie: String? = null)
+
 /** Finds a site's own popular/latest/trending pages from its links (nav menus, footers) by URL pattern and link text. */
 object SectionFinder {
     private val trending = Regex("""(?i)(^|[^a-z])(trending|trend|hot|buzzing)([^a-z]|$)""")
@@ -38,6 +41,32 @@ object SectionFinder {
         val p = pick(popular)?.takeIf { it != t }
         val l = pick(latest)?.takeIf { it != t && it != p }
         return SiteSections(popular = p, latest = l, trending = t)
+    }
+
+    private val tvPath = Regex("""(?i)^(/[^/]+)?/(tv|tv-?shows?|tv-?series|series|shows)/?(\?.*)?$""")
+    private val moviePath = Regex("""(?i)^(/[^/]+)?/(movies?|films?)/?(\?.*)?$""")
+    private val tvText = Regex("""(?i)^(tv|tv[ -]?shows?|tv[ -]?series|series|shows)$""")
+    private val movieText = Regex("""(?i)^(movies?|films?)$""")
+
+    /** The site's full TV and movie list pages, from its nav links. */
+    fun findKinds(doc: Document, baseUrl: String? = null): KindLists {
+        val origin = (baseUrl ?: doc.location()).let { hostOf(it) }
+        val links = doc.select("a[href]").mapNotNull { a ->
+            val href = a.absUrl("href").substringBefore('#')
+            if (!href.startsWith("http") || (origin != null && hostOf(href) != origin)) return@mapNotNull null
+            val path = runCatching { URI(href).let { it.path.orEmpty() + (it.query?.let { q -> "?$q" } ?: "") } }.getOrNull()
+                ?: return@mapNotNull null
+            if (path.length <= 1) return@mapNotNull null
+            Triple(href, path, a.text().trim())
+        }
+        fun pick(pathRx: Regex, textRx: Regex): String? {
+            fun best(match: (Triple<String, String, String>) -> Boolean) = links.filter(match).minByOrNull { it.second.length }?.first
+            return best { pathRx.matches(it.second) }
+                ?: best { textRx.matches(it.third) && it.second.trim('/').count { c -> c == '/' } <= 1 }
+        }
+        val tv = pick(tvPath, tvText)
+        val movie = pick(moviePath, movieText)?.takeIf { it != tv }
+        return KindLists(tv, movie)
     }
 
     private fun hostOf(url: String) = runCatching { URI(url).host?.removePrefix("www.") }.getOrNull()
