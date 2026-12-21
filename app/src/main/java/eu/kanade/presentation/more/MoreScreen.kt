@@ -104,7 +104,7 @@ fun MoreScreen(
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.pref_incognito_mode),
-                    subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
+                    subtitle = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.incognito_summary), // KANSHO
                     // KMK -->
                     icon = rememberAnimatedVectorPainter(
                         AnimatedImageVector.animatedVectorResource(R.drawable.anim_incognito),
