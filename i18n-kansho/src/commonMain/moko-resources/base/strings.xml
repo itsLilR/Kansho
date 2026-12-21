@@ -5,7 +5,6 @@
     <string name="theme_routines">Routines</string>
     <string name="profile_switch">Switch profile (separate library and progress)</string>
     <string name="profile_new">New profile</string>
-    <string name="profile_name">Name</string>
     <string name="profile_edit">Edit</string>
     <string name="profile_delete">Delete</string>
     <string name="profile_switching_note">The app restarts to open the other profile.</string>
@@ -13,7 +12,6 @@
     <string name="add_to_collection">Add to collection</string>
     <string name="collection_short">Collection</string>
     <string name="new_collection">New collection</string>
-    <string name="collection_name">Collection name</string>
     <string name="filter_loved">Loved</string>
     <string name="sort_user_rating">My rating</string>
     <string name="pref_items_per_row_group">Items per row</string>
@@ -43,13 +41,10 @@
     <string name="website_open_browser">Open in browser</string>
     <string name="website_report">Detection report</string>
     <string name="website_remove">Remove website</string>
-    <string name="website_save">Add</string>
     <string name="teach_started">Couldn\'t read this site automatically. Follow the steps at the top to show Kanshō where things are.</string>
     <string name="label_browser">Browser</string>
     <string name="website_view_live">Switch to live view</string>
     <string name="website_view_list">Switch to list view</string>
-    <string name="website_view_now_live">Live view: shows the real site in the browser.</string>
-    <string name="website_view_now_list">List view: Kanshō\'s own list of shows.</string>
     <string name="website_teach">Teach Kanshō</string>
     <string name="teach_saved">Saved what you taught Kanshō for %1$s. Browse it under Websites.</string>
     <string name="library_save_no_page">Open a web page first.</string>
@@ -61,9 +56,6 @@
     <!-- KANSHO end -->
     <!-- KANSHO migration confirm-each -->
     <string name="migration_confirm_match">Confirm this match</string>
-    <string name="migration_confirmed">Confirmed</string>
-    <string name="migration_unconfirmed_note">%1$d not confirmed yet and will be left untouched. Confirm each match from its menu first.</string>
-    <string name="migration_none_confirmed">Confirm at least one match from its menu before migrating.</string>
     <!-- TMDB -->
     <string name="tmdb_header">TMDB metadata</string>
     <string name="tmdb_key">TMDB API key or read token</string>
@@ -88,7 +80,6 @@
     <string name="tmdb_always_use_summary">Title, poster, description and genres come from TMDB. Unlink restores the website\'s.</string>
     <string name="widget_new_episode">Ep %1$s new</string>
     <string name="widget_updates_count">%1$d with new episodes</string>
-    <string name="widget_refresh">Refresh</string>
     <string name="widget_nothing_new">Nothing new yet</string>
     <string name="server_switched">Switched to %1$s</string>
     <string name="server_order">Video server order</string>
@@ -120,9 +111,6 @@
     <string name="browser_add_to_library">Add to library</string>
     <string name="browser_private_tabs_are_locked">Private tabs are locked</string>
     <string name="browser_unlock">Unlock</string>
-    <string name="browser_tap_one_show_in_the_list_of_shows">Tap one show in the list of shows</string>
-    <string name="browser_open_a_show_then_tap_one_episode_in_its">Open a show, then tap one episode in its episode list</string>
-    <string name="browser_open_an_episode_then_tap_the_video_playe">Open an episode, then tap the video player</string>
     <string name="browser_resume_picking">Resume picking</string>
     <string name="browser_browse_pause_picking">Browse (pause picking)</string>
     <string name="browser_skip">Skip</string>
@@ -155,7 +143,6 @@
     <string name="browser_always_for_this_site">Always for this site</string>
     <string name="browser_dismiss">Dismiss</string>
     <string name="browser_this_site_is_showing_a_cloudflare_check">This site is showing a Cloudflare check. Complete it in the page below; Kanshō will reuse the result.</string>
-    <string name="browser_video_found_on_this_page">Video found on this page</string>
     <string name="browser_other_player">Other player</string>
     <string name="browser_clear">Clear</string>
     <string name="browser_close">Close</string>
@@ -170,9 +157,7 @@
     <string name="browser_tabs_count">%1$d tabs</string>
     <string name="browser_popup_blocked">Pop-up blocked on %1$s</string>
     <string name="browser_teach_step">Teach Kanshō · step %1$d of 3</string>
-    <string name="browser_play_in">Play in Kanshō: %1$s</string>
     <string name="browser_got_it">Got it: %1$d matched</string>
-    <string name="browser_taps_passed">Taps are passed to the page. Resume when you\'re on the right page.</string>
     <string name="last_auto_backup_date">Last automatic backup: %1$s</string>
     <string name="last_auto_backup_never">Last automatic backup: never</string>
     <string name="pref_notify_for">Notify for</string>
@@ -233,7 +218,6 @@
     <string name="discover_no_results">Nothing found</string>
     <string name="discover_in_library">In library</string>
     <string name="discover_find_on_sites">Find on my sites</string>
-    <string name="discover_also_in">Also in %1$s</string>
     <string name="row_episode">Episode %1$s</string>
     <string name="action_mark_watched_up_to_here">Mark watched up to here</string>
     <string name="move_to_kind">Move to (stays put when auto-sorting)</string>
