@@ -367,6 +367,9 @@ fun BrowserContent(onExit: () -> Unit, startUrl: String? = null, teach: Boolean 
             }
             // KANSHO -->
             if (tab != null && panel == Panel.None) MediaChip(tab, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            // KANSHO -->
+            LearnedSnackbar(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+            // <-- KANSHO
             // <-- KANSHO
             when (panel) {
                 // KANSHO -->
@@ -838,6 +841,16 @@ private fun BrowserSettingsDialog(
                         store.setLockPrivateTabs(it)
                     })
                 }
+                // KANSHO -->
+                var learn by remember { mutableStateOf(store.learnWhileBrowsing) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(KSR.strings.browser_learn_sites), Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = learn, onCheckedChange = {
+                        learn = it
+                        store.setLearnWhileBrowsing(it)
+                    })
+                }
+                // <-- KANSHO
                 var closePrivate by remember { mutableStateOf(store.closePrivateInBackground) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(stringResource(KSR.strings.browser_close_private_tabs_when_the_app_goes_to), Modifier.weight(1f))
@@ -1021,3 +1034,23 @@ private fun SiteSettingsDialog(tab: BrowserTab, onDismiss: () -> Unit) {
         },
     )
 }
+
+// KANSHO -->
+/** "Kanshō learned <site>. Find it in Browse." with an Undo, shown when learning while browsing saved a new site. */
+@Composable
+private fun LearnedSnackbar(modifier: Modifier = Modifier) {
+    val host = remember { androidx.compose.material3.SnackbarHostState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        KanshoBrowser.learned.collect { event ->
+            val result = host.showSnackbar(
+                message = context.getString(KSR.strings.learned_site.resourceId, event.name),
+                actionLabel = context.getString(KSR.strings.learned_undo.resourceId),
+                duration = androidx.compose.material3.SnackbarDuration.Long,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) KanshoBrowser.undoLearned(event)
+        }
+    }
+    androidx.compose.material3.SnackbarHost(host, modifier)
+}
+// <-- KANSHO

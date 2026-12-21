@@ -170,4 +170,54 @@
   setInterval(poll, 500);
   window.addEventListener("pageshow", poll);
   document.addEventListener("visibilitychange", poll);
+
+  // ---- Learn while browsing: passive. Nothing here captures, swallows or cancels a tap. ----
+  // The app decides whether learning is on (never in private tabs, switchable in the browser settings).
+  let learnOn = false;
+  const incognito = !!(browser.extension && browser.extension.inIncognitoContext);
+  async function learnState() {
+    try { learnOn = !incognito && (await browser.runtime.sendMessage({ type: "learn-state" })) === "1"; } catch (e) { learnOn = false; }
+  }
+  learnState();
+  setInterval(learnState, 5000);
+
+  // A click on a link: remember which repeated card it was and where it leads. The next page reports what it is.
+  window.addEventListener("click", (ev) => {
+    if (!learnOn || step || !ev.target || !ev.target.closest) return;
+    const a = ev.target.closest("a[href]");
+    if (!a || !/^https?:/i.test(a.href)) return;
+    const r = listSelector(ev.target);
+    if (!r.selector) return;
+    browser.runtime.sendMessage({ type: "learn-click", selector: r.selector, count: r.n, href: a.href, from: location.href }).catch(() => {});
+  }, true);
+
+  const EP_RE = /(\bep(isode)?\.?\s*-?\d+|\bs\d{1,2}\s*e\d{1,3}|\b\d{1,2}x\d{1,3}\b|episode-\d+|\/ep-?\d+)/i;
+  function pageSignals() {
+    const eps = Array.from(document.querySelectorAll("a[href]")).filter((a) => /^https?:/i.test(a.href) && (EP_RE.test(a.textContent || "") || EP_RE.test(a.getAttribute("href") || "")));
+    let episodeSelector = null, episodeSelectorCount = 0;
+    if (eps.length >= 3) { const r = listSelector(eps[0]); if (r.n >= 3) { episodeSelector = r.selector; episodeSelectorCount = r.n; } }
+    let player = null;
+    for (const el of document.querySelectorAll("video, iframe")) {
+      const b = el.getBoundingClientRect();
+      if (b.width >= 200 && b.height >= 110) { player = el; break; }
+    }
+    return {
+      type: "learn-page", url: location.href, episodeLinks: eps.length, episodeSelector, episodeSelectorCount,
+      hasPlayer: !!player, videoSelector: player ? path(player, 3) : null,
+    };
+  }
+  let lastSig = "";
+  function report() {
+    if (!learnOn || step) return;
+    const sig = pageSignals();
+    const key = location.href + "|" + sig.episodeLinks + "|" + sig.hasPlayer;
+    if (key === lastSig) return;
+    lastSig = key;
+    browser.runtime.sendMessage(sig).catch(() => {});
+  }
+  // After load, and again a bit later for pages that build their lists with script.
+  let lastUrl = "";
+  function schedule() { setTimeout(report, 1500); setTimeout(report, 4500); }
+  window.addEventListener("load", schedule);
+  setInterval(() => { if (location.href !== lastUrl) { lastUrl = location.href; lastSig = ""; if (document.readyState === "complete") schedule(); } }, 1000);
 })();

@@ -253,4 +253,7 @@
     <string name="sleep_timer_ended_end">Sleep timer: episode finished</string>
     <string name="onboarding_storage_info">Select a folder where %1$s will store episode downloads, backups, and more.\n\nA dedicated folder is recommended.\n\nSelected folder: %2$s</string>
     <string name="action_bookmark_episode">Bookmark episode</string>
+    <string name="learned_site">Kanshō learned %1$s. Find it in Browse.</string>
+    <string name="learned_undo">Undo</string>
+    <string name="browser_learn_sites">Learn sites while I browse</string>
 </resources>
