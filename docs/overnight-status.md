@@ -12,3 +12,8 @@
 - Latest release is 0.12.0 (v0.12.0); working tree clean.
 - Only unchecked README roadmap item: "Test everything on the phone, then release 2.0.1". Needs the user's phone testing, so no 2.0.1 release was made.
 - Next: user tests 0.12.0 on the phone and reports issues; then release 2.0.1.
+
+## Run 2026-12-21 (later scheduled check)
+- No linked sessions running; every claude/* branch is fully merged into `kansho`. Nothing to merge or release.
+- Latest release is 0.15.1. Remaining unchecked roadmap items need the phone test pass (2.0.1 waits on that).
+- Next: user tests 0.15.1 on the phone and reports issues.
