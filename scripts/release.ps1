@@ -1,4 +1,4 @@
-# Kansho release build: builds the release APK and signs it with the key in ~/.kansho.
+# Kansho release build: runs every module's unit tests, builds the release APK and signs it with the key in ~/.kansho.
 # Usage: .\scripts\release.ps1
 # Output: dist\Kansho-<version>-arm64-v8a.apk
 $ErrorActionPreference = 'Stop'
@@ -16,9 +16,9 @@ Push-Location $root
 try {
     # Gradle prints warnings on stderr; don't treat them as failures (exit code decides).
     $ErrorActionPreference = 'Continue'
-    & .\gradlew.bat assembleRelease --console=plain
+    & .\gradlew.bat testReleaseUnitTest assembleRelease --console=plain
     $ErrorActionPreference = 'Stop'
-    if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Gradle build or unit tests failed.' }
 
     $version = (Select-String -Path app\build.gradle.kts -Pattern 'versionName = "(.+)"').Matches[0].Groups[1].Value
     $unsigned = Get-ChildItem app\build\outputs\apk\release -Filter '*arm64-v8a*.apk' | Select-Object -First 1

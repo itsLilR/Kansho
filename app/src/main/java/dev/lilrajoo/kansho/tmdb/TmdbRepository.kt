@@ -15,13 +15,18 @@ import tachiyomi.domain.manga.model.Manga
 // KANSHO -->
 class TmdbPreferences(private val store: PreferenceStore) {
     /** The user's own TMDB v3 API key or v4 read token. Empty means the feature is off. */
-    fun apiKey(): Preference<String> = store.getString("kansho_tmdb_key", "")
+    fun apiKey(): Preference<String> = store.getString(Preference.privateKey(LEGACY_KEY), "")
 
     /** Last chosen Discover filters (type, genres, time windows), encoded by DiscoverFilters. Part of backups. */
     fun discoverFilters(): Preference<String> = store.getString("kansho_discover_filters", "")
 
     /** Replace the entry's own title, poster, description and genres with TMDB's once matched. */
     fun alwaysUse(): Preference<Boolean> = store.getBoolean("kansho_tmdb_always_use", true)
+
+    companion object {
+        /** Where versions up to 1.7.7-test5 saved the API key, which put it in every backup. */
+        const val LEGACY_KEY = "kansho_tmdb_key"
+    }
 }
 
 data class TmdbLink(val tmdbId: Long, val type: MediaType)

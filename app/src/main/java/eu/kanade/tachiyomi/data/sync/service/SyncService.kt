@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.withPrivateDiscordAccounts
+import eu.kanade.tachiyomi.data.backup.models.withPrivateTmdbKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
@@ -57,8 +58,11 @@ abstract class SyncService(
                 // The merged list is uploaded again, so the tokens must not stay there under the old key
                 remoteSyncData.backup?.backupPreferences?.withPrivateDiscordAccounts(
                     keepLegacy = syncPreferences.getSyncSettings().privateSettings,
-                ),
-                // ANK <--
+                )
+                    // ANK <--
+                    // KANSHO -->
+                    ?.withPrivateTmdbKey(keepLegacy = syncPreferences.getSyncSettings().privateSettings),
+                // <-- KANSHO
             )
         val mergedSourcePreferencesList = mergeSourcePreferencesLists(
             localSyncData.backup?.backupSourcePreferences,

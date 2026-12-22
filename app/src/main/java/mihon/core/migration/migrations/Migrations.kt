@@ -20,4 +20,7 @@ val migrations: List<Migration>
         // AM -->
         SubtitleAssEnumMigration(),
         // <-- AM
+        // KANSHO -->
+        TmdbPrivateKeyMigration(),
+        // <-- KANSHO
     )

@@ -12,7 +12,10 @@ class LibraryFlagsTest {
     @Test
     fun `Check the amount of flags`() {
         LibraryDisplayMode.values.size shouldBe 5
-        LibrarySort.types.size shouldBe 12
+        // KANSHO -->
+        // Upstream's 12 plus "My rating"
+        LibrarySort.types.size shouldBe 13
+        // <-- KANSHO
         LibrarySort.directions.size shouldBe 2
     }
 
