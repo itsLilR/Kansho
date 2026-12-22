@@ -32,3 +32,8 @@
 - No linked sessions running; no claude/* branch has unmerged commits. Nothing to merge.
 - Latest release is 1.7.6. Local `kansho` holds 2 unpushed commits from the main session (full TV/movie list pages; "WIP 1.7.7-test"). The WIP is not a finished release, so I did not build or publish it.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-22 (second scheduled check)
+- The main Kanshō session and kansho-tmdb are actively working; the main checkout has uncommitted Discover/Browse edits from the main session. No claude/* branch has unmerged commits, so nothing to merge.
+- Latest release is still 1.7.6; I did not build or publish in parallel with the main session's WIP 1.7.7.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
