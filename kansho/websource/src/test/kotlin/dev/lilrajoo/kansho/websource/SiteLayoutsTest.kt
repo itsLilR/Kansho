@@ -136,6 +136,34 @@ class SiteLayoutsTest {
     }
 
     @Test
+    fun `English only leaves out what is known to be in another language`(): Unit = runBlocking {
+        var only = true
+        val catalogue = object : ListFallback {
+            override val available = true
+            override val englishOnly get() = only
+            override suspend fun titles(kind: FallbackKind, page: Int) = emptyList<String>()
+            override suspend fun isEnglish(title: String) = when (title) {
+                "Title 1" -> true
+                "Title 2" -> false
+                else -> null
+            }
+        }
+        val site = Site(mapOf(base to cards("/show/some-", 8)))
+        val config = SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99)
+        suspend fun titles() = WebSource(config, client, fallback = catalogue, renderer = site).getPopularAnime(1).animes.map { it.title }
+        titles().shouldContainExactly((1..8).filter { it != 2 }.map { "Title $it" })
+        only = false
+        titles().size shouldBe 8
+    }
+
+    @Test
+    fun `a site's slogan isn't a title`() {
+        TitleCleaner.related("Movies, TV shows and anime", "Eshref Tek") shouldBe false
+        TitleCleaner.related("Eshref Tek (2026)", "Eshref Tek") shouldBe true
+        TitleCleaner.related("進撃の巨人", "Attack on Titan") shouldBe false
+    }
+
+    @Test
     fun `reads where an episode button led`() {
         PageAnalyzer.episodeTemplate("$base/watch/33238/1/1", 33238) shouldBe "$base/watch/{id}/{season}/{episode}"
         PageAnalyzer.episodeTemplate("$base/watch/99/1/1", 33238) shouldBe null

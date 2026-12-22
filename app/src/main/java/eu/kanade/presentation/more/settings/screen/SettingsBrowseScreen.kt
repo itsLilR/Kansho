@@ -139,6 +139,11 @@ object SettingsBrowseScreen : SearchableSettings {
                         title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_always_use),
                         subtitle = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_always_use_summary),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = Injekt.get<dev.lilrajoo.kansho.tmdb.TmdbPreferences>().englishSitesOnly(),
+                        title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.sites_english_only),
+                        subtitle = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.sites_english_only_summary),
+                    ),
                     Preference.PreferenceItem.InfoPreference(
                         stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.tmdb_attribution),
                     ),

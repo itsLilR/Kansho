@@ -24,28 +24,39 @@ class TmdbListFallback : ListFallback {
 
     override val available: Boolean get() = repo.enabled
 
+    override val englishOnly: Boolean get() = repo.englishSitesOnly
+
+    private fun List<TmdbHit>.wanted() = if (englishOnly) filter { it.originalLanguage == "en" } else this
+
     override suspend fun titles(kind: FallbackKind, page: Int): List<String> {
         val client = repo.client() ?: return emptyList()
         val hits = when (kind) {
             FallbackKind.Trending -> client.trending(page)
             FallbackKind.Popular -> client.popular(page)
         }
-        return hits.map { it.title }.distinct()
+        return hits.wanted().map { it.title }.distinct()
     }
 
-    private val posters = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** What TMDB has under a title. */
+    private class Known(val poster: String?, val english: Boolean?)
 
-    override suspend fun poster(title: String): String? {
+    private val known = java.util.concurrent.ConcurrentHashMap<String, Known>()
+
+    private suspend fun lookUp(title: String): Known? {
         val key = norm(title)
         if (key.isEmpty()) return null
-        posters[key]?.let { return it.ifEmpty { null } }
+        known[key]?.let { return it }
         val client = repo.client() ?: return null
-        val hit = runCatching { client.search(title) }.getOrNull().orEmpty()
-            .firstOrNull { norm(it.title) == key || norm(it.originalTitle.orEmpty()) == key }
-        val url = TmdbImages.poster(hit?.posterPath)
-        posters[key] = url.orEmpty()
-        return url
+        val hits = runCatching { client.search(title) }.getOrNull() ?: return null
+        val same = hits.filter { norm(it.title) == key || norm(it.originalTitle.orEmpty()) == key }
+        // Two titles can share a name: it stays when either is English.
+        val english = if (same.isEmpty()) null else same.any { it.originalLanguage == "en" }
+        return Known(TmdbImages.poster(same.firstOrNull()?.posterPath), english).also { known[key] = it }
     }
+
+    override suspend fun isEnglish(title: String): Boolean? = lookUp(title)?.english
+
+    override suspend fun poster(title: String): String? = lookUp(title)?.poster
 
     // ---- sites that address titles by TMDB id ----
 
@@ -74,6 +85,7 @@ class TmdbListFallback : ListFallback {
             // News and talk shows, which would fill the first pages.
             if (kind == ShowKind.Tv) put("without_genres", "10763,10767")
             genreId?.let { put("with_genres", it.toString()) }
+            if (englishOnly) put("with_original_language", "en")
         }
         val hits = client.discover(DiscoverRequest("discover/${type.path}", params, type), page)
         return CatalogPage(hits.map { it.toCatalog() }, hits.size >= PAGE_SIZE)
@@ -81,7 +93,7 @@ class TmdbListFallback : ListFallback {
 
     override suspend fun find(query: String): List<CatalogTitle> {
         val key = norm(query)
-        return repo.client()?.search(query).orEmpty()
+        return repo.client()?.search(query).orEmpty().wanted()
             .sortedWith(compareByDescending<TmdbHit> { norm(it.title) == key }.thenByDescending { it.popularity })
             .map { it.toCatalog() }
     }

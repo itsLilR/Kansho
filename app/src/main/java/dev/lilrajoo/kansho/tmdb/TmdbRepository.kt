@@ -24,6 +24,9 @@ class TmdbPreferences(private val store: PreferenceStore) {
     /** Replace the entry's own title, poster, description and genres with TMDB's once matched. */
     fun alwaysUse(): Preference<Boolean> = store.getBoolean("kansho_tmdb_always_use", true)
 
+    /** Added sites list English titles only. Extensions aren't affected. */
+    fun englishSitesOnly(): Preference<Boolean> = store.getBoolean("kansho_sites_english_only", true)
+
     companion object {
         /** Where versions up to 1.7.7-test5 saved the API key, which put it in every backup. */
         const val LEGACY_KEY = "kansho_tmdb_key"
@@ -55,6 +58,8 @@ class TmdbRepository(
     private val prefs: TmdbPreferences,
 ) {
     val enabled: Boolean get() = prefs.apiKey().get().isNotBlank()
+
+    val englishSitesOnly: Boolean get() = prefs.englishSitesOnly().get()
 
     private val cache = object : TmdbCache {
         override suspend fun get(key: String): String? {

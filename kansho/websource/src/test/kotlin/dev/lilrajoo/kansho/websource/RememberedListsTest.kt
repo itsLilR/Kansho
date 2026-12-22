@@ -147,6 +147,7 @@ class RememberedListsTest {
     fun `a site with full lists opens with them instead of the page that was added`(): Unit = runBlocking {
         val catalog = mockk<ListFallback> {
             every { available } returns true
+            every { englishOnly } returns false
             coEvery { catalog(any(), any(), any(), any()) } answers {
                 val kind = firstArg<ShowKind>()
                 CatalogPage(listOf(CatalogTitle(7, kind, "Some $kind", null, null)), true)

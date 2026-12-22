@@ -63,6 +63,14 @@ object TitleCleaner {
         return title.ifEmpty { original }
     }
 
+    /** False when two titles have no word in common, such as a show and its site's slogan. */
+    fun related(a: String, b: String): Boolean {
+        fun words(s: String) = TitleAddress.slug(s).split('-').filter { it.isNotEmpty() }.toSet()
+        val x = words(a)
+        val y = words(b)
+        return x.isEmpty() || y.isEmpty() || x.any { it in y }
+    }
+
     private fun decoration(part: String): Boolean {
         val words = part.trim().split(' ').size
         return words <= 5 && siteWords.containsMatchIn(part)

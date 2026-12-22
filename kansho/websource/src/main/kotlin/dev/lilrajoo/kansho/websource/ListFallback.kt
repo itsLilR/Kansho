@@ -12,6 +12,12 @@ interface ListFallback {
     /** A poster for [title] when one matches exactly, else null. Used when a site's own images won't load. */
     suspend fun poster(title: String): String? = null
 
+    /** Whether added sites should list English titles only. Extensions aren't affected. */
+    val englishOnly: Boolean get() = false
+
+    /** Whether [title] was made in English; null when nothing by that name is known. */
+    suspend fun isEnglish(title: String): Boolean? = null
+
     // For sites that address titles by TMDB id:
 
     /** The full TV or movie list, in [sort] order and limited to [genre] when given. */

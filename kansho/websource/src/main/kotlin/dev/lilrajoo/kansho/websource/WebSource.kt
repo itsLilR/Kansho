@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
@@ -169,7 +170,7 @@ class WebSource(
         load: suspend () -> AnimesPage?,
     ): AnimesPage? {
         val cache = saved ?: return load()
-        val id = "$savedId|${fallback?.available == true}|$key#$page"
+        val id = "$savedId|${fallback?.available == true}|${fallback?.englishOnly == true}|$key#$page"
         suspend fun loadAndSave(): AnimesPage? = load()?.also { p ->
             if (p.animes.isEmpty()) return@also
             val titles = p.animes.map { SavedTitle(it.url, it.title, it.thumbnail_url) }
@@ -434,7 +435,22 @@ class WebSource(
         return AnimesPage(toAnimes(cards), next != null && next != url)
     }
 
-    private suspend fun toAnimes(cards: List<Card>): List<SAnime> {
+    /** The cards without titles known to be in another language, when the user wants English only. */
+    private suspend fun inLanguage(cards: List<Card>): List<Card> {
+        val catalogue = fallback?.takeIf { it.available && it.englishOnly } ?: return cards
+        val gate = Semaphore(6)
+        return coroutineScope {
+            cards.map { c ->
+                async {
+                    val english = gate.withPermit { suspendCatching { catalogue.isEnglish(TitleCleaner.clean(c.title, config.name)) }.getOrNull() }
+                    c.takeIf { english != false }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    private suspend fun toAnimes(all: List<Card>): List<SAnime> {
+        val cards = inLanguage(all)
         // KANSHO -->
         // TMDB posters when there's a key: many sites' own images need the site's cookies or lazy-load, so they show blank.
         val fb = fallback?.takeIf { it.available }
@@ -610,7 +626,7 @@ class WebSource(
         val meta = PageAnalyzer.pageMeta(doc)
         return anime.copy().apply {
             // KANSHO: single-page sites keep the site's own name/image on every page; keep the card's then
-            val generic = isSiteName(meta.title)
+            val generic = isSiteName(meta.title) || !TitleCleaner.related(meta.title.orEmpty(), anime.title)
             // "Some Show (2008) Season 1 - Watch Free" says less than the card's "Some Show" did.
             val known = anime.title.isNotBlank() && meta.title?.startsWith(anime.title, ignoreCase = true) == true
             if (!generic && !known) meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) }
@@ -747,7 +763,7 @@ class WebSource(
         private const val EPISODE_LABEL = """^(\d+\s*[.:]\s+\S|(episode|ep\.?)\s*\d+)"""
 
         /** Raise when lists are read differently, so saved ones are loaded again. */
-        private const val LISTS_VERSION = 1
+        private const val LISTS_VERSION = 2
         private const val FRESH_MS = 15 * 60 * 1000L
         private const val LATEST_MS = 2 * 60 * 1000L
         private const val PAGE_MS = 60 * 1000L

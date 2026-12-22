@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -52,8 +53,8 @@ enum class MangaCover(val ratio: Float) {
     // <-- AY
 
     // KANSHO -->
-    /** A shortened poster, so more of them fit in the library. */
-    Short(7f / 8f),
+    /** A poster cut to a banner, so three rows of two fit in the library. */
+    Short(1.28f),
     // <-- KANSHO
     ;
 
@@ -162,6 +163,8 @@ enum class MangaCover(val ratio: Float) {
             contentDescription = contentDescription,
             modifier = modifierColored,
             contentScale = scale,
+            // KANSHO: faces are usually in the upper half of a poster
+            alignment = if (this == Short) BiasAlignment(0f, -0.5f) else Alignment.Center,
         )
     }
 

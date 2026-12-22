@@ -78,6 +78,8 @@
     <string name="episode_all_watched">All %1$s episodes watched</string>
     <string name="tmdb_always_use">Always use TMDB info when matched</string>
     <string name="tmdb_always_use_summary">Title, poster, description and genres come from TMDB. Unlink restores the website\'s.</string>
+    <string name="sites_english_only">Only English titles on my websites</string>
+    <string name="sites_english_only_summary">Hides movies and TV shows made in other languages. Extensions are not affected. Needs a TMDB key.</string>
     <string name="widget_new_episode">Ep %1$s new</string>
     <string name="widget_updates_count">%1$d with new episodes</string>
     <string name="widget_nothing_new">Nothing new yet</string>
