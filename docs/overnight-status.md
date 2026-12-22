@@ -27,3 +27,8 @@
 - No linked sessions running; no claude/* branch has unmerged commits. Nothing to merge.
 - Latest published release is 1.7.5. `kansho` already has 1.7.6 committed minutes before this run (release notes drafted); the main session is mid-release, so I did not build or publish in parallel.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-22 (morning scheduled check)
+- No linked sessions running; no claude/* branch has unmerged commits. Nothing to merge.
+- Latest release is 1.7.6. Local `kansho` holds 2 unpushed commits from the main session (full TV/movie list pages; "WIP 1.7.7-test"). The WIP is not a finished release, so I did not build or publish it.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
