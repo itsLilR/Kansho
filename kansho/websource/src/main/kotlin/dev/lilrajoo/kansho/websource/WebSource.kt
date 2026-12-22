@@ -216,6 +216,9 @@ class WebSource(
 
     @Volatile private var searchTemplate: String? = config.searchTemplate
 
+    /** Search addresses found by older versions weren't checked well enough. */
+    @Volatile private var searchChecked = config.searchTemplate != null && config.kindsVersion >= KINDS_VERSION
+
     /** The site's TV and movie lists. Sites saved before this finder existed are looked at once, on first use. */
     private suspend fun lists(): Lists = lists ?: listsLock.withLock {
         lists ?: suspendCatching { findLists() }.getOrNull()?.also { lists = it } ?: Lists(config.tvUrl, config.movieUrl, null, null)
@@ -361,7 +364,8 @@ class WebSource(
 
     /** Sites that build their search page with JavaScript don't say where it is: try the usual addresses with a known title. */
     private suspend fun findSearch(): String? {
-        searchTemplate?.let { return it }
+        val saved = searchTemplate
+        if (saved != null && (searchChecked || renderer == null || !PageAddress.isRoute(lists().movie ?: lists().tv ?: config.listingUrl))) return saved
         val l = lists()
         val kind = if (l.movie != null) ShowKind.Movie else ShowKind.Tv
         val some = suspendCatching {
@@ -373,16 +377,19 @@ class WebSource(
             val url = PageAnalyzer.fillTemplate(template, TitleCleaner.clean(known.title, config.name))
             val cards = suspendCatching { searchCards(url) }.getOrDefault(emptyList())
             // The title must come up near the top without everything else, or it's just the usual page again.
-            val others = some.drop(1).take(12).count { o -> cards.any { it.url == o.url } }
-            return cards.take(5).any { it.url == known.url } && others < 6
+            val words = TitleAddress.slug(known.title).split('-').filter { it.length > 3 }.toSet()
+            val others = some.filter { o -> o.url != known.url && TitleAddress.slug(o.title).split('-').none { it in words } }.take(12)
+            return cards.take(5).any { it.url == known.url } && others.count { o -> cards.any { it.url == o.url } } < 2
         }
         // All at once, but the more usual address still wins.
         val template = coroutineScope {
             val paths = if (PageAddress.isRoute(l.url(kind) ?: config.listingUrl)) SEARCH_PATHS.take(2).map { "/#$it" } else SEARCH_PATHS
             val tries = paths.map { path -> (baseUrl + path).let { it to async { works(it) } } }
             tries.firstOrNull { it.second.await() }?.first.also { tries.forEach { t -> t.second.cancel() } }
-        } ?: return null
+        }
         searchTemplate = template
+        searchChecked = template != null
+        if (template == null) return null
         remember(lists)
         return template
     }
@@ -672,6 +679,11 @@ class WebSource(
             // "Some Show (2008) Season 1 - Watch Free" says less than the card's "Some Show" did.
             val known = anime.title.isNotBlank() && meta.title?.startsWith(anime.title, ignoreCase = true) == true
             if (!generic && !known) meta.title?.let { title = TitleCleaner.clean(it, config.name).take(200) }
+            if (generic) {
+                // Only the window title says which title is open: it's right when the card had more text stuck to it.
+                val page = TitleCleaner.clean(doc.title(), config.name)
+                if (page.length > 2 && page != title && title.startsWith(page) && !isSiteName(page)) title = page
+            }
             val slogan = meta.description?.let { d ->
                 d.contains(config.name.substringBefore('.'), ignoreCase = true) && !d.contains(anime.title, ignoreCase = true)
             } == true
@@ -713,8 +725,11 @@ class WebSource(
     /** The same for a title with an address of the site's own: the page shows where its episodes are, the name which show it is. */
     private suspend fun ownEpisodes(url: String, title: String, doc: org.jsoup.nodes.Document, catalogue: ListFallback): List<EpisodeLink>? {
         val own = PageAnalyzer.ownEpisodes(doc, url) ?: return null
-        val name = TitleCleaner.clean(title, config.name)
-        val episodes = suspendCatching { catalogue.idOf(name, ShowKind.Tv)?.let { catalogue.episodes(it) } }.getOrNull().orEmpty()
+        // The window title of a page is often cleaner than the card was.
+        val names = listOf(title, doc.title()).map { TitleCleaner.clean(it, config.name) }.filter { it.isNotBlank() }.distinct()
+        val episodes = suspendCatching {
+            names.firstNotNullOfOrNull { catalogue.idOf(it, ShowKind.Tv) }?.let { catalogue.episodes(it) }
+        }.getOrNull().orEmpty()
         // Another show by the same name wouldn't have the episodes the page links to.
         val known = episodes.map { it.season to it.number }.toSet()
         if (episodes.isEmpty() || own.linked.count { it in known } * 10 < own.linked.size * 8) return null
@@ -814,7 +829,7 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 5
+        private const val KINDS_VERSION = 6
         private const val LINKS_PER_PAGE = 50
         private const val MAX_CANDIDATES = 3
 
@@ -822,7 +837,7 @@ class WebSource(
         private const val EPISODE_LABEL = """^(\d+\s*[.:]\s+\S|(episode|ep\.?)\s*\d+)"""
 
         /** Raise when lists are read differently, so saved ones are loaded again. */
-        private const val LISTS_VERSION = 3
+        private const val LISTS_VERSION = 4
         private const val FRESH_MS = 15 * 60 * 1000L
         private const val LATEST_MS = 2 * 60 * 1000L
         private const val PAGE_MS = 60 * 1000L

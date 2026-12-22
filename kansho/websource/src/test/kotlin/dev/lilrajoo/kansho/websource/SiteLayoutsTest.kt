@@ -219,6 +219,42 @@ class SiteLayoutsTest {
     }
 
     @Test
+    fun `a title with labels stuck to it`() {
+        fun title(card: String) = PageAnalyzer.cardOf(Jsoup.parse(card, base).selectFirst("li")!!)?.title
+        title("<li><a href='#/title/s2734'><img src='/1.jpg' alt=''><span>Law and Order</span><span>TV Show</span><span>TV</span><i>Crime</i></a></li>") shouldBe "Law and Order"
+        title("<li><a href='#/title/s2734' aria-label='Law and Order, TV Show · Crime'><img src='/1.jpg' alt=''><b>TV</b><b>Crime</b></a></li>") shouldBe "Law and Order"
+        title("<li><a href='/x/9'>Dune <span>2021</span></a></li>") shouldBe "Dune 2021"
+    }
+
+    @Test
+    fun `a front page isn't a search page`(): Unit = runBlocking {
+        fun films(vararg names: String) = names.joinToString("", "<div>", "</div>") {
+            """<div class="card"><a href="#/movie/${it.lowercase()}-x1"><img src="/$it.jpg" alt="$it"></a></div>"""
+        }
+        val home = films("Dune", "Heat", "Alien", "Jaws", "Rocky", "Tron")
+        val site = Site(
+            mapOf(
+                base to home,
+                "$base/#/movies" to home,
+                "$base/#/search?q=Dune" to home,
+                "$base/#/search/Dune" to films("Dune"),
+                "$base/#/search/other" to cards("#/tv/other-", 2),
+            ),
+        )
+        val config = SiteConfig(
+            id = 1,
+            name = "Shows",
+            baseUrl = base,
+            listingUrl = base,
+            kindsVersion = 5,
+            tvUrl = "$base/#/series",
+            movieUrl = "$base/#/movies",
+            searchTemplate = "$base/#/search?q={query}",
+        )
+        WebSource(config, client, renderer = site).getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
+    }
+
+    @Test
     fun `a site's slogan isn't a title`() {
         TitleCleaner.related("Movies, TV shows and anime", "Eshref Tek") shouldBe false
         TitleCleaner.related("Eshref Tek (2026)", "Eshref Tek") shouldBe true

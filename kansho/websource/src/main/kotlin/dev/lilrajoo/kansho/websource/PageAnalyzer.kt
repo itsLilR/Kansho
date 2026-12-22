@@ -244,6 +244,16 @@ object PageAnalyzer {
             .maxByOrNull { it.length }.orEmpty()
     }
 
+    private val spokenKind = Regex("""(?i)^(.+?)\s*[,·|–—]\s*(tv|movie|film|series|show|anime)\b.*""")
+    private val cardLabel = Regex("""(?i)^(tv|movie|film|series|show|anime|new|hd|cam|top|season|episode|ep|s\d+)\b.{0,8}$""")
+
+    /** The title on a card with its kind, genre and score in elements of their own, which run together as one text. */
+    private fun namedFirst(a: Element): String {
+        spokenKind.find(a.attr("aria-label").trim())?.let { return it.groupValues[1] }
+        val texts = a.allElements.map { it.ownText().trim() }.filter { t -> t.any(Char::isLetter) }
+        return if (texts.size < 3) "" else texts.firstOrNull { it.length > 2 && !cardLabel.matches(it) }.orEmpty()
+    }
+
     fun cardOf(item: Element): Card? {
         val a = (if (item.tagName() == "a" && usableLink(item)) item else null)
             ?: item.select("a[href]").filter(::usableLink).let { links ->
@@ -255,6 +265,7 @@ object PageAnalyzer {
             item.selectFirst("h1,h2,h3,h4,h5,h6,[class*=title],[class*=name]")?.text().orEmpty(),
             img?.attr("alt").orEmpty(),
             namedInAddress(item, a.attr("href")),
+            namedFirst(a),
             a.text(),
             item.text(),
         ).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null

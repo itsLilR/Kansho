@@ -15,6 +15,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.getSystemService
+import dev.lilrajoo.kansho.websource.PageAddress
 import dev.lilrajoo.kansho.websource.PageRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -61,6 +62,8 @@ object WebViewRenderer : PageRenderer {
     private const val FILL_MS = 15_000L
     private const val LATE_MS = 5_000L
     private const val SETTLE_MS = 800L
+    /** Behind a '#' the front page shows until the site's JavaScript has opened the one asked for. */
+    private const val ROUTE_MS = 3_000L
     private const val PRESS_MS = 10_000L
 
     /** The page without the screens a site keeps around hidden while it shows another one. */
@@ -164,6 +167,7 @@ object WebViewRenderer : PageRenderer {
         }
         val began = SystemClock.uptimeMillis()
         var loadedAt = 0L
+        val settle = if (PageAddress.isRoute(url)) ROUTE_MS else SETTLE_MS
         // Presses the button once it is there, then answers with the address as soon as that changes.
         val button = """
             (function(){
@@ -187,7 +191,7 @@ object WebViewRenderer : PageRenderer {
                 }
                 return
             }
-            view.evaluateJavascript(probe(since >= SETTLE_MS, since >= LATE_MS)) { v ->
+            view.evaluateJavascript(probe(since >= settle, since >= LATE_MS)) { v ->
                 val html = decode(v)
                 when {
                     html != null -> finish(html)
