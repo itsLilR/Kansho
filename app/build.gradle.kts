@@ -26,13 +26,15 @@ android {
         // <-- KANSHO
 
         // KANSHO -->
-        versionCode = 39
-        versionName = "1.7.7-test4"
+        versionCode = 40
+        versionName = "1.7.7-test5"
         // <-- KANSHO
 
         // KANSHO --> English-only
         androidResources {
             localeFilters += listOf("en")
+            // The usual pattern minus "<dir>_*": the ad blocker isn't installed without its _locales folder.
+            ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
         }
         // <-- KANSHO
 

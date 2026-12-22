@@ -100,8 +100,8 @@ data class OnlineSubtitle(val url: String, val lang: String, val name: String) {
     }
 }
 
-/** What was found, for which title, so a wrong guess is visible. */
-data class SubtitleResults(val matched: String, val subtitles: List<OnlineSubtitle>)
+/** What was found, for which title, so a wrong guess is visible. [exact] when that title is the very one looked for. */
+data class SubtitleResults(val matched: String, val subtitles: List<OnlineSubtitle>, val exact: Boolean = false)
 
 /**
  * Finds subtitles in the free OpenSubtitles catalogue through the public Stremio add-on, which needs no account or key.
@@ -125,11 +125,21 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
     /** Null when no show or movie has that title. */
     suspend fun find(q: SubtitleQuery): SubtitleResults? {
         val type = if (q.episode == null) "movie" else "series"
-        val search = "$TITLES/catalog/$type/top".toHttpUrl().newBuilder().addPathSegment("search=${q.title}.json").build()
-        val meta = pick(json.decodeFromString<Metas>(get(search.toString())).metas, q) ?: return null
+        // Page titles often end in the name of the site.
+        val names = listOf(q.title, q.title.split(SEPARATOR).first().trim()).filter { it.isNotEmpty() }.distinct()
+        var meta: Meta? = null
+        var exact = false
+        for (name in names) {
+            val search = "$TITLES/catalog/$type/top".toHttpUrl().newBuilder().addPathSegment("search=$name.json").build()
+            val found = pick(json.decodeFromString<Metas>(get(search.toString())).metas, q.copy(title = name)) ?: continue
+            exact = norm(found.name) == norm(name) && norm(name).isNotEmpty()
+            if (exact || meta == null) meta = found
+            if (exact) break
+        }
+        if (meta == null) return null
         val id = if (q.episode == null) meta.id else "${meta.id}:${q.season ?: 1}:${q.episode}"
         val found = parse(get("$SUBTITLES/subtitles/$type/$id.json"))
-        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found)
+        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found, exact)
     }
 
     internal fun parse(body: String): List<OnlineSubtitle> = json.decodeFromString<Subs>(body).subtitles
@@ -185,6 +195,7 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
     companion object {
         private const val TITLES = "https://v3-cinemeta.strem.io"
         private const val SUBTITLES = "https://opensubtitles-v3.strem.io"
+        private val SEPARATOR = Regex("""\s+[-–—|•·]\s+|\s*\|\s*""")
         private const val MAX_BYTES = 8L * 1024 * 1024
         private const val MAX_SEGMENTS = 2_000
         private const val KEEP_MS = 24L * 60 * 60 * 1000

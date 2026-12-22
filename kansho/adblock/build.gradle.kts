@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "dev.lilrajoo.kansho.adblock"
+    // Keeps _locales, see app/build.gradle.kts.
+    androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
 }
 
 dependencies {

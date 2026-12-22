@@ -47,5 +47,15 @@ class StandalonePlayTest {
         assertFalse(StandalonePositions.worthKeeping(1390, 1400))
         assertNull(StandalonePositions(InMemoryPreferenceStore()).get("https://site.example/ep1"))
     }
+
+    @Test
+    fun `subtitles turned off stay off for that page only`() {
+        val positions = StandalonePositions(InMemoryPreferenceStore())
+        positions.setSubtitlesOff("https://site.example/ep1", true)
+        assertTrue(positions.subtitlesOff("https://site.example/ep1#t=5"))
+        assertFalse(positions.subtitlesOff("https://site.example/ep2"))
+        positions.setSubtitlesOff("https://site.example/ep1", false)
+        assertFalse(positions.subtitlesOff("https://site.example/ep1"))
+    }
 }
 // <-- KANSHO

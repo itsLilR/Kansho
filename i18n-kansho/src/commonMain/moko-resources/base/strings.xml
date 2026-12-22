@@ -267,4 +267,9 @@
     <string name="subtitles_online_none">No subtitles for this one yet.</string>
     <string name="subtitles_load_failed">That subtitle could not be loaded. Try another one.</string>
     <string name="player_screenshot">Screenshot</string>
+    <string name="pref_find_subtitles">Find missing subtitles online</string>
+    <string name="pref_find_subtitles_summary">When a video has no subtitles in your language, look them up and match their timing to the sound. Sends the title, season and episode to a free subtitle service. Off in private tabs and incognito.</string>
+    <string name="subtitles_found_timed">Subtitles found online, timing matched</string>
+    <string name="subtitles_found">Subtitles found online, timing not checked</string>
+    <string name="subtitles_timed">Subtitle timing corrected</string>
 </resources>

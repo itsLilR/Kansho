@@ -3,6 +3,7 @@ package eu.kanade.presentation.more.settings.screen.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.util.getInvalidLanguageError
@@ -33,6 +34,13 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
         val systemFonts = subtitlePreferences.subtitleSystemFonts
 
         return listOf(
+            // KANSHO -->
+            Preference.PreferenceItem.SwitchPreference(
+                preference = subtitlePreferences.findSubtitles(),
+                title = stringResource(KSR.strings.pref_find_subtitles),
+                subtitle = stringResource(KSR.strings.pref_find_subtitles_summary),
+            ),
+            // <-- KANSHO
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = langPref,
                 title = stringResource(AYMR.strings.pref_player_subtitle_lang),

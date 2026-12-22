@@ -82,6 +82,18 @@ class StandalonePositions(store: PreferenceStore) {
         pref.set(Json.encodeToString(map.entries.toList().takeLast(MAX).associate { it.key to it.value }))
     }
 
+    private val withoutSubtitles = store.getString(Preference.appStateKey("kansho_browser_subtitles_off"), "")
+
+    private fun pagesWithoutSubtitles() = withoutSubtitles.get().split(',').filter { it.isNotEmpty() }
+
+    fun subtitlesOff(page: String) = key(page) in pagesWithoutSubtitles()
+
+    @Synchronized
+    fun setSubtitlesOff(page: String, off: Boolean) {
+        val rest = pagesWithoutSubtitles() - key(page)
+        withoutSubtitles.set((if (off) rest + key(page) else rest).takeLast(MAX).joinToString(","))
+    }
+
     companion object {
         private const val MAX = 100
         private const val MIN_SECONDS = 60

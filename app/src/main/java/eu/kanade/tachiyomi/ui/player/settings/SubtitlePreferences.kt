@@ -24,6 +24,11 @@ class SubtitlePreferences(
     fun subtitleBlackBars() = preferenceStore.getBoolean("pref_subtitle_black_bars", false)
     val subtitleSystemFonts: Preference<Boolean> = preferenceStore.getBoolean("pref_subtitle_system_fonts", false)
 
+    // KANSHO -->
+    /** Look for subtitles online when a video has none in a preferred language. */
+    fun findSubtitles() = preferenceStore.getBoolean("kansho_find_subtitles", true)
+    // <-- KANSHO
+
     // Non-preferences
 
     fun screenshotSubtitles() = preferenceStore.getBoolean("pref_screenshot_subtitles", false)

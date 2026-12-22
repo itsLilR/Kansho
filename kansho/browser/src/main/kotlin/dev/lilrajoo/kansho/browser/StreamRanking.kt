@@ -18,7 +18,7 @@ data class StreamQuality(val height: Int?, val bandwidth: Long, val url: String?
 data class StreamSubtitle(val url: String, val name: String)
 
 /** A parsed HLS playlist: a master lists [variants], a media playlist has a length. */
-data class HlsPlaylist(val variants: List<HlsVariant>, val seconds: Double, val subtitles: List<StreamSubtitle> = emptyList(), val segments: List<String> = emptyList()) {
+data class HlsPlaylist(val variants: List<HlsVariant>, val seconds: Double, val subtitles: List<StreamSubtitle> = emptyList(), val segments: List<String> = emptyList(), val audio: List<String> = emptyList()) {
     /** The qualities to offer: one per height, the best of each, sharpest first. */
     fun qualities(): List<StreamQuality> = StreamRanking.offered(
         variants.map { v -> StreamQuality(v.height, v.bandwidth, v.url.takeUnless { v.separateAudio }) },
@@ -65,6 +65,7 @@ object StreamRanking {
         val variants = ArrayList<HlsVariant>()
         val subtitles = ArrayList<StreamSubtitle>()
         val segments = ArrayList<String>()
+        val audio = ArrayList<String>()
         var seconds = 0.0
         var pending: String? = null
         text.lineSequence().map { it.trim() }.forEach { line ->
@@ -75,6 +76,7 @@ object StreamRanking {
                     val a = ATTRIBUTE.findAll(line.substringAfter(':')).associate { it.groupValues[1] to it.groupValues[2].trim('"') }
                     val url = a["URI"]?.let(::absolute)
                     if (a["TYPE"] == "SUBTITLES" && url != null) subtitles += StreamSubtitle(url, a["NAME"] ?: a["LANGUAGE"].orEmpty())
+                    if (a["TYPE"] == "AUDIO" && url != null) audio += url
                 }
                 line.isEmpty() || line.startsWith("#") -> Unit
                 pending == null -> absolute(line)?.let { segments += it }
@@ -90,7 +92,7 @@ object StreamRanking {
                 }
             }
         }
-        return HlsPlaylist(variants, seconds, subtitles, segments)
+        return HlsPlaylist(variants, seconds, subtitles, segments, audio)
     }
 
     fun parseDash(text: String): StreamFacts {
