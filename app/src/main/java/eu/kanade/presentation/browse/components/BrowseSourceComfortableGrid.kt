@@ -3,12 +3,17 @@ package eu.kanade.presentation.browse.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.paging.LoadState
@@ -35,14 +40,18 @@ fun BrowseSourceComfortableGrid(
     usePanoramaCover: Boolean = false,
     // KMK <--
 ) {
-    LazyVerticalGrid(
-        columns = columns,
+    // KANSHO -->
+    // Covers and titles differ in height: each column closes up instead of lining up with the others.
+    val heights = remember { mutableMapOf<Long, MutableFloatState>() }
+    LazyVerticalStaggeredGrid(
+        columns = remember(columns) { StaggeredColumns(columns) },
+        // <-- KANSHO
         contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridVerticalSpacer),
+        verticalItemSpacing = CommonMangaItemDefaults.GridVerticalSpacer, // KANSHO
         horizontalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridHorizontalSpacer),
     ) {
         if (mangaList.loadState.prepend is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 BrowseSourceLoadingItem()
             }
         }
@@ -65,16 +74,31 @@ fun BrowseSourceComfortableGrid(
                 isSelected = selection.fastAny { selected -> selected.id == manga.id },
                 usePanoramaCover = usePanoramaCover,
                 // KMK <--
+                // KANSHO -->
+                // Remembered here, so a cover scrolled back to is laid out at its own height right away.
+                coverRatio = heights.getOrPut(manga.id) { mutableFloatStateOf(1f) },
+                titleMinLines = 1,
+                // <-- KANSHO
             )
         }
 
         if (mangaList.loadState.refresh is LoadState.Loading || mangaList.loadState.append is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 BrowseSourceLoadingItem()
             }
         }
     }
 }
+
+// KANSHO -->
+/** The user's column setting, for a grid whose rows don't line up. */
+private class StaggeredColumns(private val columns: GridCells) : StaggeredGridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): IntArray {
+        val density = this
+        return with(columns) { density.calculateCrossAxisCellSizes(availableSize, spacing) }.toIntArray()
+    }
+}
+// <-- KANSHO
 
 @Composable
 internal fun BrowseSourceComfortableGridItem(
@@ -88,6 +112,10 @@ internal fun BrowseSourceComfortableGridItem(
     isSelected: Boolean = false,
     usePanoramaCover: Boolean,
     // KMK <--
+    // KANSHO -->
+    coverRatio: MutableFloatState = remember { mutableFloatStateOf(1f) },
+    titleMinLines: Int = 2,
+    // <-- KANSHO
 ) {
     MangaComfortableGridItem(
         title = manga.title,
@@ -103,6 +131,10 @@ internal fun BrowseSourceComfortableGridItem(
         usePanoramaCover = usePanoramaCover,
         fitToPanoramaCover = true,
         // KMK <--
+        // KANSHO -->
+        coverRatio = coverRatio,
+        titleMinLines = titleMinLines,
+        // <-- KANSHO
         coverAlpha = if (manga.favorite) CommonMangaItemDefaults.BrowseFavoriteCoverAlpha else 1f,
         coverBadgeStart = {
             InLibraryBadge(enabled = manga.favorite)

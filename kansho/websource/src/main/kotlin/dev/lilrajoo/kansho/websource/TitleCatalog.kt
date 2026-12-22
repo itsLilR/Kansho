@@ -39,6 +39,10 @@ object TitleAddress {
     /** Selects links to the title's own episodes or player: "/watch/tv/456/1/1" on "/series/456-some-show". */
     fun ownLinks(url: String): String? =
         parts(url)?.id?.let { id -> """a[href*="/$id/"], a[href$="/$id"]""" }
+            // Behind a '#' the front page is there first, with links enough to be taken for the title's page.
+            ?: PageAddress.ownName(url)?.takeIf { PageAddress.isRoute(url) }?.let { name ->
+                listOf("watch", "play", "episode").joinToString { """a[href*="$name"][href*="$it"]""" }
+            }
 
     private val shape = Regex("""^(.*/(?:tmdb-(?:[a-z]+-)?)?)(\d+)(?:-([^/?#]+))?(/?)$""")
     private val endsInYear = Regex("""^(.+)-((?:19|20)\d{2})$""")
@@ -81,6 +85,8 @@ object TitleAddress {
 
 /** Picks the list of titles out of a TV or movie page, which also has banners, themes and top-tens. */
 object KindPage {
+    /** "/title/dune" says it is a title, not which kind. */
+    private val neutral = Regex("""(?i)^/titles?/[^/?]+/?$""")
     private val notTitle = Regex("""(?i)/(watch|lists?|collections?|playlists?)/""")
 
     fun cards(doc: Document, saved: ListingSelectors?, kind: ShowKind): List<Card> {
@@ -102,7 +108,7 @@ object KindPage {
 
     /** Search results: shows and movies together, often few, and next to people or lists that match too. */
     fun results(doc: Document, saved: ListingSelectors?): List<Card> {
-        val titles = PageAnalyzer.parseListing(doc, ListingSelectors("a[href]:has(img)")).filter { ShowKind.of(it.url) != null }
+        val titles = PageAnalyzer.parseListing(doc, ListingSelectors("a[href]:has(img)")).filter { ShowKind.of(it.url) != null || neutral.containsMatchIn(PageAddress.path(it.url).orEmpty()) }
         // "/list/abc-best-movie" is someone's list and "/watch/movie/1" a banner, unless that's all there is.
         if (titles.isNotEmpty()) return titles.filterNot { notTitle.containsMatchIn(it.url) }.ifEmpty { titles }
         return listOf(PageAnalyzer.parseListing(doc, saved), PageAnalyzer.parseListing(doc, PageAnalyzer.detectListing(doc))).maxBy { it.size }

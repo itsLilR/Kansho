@@ -136,13 +136,16 @@ object WebViewRenderer : PageRenderer {
             (function(){
               var s = $sel, settled = $settled, late = $late, ok = false;
               try {
-                var n = document.querySelectorAll('a[href]').length, links = settled && n >= 8;
+                // Links of a screen that is kept hidden say nothing about the one being opened.
+                var off = Array.from(document.querySelectorAll('main, [role=main]')).filter(function(e){ return getComputedStyle(e).display === 'none'; });
+                var count = function(q){ return Array.from(document.querySelectorAll(q)).filter(function(e){ return !off.some(function(m){ return m.contains(e); }); }).length; };
+                var n = count('a[href]'), links = settled && n >= 8;
                 var k = window.__kansho || { n: -1, same: 0 };
                 k.same = n === k.n ? k.same + 1 : 0; k.n = n; window.__kansho = k;
                 // A list that grows while scrolling: enough links, or no new ones for a while.
                 if ($wanted > 0) ok = links && (n >= $wanted || k.same >= 10);
                 // A taught selector the page no longer has: settle for a page with real content after a few seconds.
-                else ok = k.same >= 2 && (s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links);
+                else ok = k.same >= 2 && (s ? (count(s) > 0 || (late && links)) : links);
               } catch (e) {}
               window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
               return ok ? $HTML : null;

@@ -24,6 +24,11 @@ object PageAddress {
         return runCatching { URI(url).let { it.path.orEmpty() + (it.query?.let { q -> "?$q" } ?: "") } }.getOrNull()
     }
 
+    /** What the site calls the title at [url]: the last part of its address, when that is more than a word. */
+    fun ownName(url: String): String? = path(url)?.substringBefore('?')?.trimEnd('/')?.substringAfterLast('/')
+        ?.takeIf { (it.length >= 3 && it.any(Char::isDigit)) || '-' in it }
+        ?.takeIf { it.matches(Regex("[A-Za-z0-9_.~-]+")) }
+
     fun host(url: String): String? = origin.find(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.")
 
     fun sameSite(a: String, b: String): Boolean {

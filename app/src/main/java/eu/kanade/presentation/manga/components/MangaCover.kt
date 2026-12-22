@@ -54,7 +54,7 @@ enum class MangaCover(val ratio: Float) {
 
     // KANSHO -->
     /** A poster cut to a banner, so three rows of two fit in the library. */
-    Short(1.28f),
+    Short(1.37f),
     // <-- KANSHO
     ;
 

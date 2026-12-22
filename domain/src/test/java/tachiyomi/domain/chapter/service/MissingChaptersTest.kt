@@ -29,6 +29,16 @@ class MissingChaptersTest {
         listOf(-1.0, 1.0, 2.0, 2.2, 4.0, 6.0, 10.0, 11.0).missingChaptersCount() shouldBe 5
     }
 
+    // KANSHO -->
+    @Test
+    fun `episodes numbered by season are counted per season`() {
+        listOf(10001.0, 10002.0, 20001.0, 20002.0).missingChaptersCount() shouldBe 0
+        listOf(10001.0, 10003.0, 20002.0).missingChaptersCount() shouldBe 2
+        calculateChapterGap(20001.0, 10010.0) shouldBe 0
+        calculateChapterGap(20005.0, 20003.0) shouldBe 1
+    }
+    // <-- KANSHO
+
     @Test
     fun `calculateChapterGap returns difference`() {
         calculateChapterGap(chapter(10.0), chapter(9.0)) shouldBe 0f

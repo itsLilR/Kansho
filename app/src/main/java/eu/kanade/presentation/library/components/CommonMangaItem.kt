@@ -228,6 +228,7 @@ fun MangaComfortableGridItem(
     fitToPanoramaCover: Boolean = false,
     // KMK <--
     // KANSHO -->
+    titleMinLines: Int = 2,
     cover: MangaCover = MangaCover.Book,
     // <-- KANSHO
 ) {
@@ -324,7 +325,7 @@ fun MangaComfortableGridItem(
                 modifier = Modifier.padding(4.dp),
                 title = title,
                 style = MaterialTheme.typography.titleSmall,
-                minLines = 2,
+                minLines = titleMinLines, // KANSHO
                 maxLines = titleMaxLines,
             )
         }

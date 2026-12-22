@@ -8,6 +8,7 @@ import dev.lilrajoo.kansho.websource.CatalogTitle
 import dev.lilrajoo.kansho.websource.FallbackKind
 import dev.lilrajoo.kansho.websource.ListFallback
 import dev.lilrajoo.kansho.websource.ShowKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -42,21 +43,42 @@ class TmdbListFallback : ListFallback {
 
     private val known = java.util.concurrent.ConcurrentHashMap<String, Known>()
 
-    private suspend fun lookUp(title: String): Known? {
+    private suspend fun best(client: TmdbClient, title: String, kind: ShowKind?): TmdbHit? {
         val key = norm(title)
-        if (key.isEmpty()) return null
-        known[key]?.let { return it }
-        val client = repo.client() ?: return null
-        val hits = runCatching { client.search(title) }.getOrNull() ?: return null
-        val same = hits.filter { norm(it.title) == key || norm(it.originalTitle.orEmpty()) == key }
-        // Two titles can share a name: it stays when either is English.
-        val english = if (same.isEmpty()) null else same.any { it.originalLanguage == "en" }
-        return Known(TmdbImages.poster(same.firstOrNull()?.posterPath), english).also { known[key] = it }
+        return client.search(title)
+            .filter { (kind == null || it.type == type(kind)) && (norm(it.title) == key || norm(it.originalTitle.orEmpty()) == key) }
+            .maxByOrNull { it.popularity }
     }
 
-    override suspend fun isEnglish(title: String): Boolean? = lookUp(title)?.english
+    private suspend fun lookUp(title: String, kind: ShowKind?): Known? {
+        val key = norm(title).ifEmpty { return null } + "|$kind"
+        known[key]?.let { return it }
+        val client = repo.client() ?: return null
+        val hit = try {
+            best(client, title, kind)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        return Known(TmdbImages.poster(hit?.posterPath), hit?.originalLanguage?.let { it == "en" }).also { known[key] = it }
+    }
 
-    override suspend fun poster(title: String): String? = lookUp(title)?.poster
+    override suspend fun isEnglish(title: String, kind: ShowKind?): Boolean? = lookUp(title, kind)?.english
+
+    override suspend fun poster(title: String, kind: ShowKind?): String? = lookUp(title, kind)?.poster
+
+    override suspend fun idOf(title: String, kind: ShowKind): Long? = repo.client()?.let { best(it, title, kind)?.id }
+
+    override suspend fun similar(title: String, kind: ShowKind?, id: Long?): List<CatalogTitle> {
+        val client = repo.client() ?: return emptyList()
+        val (of, type) = if (id != null && kind != null) {
+            id to type(kind)
+        } else {
+            best(client, title, kind)?.let { it.id to it.type } ?: return emptyList()
+        }
+        return client.recommendations(of, type).wanted().map { it.toCatalog() }
+    }
 
     // ---- sites that address titles by TMDB id ----
 

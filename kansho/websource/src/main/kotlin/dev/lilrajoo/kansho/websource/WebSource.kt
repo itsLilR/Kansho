@@ -442,7 +442,7 @@ class WebSource(
         return coroutineScope {
             cards.map { c ->
                 async {
-                    val english = gate.withPermit { suspendCatching { catalogue.isEnglish(TitleCleaner.clean(c.title, config.name)) }.getOrNull() }
+                    val english = gate.withPermit { suspendCatching { catalogue.isEnglish(TitleCleaner.clean(c.title, config.name), ShowKind.of(c.url)) }.getOrNull() }
                     c.takeIf { english != false }
                 }
             }.awaitAll().filterNotNull()
@@ -460,7 +460,7 @@ class WebSource(
             kotlinx.coroutines.coroutineScope {
                 val gate = kotlinx.coroutines.sync.Semaphore(6)
                 cards.map { c ->
-                    async { gate.withPermit { runCatching { fb.poster(TitleCleaner.clean(c.title, config.name)) }.getOrNull() } }
+                    async { gate.withPermit { runCatching { fb.poster(TitleCleaner.clean(c.title, config.name), ShowKind.of(c.url)) }.getOrNull() } }
                 }.map { it.await() }
             }
         }
@@ -537,7 +537,7 @@ class WebSource(
         // A page filled in by JavaScript shows its menu long before the results, so it needs the patient reader.
         val raw = if (page > 1) null else load(url)
         if (config.searchTemplate == null || PageAddress.isRoute(url) || (raw != null && looksLikeShell(raw))) {
-            val cards = if (raw == null) emptyList() else searchCards(url, raw).filter { wanted == null || ShowKind.of(it.url) == wanted }
+            val cards = if (raw == null) emptyList() else searchCards(url, raw).filter { wanted == null || ShowKind.of(it.url).let { k -> k == null || k == wanted } }
             return AnimesPage(toAnimes(cards), false)
         }
         // <-- KANSHO
@@ -621,6 +621,48 @@ class WebSource(
     }
     // <-- KANSHO
 
+    // KANSHO -->
+    /** Searching the site for each word of a title, as extensions do, finds titles that share nothing but the word. */
+    override val disableRelatedAnimesBySearch: Boolean get() = true
+
+    /** What TMDB recommends for the title, as far as this site has it. */
+    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> {
+        val catalogue = fallback?.takeIf { it.available } ?: return emptyList()
+        val l = lists()
+        val parts = TitleAddress.parts(anime.url)
+        val listed = ShowKind.entries.filter { parts != null && l.address(it)?.substringBefore("{id}") == parts.prefix }
+        val kind = ShowKind.of(anime.url)?.takeIf { listed.isEmpty() || it in listed } ?: listed.singleOrNull()
+        val similar = catalogue.similar(TitleCleaner.clean(anime.title, config.name), kind, parts?.id?.takeIf { listed.isNotEmpty() })
+        val known = similar.mapNotNull { t -> l.address(t.kind)?.let { t.toAnime(it) } }
+        return known.ifEmpty { onSite(similar.take(SIMILAR_LOOKUPS)) }.filter { it.url != anime.url }
+    }
+
+    /** The site's own pages for [titles], found by searching for each. */
+    private suspend fun onSite(titles: List<CatalogTitle>): List<SAnime> {
+        if (titles.isEmpty()) return emptyList()
+        val template = findSearch() ?: return emptyList()
+        // Leaves room for the page the user is looking at.
+        val gate = Semaphore(2)
+        return coroutineScope {
+            titles.map { t ->
+                async {
+                    val url = PageAnalyzer.fillTemplate(template, t.title).let { if (it.startsWith("http")) it else baseUrl + it }
+                    val cards = gate.withPermit { suspendCatching { searchCards(url) }.getOrDefault(emptyList()) }
+                        .filter { c -> ShowKind.of(c.url).let { it == null || it == t.kind } }
+                        .map { it.copy(title = TitleCleaner.clean(it.title, config.name)) }
+                    FallbackMatcher.pick(t.title, cards)?.let { c ->
+                        SAnime.create().apply {
+                            this.url = c.url
+                            title = t.title
+                            thumbnail_url = t.poster ?: c.thumbnail
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull().distinctBy { it.url }
+        }
+    }
+    // <-- KANSHO
+
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         val doc = titlePage(anime.url) // KANSHO
         val meta = PageAnalyzer.pageMeta(doc)
@@ -659,11 +701,27 @@ class WebSource(
     }
 
     /** Every season of a title addressed by TMDB id; the page itself usually lists only the season that is open. */
-    private suspend fun allEpisodes(url: String, doc: org.jsoup.nodes.Document): List<EpisodeLink>? {
-        val prefix = lists?.tvAddress?.substringBefore("{id}") ?: return null
-        val id = TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id ?: return null
-        val episodes = suspendCatching { fallback?.takeIf { it.available }?.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
+    private suspend fun allEpisodes(url: String, title: String, doc: org.jsoup.nodes.Document): List<EpisodeLink>? {
+        val catalogue = fallback?.takeIf { it.available } ?: return null
+        val prefix = lists?.tvAddress?.substringBefore("{id}")
+        val id = TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id ?: return ownEpisodes(url, title, doc, catalogue)
+        val episodes = suspendCatching { catalogue.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
         val address = PageAnalyzer.episodeAddress(doc, id) ?: episodeButton(url, id, doc) ?: return null
+        return episodeLinks(episodes, address)
+    }
+
+    /** The same for a title with an address of the site's own: the page shows where its episodes are, the name which show it is. */
+    private suspend fun ownEpisodes(url: String, title: String, doc: org.jsoup.nodes.Document, catalogue: ListFallback): List<EpisodeLink>? {
+        val own = PageAnalyzer.ownEpisodes(doc, url) ?: return null
+        val name = TitleCleaner.clean(title, config.name)
+        val episodes = suspendCatching { catalogue.idOf(name, ShowKind.Tv)?.let { catalogue.episodes(it) } }.getOrNull().orEmpty()
+        // Another show by the same name wouldn't have the episodes the page links to.
+        val known = episodes.map { it.season to it.number }.toSet()
+        if (episodes.isEmpty() || own.linked.count { it in known } * 10 < own.linked.size * 8) return null
+        return episodeLinks(episodes, own.address)
+    }
+
+    private fun episodeLinks(episodes: List<CatalogEpisode>, address: String): List<EpisodeLink> {
         val several = episodes.map { it.season }.toSet().size > 1
         return episodes.map { e ->
             val plain = "Episode ${e.number}"
@@ -679,7 +737,7 @@ class WebSource(
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         val doc = titlePage(anime.url) // KANSHO
-        val eps = allEpisodes(anime.url, doc) ?: PageAnalyzer.detectEpisodes(doc, config.taught?.episode) // KANSHO
+        val eps = allEpisodes(anime.url, anime.title, doc) ?: PageAnalyzer.detectEpisodes(doc, config.taught?.episode) // KANSHO
         if (eps.isEmpty()) {
             // A movie or single video: the page itself is the one episode.
             return listOf(
@@ -752,6 +810,7 @@ class WebSource(
         /** Pseudo-language that groups website sources in Browse under "Websites". */
         const val WEBSITE_LANG = "kansho-web"
         private const val FALLBACK_LOOKUPS = 12 // KANSHO
+        private const val SIMILAR_LOOKUPS = 10 // KANSHO
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
@@ -763,7 +822,7 @@ class WebSource(
         private const val EPISODE_LABEL = """^(\d+\s*[.:]\s+\S|(episode|ep\.?)\s*\d+)"""
 
         /** Raise when lists are read differently, so saved ones are loaded again. */
-        private const val LISTS_VERSION = 2
+        private const val LISTS_VERSION = 3
         private const val FRESH_MS = 15 * 60 * 1000L
         private const val LATEST_MS = 2 * 60 * 1000L
         private const val PAGE_MS = 60 * 1000L

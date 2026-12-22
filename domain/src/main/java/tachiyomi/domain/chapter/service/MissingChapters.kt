@@ -3,10 +3,22 @@ package tachiyomi.domain.chapter.service
 import tachiyomi.domain.chapter.model.Chapter
 import kotlin.math.floor
 
+// KANSHO -->
+/** Websites added by the user number their episodes season * 10000 + episode. */
+private const val SEASON_STEP = 10_000
+// <-- KANSHO
+
 fun List<Double>.missingChaptersCount(): Int {
     if (this.isEmpty()) {
         return 0
     }
+
+    // KANSHO -->
+    if (any { it >= SEASON_STEP }) {
+        return groupBy { (it / SEASON_STEP).toInt() }.values
+            .sumOf { season -> season.map { if (it < 0) it else it % SEASON_STEP }.missingChaptersCount() }
+    }
+    // <-- KANSHO
 
     val chapters = this
         // Ignore unknown chapter numbers
@@ -45,5 +57,8 @@ fun calculateChapterGap(higherChapter: Chapter?, lowerChapter: Chapter?): Int {
 
 fun calculateChapterGap(higherChapterNumber: Double, lowerChapterNumber: Double): Int {
     if (higherChapterNumber < 0.0 || lowerChapterNumber < 0.0) return 0
+    // KANSHO -->
+    if ((higherChapterNumber / SEASON_STEP).toInt() != (lowerChapterNumber / SEASON_STEP).toInt()) return 0
+    // <-- KANSHO
     return floor(higherChapterNumber).toInt() - floor(lowerChapterNumber).toInt() - 1
 }

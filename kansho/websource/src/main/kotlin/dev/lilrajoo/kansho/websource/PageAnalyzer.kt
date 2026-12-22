@@ -323,6 +323,37 @@ object PageAnalyzer {
     fun episodeTemplate(url: String, id: Long): String? = idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
         ?.let { url.substring(0, it.range.first) + "/{id}/{season}/{episode}" }
 
+    /** Where a title's own page plays an episode, with {season} and {episode} left open, and the ones it links to. */
+    class OwnEpisodes(val address: String, val linked: Set<Pair<Int, Int>>)
+
+    private val pathEpisode = Regex("""/(\d{1,2})/(\d{1,4})/?$""")
+    private val queryEpisode = Regex("""(?i)([?&]s(?:eason)?=)(\d{1,2})(&e(?:p|pisode)?=)(\d{1,4})$""")
+
+    /** For titles addressed by a name or a code of the site's own, which their episode links repeat. */
+    fun ownEpisodes(doc: Document, url: String): OwnEpisodes? {
+        val own = PageAddress.ownName(url) ?: return null
+        var address: String? = null
+        val linked = LinkedHashSet<Pair<Int, Int>>()
+        for (a in doc.select("a[href]")) {
+            val link = a.absUrl("href")
+            if ("/$own/" !in link && "/$own?" !in link) continue
+            val path = pathEpisode.find(link)
+            val query = if (path == null) queryEpisode.find(link) else null
+            val (template, season, episode) = when {
+                path != null -> Triple(link.substring(0, path.range.first) + "/{season}/{episode}", path.groupValues[1], path.groupValues[2])
+                query != null -> Triple(
+                    link.substring(0, query.range.first) + query.groupValues[1] + "{season}" + query.groupValues[3] + "{episode}",
+                    query.groupValues[2],
+                    query.groupValues[4],
+                )
+                else -> continue
+            }
+            if (address == null) address = template
+            if (address == template) linked += season.toInt() to episode.toInt()
+        }
+        return address?.let { OwnEpisodes(it, linked) }
+    }
+
     private val seasonHref = Regex("""(?i)(?:season[-_/ =]?|[-_/]s)0*(\d{1,2})(?:[-_/&]|e\d|ep|episode|$)""")
     private val seasonText = Regex("""(?i)^\W*(?:season|series|saison|temporada|s)\s*\.?\s*0*(\d{1,2})\b[^\n]{0,30}$""")
     private val seasonInEpisode = Regex("""(?i)\bs0*(\d{1,2})\s*e\d+""")

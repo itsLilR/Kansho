@@ -142,7 +142,7 @@ class SiteLayoutsTest {
             override val available = true
             override val englishOnly get() = only
             override suspend fun titles(kind: FallbackKind, page: Int) = emptyList<String>()
-            override suspend fun isEnglish(title: String) = when (title) {
+            override suspend fun isEnglish(title: String, kind: ShowKind?) = when (title) {
                 "Title 1" -> true
                 "Title 2" -> false
                 else -> null
@@ -154,6 +154,68 @@ class SiteLayoutsTest {
         titles().shouldContainExactly((1..8).filter { it != 2 }.map { "Title $it" })
         only = false
         titles().size shouldBe 8
+    }
+
+    /** Knows one show and what goes with it. */
+    private val catalogue = object : ListFallback {
+        override val available = true
+        override suspend fun titles(kind: FallbackKind, page: Int) = emptyList<String>()
+        override suspend fun idOf(title: String, kind: ShowKind) = if (title == "Some Show") 1399L else null
+        override suspend fun episodes(id: Long) = (1..2).flatMap { s -> (1..3).map { CatalogEpisode(s, it, null) } }
+        override suspend fun similar(title: String, kind: ShowKind?, id: Long?) =
+            listOf("Good Match", "Not Here").map { CatalogTitle(7, ShowKind.Tv, it, null, null) }
+    }
+
+    @Test
+    fun `every season when the page links to the open one only`(): Unit = runBlocking {
+        val site = Site(
+            mapOf(
+                "$base/#/tv/some-show-aB3" to "<a href='#/watch/tv/some-show-aB3?season=1&episode=1'>Pilot</a>",
+                "$base/#/title/s1399" to "<a href='#/watch/s1399/1/1'>Pilot</a><a href='#/watch/s1399/1/2'>Two</a>",
+                "$base/#/title/s1400" to "<a href='#/watch/s1400/9/1'>Episode 1</a><a href='#/watch/s1400/9/2'>Episode 2</a>",
+            ),
+        )
+        val source = WebSource(SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99), client, catalogue, site)
+        suspend fun episodes(path: String) = source.getEpisodeList(
+            SAnime.create().apply {
+                url = base + path
+                title = "Some Show"
+            },
+        ).map { it.url }
+        episodes("/#/tv/some-show-aB3").let {
+            it.size shouldBe 6
+            it.first() shouldBe "$base/#/watch/tv/some-show-aB3?season=2&episode=3"
+        }
+        episodes("/#/title/s1399").let {
+            it.size shouldBe 6
+            it.first() shouldBe "$base/#/watch/s1399/2/3"
+        }
+        episodes("/#/title/s1400").size shouldBe 2
+    }
+
+    @Test
+    fun `suggestions are what the catalogue recommends and the site has`(): Unit = runBlocking {
+        val site = Site(
+            mapOf(
+                "$base/search?q=Good+Match" to """<a href="/tv/good-match"><img src="/1.jpg" alt="Good Match"></a><a href="/tv/match-game"><img src="/2.jpg" alt="Match Game"></a>""",
+                "$base/search?q=Not+Here" to cards("/tv/trending-"),
+            ),
+        )
+        val config = SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99, searchTemplate = "/search?q={query}")
+        val source = WebSource(config, client, catalogue, site)
+        source.disableRelatedAnimesBySearch shouldBe true
+        source.fetchRelatedAnimeList(
+            SAnime.create().apply {
+                url = "$base/tv/some-show"
+                title = "Some Show"
+            },
+        ).map { it.url }.shouldContainExactly("$base/tv/good-match")
+    }
+
+    @Test
+    fun `search keeps titles whose address doesn't say what they are`() {
+        val doc = Jsoup.parse(cards("#/title/s", 2) + cards("#/movie/film-", 2) + cards("#/person/", 2), "$base/#/search")
+        KindPage.results(doc, null).size shouldBe 4
     }
 
     @Test

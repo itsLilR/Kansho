@@ -10,13 +10,19 @@ interface ListFallback {
     suspend fun titles(kind: FallbackKind, page: Int): List<String>
 
     /** A poster for [title] when one matches exactly, else null. Used when a site's own images won't load. */
-    suspend fun poster(title: String): String? = null
+    suspend fun poster(title: String, kind: ShowKind? = null): String? = null
 
     /** Whether added sites should list English titles only. Extensions aren't affected. */
     val englishOnly: Boolean get() = false
 
     /** Whether [title] was made in English; null when nothing by that name is known. */
-    suspend fun isEnglish(title: String): Boolean? = null
+    suspend fun isEnglish(title: String, kind: ShowKind? = null): Boolean? = null
+
+    /** The id of the best known title called exactly this. */
+    suspend fun idOf(title: String, kind: ShowKind): Long? = null
+
+    /** What people who liked a title also liked, found by its [id] or else its name. */
+    suspend fun similar(title: String, kind: ShowKind?, id: Long?): List<CatalogTitle> = emptyList()
 
     // For sites that address titles by TMDB id:
 
