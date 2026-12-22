@@ -214,7 +214,9 @@ class WebSource(
         if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion >= 3 && config.tvAddress != null && config.movieAddress != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
     private val listsLock = Mutex()
 
-    @Volatile private var searchTemplate: String? = config.searchTemplate
+    /** Search addresses behind a '#' that older versions found weren't checked well enough: look again. */
+    @Volatile private var searchTemplate: String? =
+        config.searchTemplate?.takeIf { !PageAddress.isRoute(it) || config.kindsVersion >= KINDS_VERSION }
 
     /** The site's TV and movie lists. Sites saved before this finder existed are looked at once, on first use. */
     private suspend fun lists(): Lists = lists ?: listsLock.withLock {
@@ -386,7 +388,10 @@ class WebSource(
             // The title must come up near the top without everything else, or it's just the usual page again.
             val words = TitleAddress.slug(known.title).split('-').filter { it.length > 3 }.toSet()
             val others = some.filter { o -> o.url != known.url && TitleAddress.slug(o.title).split('-').none { it in words } }.take(12)
-            return cards.take(5).any { it.url == known.url } && others.count { o -> cards.any { it.url == o.url } } < 2
+            if (cards.take(5).none { it.url == known.url } || others.count { o -> cards.any { it.url == o.url } } >= 2) return false
+            // Behind a '#' every address answers: a "not found" page can still carry the front page's titles.
+            return !PageAddress.isRoute(url) ||
+                suspendCatching { searchCards(PageAnalyzer.fillTemplate(template, "zqxjkvw")) }.getOrDefault(emptyList()).none { it.url == known.url }
         }
         // All at once, but the more usual address still wins.
         val template = coroutineScope {
@@ -863,7 +868,7 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 7
+        private const val KINDS_VERSION = 8
         private const val LINKS_PER_PAGE = 50
         private const val MAX_CANDIDATES = 3
 

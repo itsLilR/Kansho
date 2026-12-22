@@ -255,6 +255,17 @@ class SiteLayoutsTest {
             searchTemplate = "$base/?q={query}",
         )
         WebSource(config, client, renderer = site).getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
+
+        // A "not found" page with some of the front page's titles on it, saved as the search page by an older version.
+        val lost = films("Dune", "Heat")
+        val wrong = "$base/#/search?q="
+        val moved = Site(
+            site.pages + mapOf("${wrong}Dune" to lost, "${wrong}other" to lost, "${wrong}zqxjkvw" to lost),
+        )
+        WebSource(config.copy(kindsVersion = 7, searchTemplate = "$wrong{query}"), client, renderer = moved)
+            .getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
+        WebSource(config.copy(kindsVersion = 7, searchTemplate = "$wrong{query}"), client, renderer = moved)
+            .getSearchAnime(1, "other", AnimeFilterList()).animes.none { it.title == "Dune" } shouldBe true
     }
 
     @Test
