@@ -245,13 +245,18 @@ object PageAnalyzer {
     }
 
     private val spokenKind = Regex("""(?i)^(.+?)\s*[,·|–—]\s*(tv|movie|film|series|show|anime)\b.*""")
-    private val cardLabel = Regex("""(?i)^(tv|movie|film|series|show|anime|new|hd|cam|top|season|episode|ep|s\d+)\b.{0,8}$""")
+    private val cardFact = Regex("""\(?((19|20)\d{2}|\d{1,2}\.\d|\d{1,3}%)\)?""")
+    private val cardLabel = Regex("""(?i)^(tv|movie|film|series|show|anime|new|hd|cam|4k|uhd|top|season|episode|ep|s\d+)\b.{0,8}$""")
 
     /** The title on a card with its kind, genre and score in elements of their own, which run together as one text. */
     private fun namedFirst(a: Element): String {
         spokenKind.find(a.attr("aria-label").trim())?.let { return it.groupValues[1] }
-        val texts = a.allElements.map { it.ownText().trim() }.filter { t -> t.any(Char::isLetter) }
-        return if (texts.size < 3) "" else texts.firstOrNull { it.length > 2 && !cardLabel.matches(it) }.orEmpty()
+        val all = a.allElements.map { it.ownText().trim() }.filter { it.isNotEmpty() }
+        val texts = all.filter { t -> t.any(Char::isLetter) }
+        a.attr("aria-label").trim().let { if (it.length > 1 && it in texts) return it }
+        // "Dune" and "2021" next to each other read "Dune2021".
+        val apart = texts.size >= 3 || (texts.isNotEmpty() && all.any { cardFact.matches(it) })
+        return if (apart) texts.firstOrNull { it.length > 2 && !cardLabel.matches(it) }.orEmpty() else ""
     }
 
     fun cardOf(item: Element): Card? {

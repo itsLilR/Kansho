@@ -211,7 +211,7 @@ class WebSource(
     }
 
     @Volatile private var lists: Lists? =
-        if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion >= 3 && config.tvUrl != null && config.movieUrl != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
+        if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion >= 3 && config.tvAddress != null && config.movieAddress != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
     private val listsLock = Mutex()
 
     @Volatile private var searchTemplate: String? = config.searchTemplate
@@ -703,6 +703,27 @@ class WebSource(
     /** Where the site plays an episode, once one of its episode buttons was tried. Empty when that led nowhere. */
     @Volatile private var episodeTemplate: String? = null
 
+    /** Tries where sites usually play an episode. Only counts when the site also says that nonsense isn't there. */
+    private suspend fun usualEpisode(url: String, id: Long): String? {
+        if (PageAddress.isRoute(url)) return null
+        if (episodeTemplate == null) {
+            val own = TitleAddress.parts(url)?.prefix?.let { "$it{id}" }
+            val found = listOfNotNull(own, "$baseUrl/watch/tv/{id}", "$baseUrl/watch/{id}").firstOrNull { start ->
+                suspend fun exists(rest: String) = try {
+                    request(start.replace("{id}", id.toString()) + rest)
+                    true
+                } catch (_: IOException) {
+                    null
+                } catch (_: WebSourceException) {
+                    false
+                }
+                exists("/1/1") == true && exists("/x9/x9") == false
+            } ?: return null
+            episodeTemplate = "$found/{season}/{episode}"
+        }
+        return episodeTemplate?.ifEmpty { null }?.replace("{id}", id.toString())
+    }
+
     private suspend fun episodeButton(url: String, id: Long, doc: org.jsoup.nodes.Document): String? {
         val template = episodeTemplate ?: run {
             if (renderer == null || PageAnalyzer.detectEpisodes(doc, config.taught?.episode).isNotEmpty()) return null
@@ -718,7 +739,7 @@ class WebSource(
         val prefix = lists?.tvAddress?.substringBefore("{id}")
         val id = TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id ?: return ownEpisodes(url, title, doc, catalogue)
         val episodes = suspendCatching { catalogue.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
-        val address = PageAnalyzer.episodeAddress(doc, id) ?: episodeButton(url, id, doc) ?: return null
+        val address = PageAnalyzer.episodeAddress(doc, id) ?: usualEpisode(url, id) ?: episodeButton(url, id, doc) ?: return null
         return episodeLinks(episodes, address)
     }
 
@@ -773,6 +794,13 @@ class WebSource(
             }
         }
     }
+
+    // KANSHO -->
+    // Titles are saved with their whole address, which the default would put behind the site's once more.
+    override fun getAnimeUrl(anime: SAnime): String = whole(anime.url)
+    override fun getEpisodeUrl(episode: SEpisode): String = whole(episode.url)
+    private fun whole(url: String) = if (url.startsWith("http")) url else baseUrl.trimEnd('/') + "/" + url.trimStart('/')
+    // <-- KANSHO
 
     override suspend fun getSeasonList(anime: SAnime): List<SAnime> = emptyList()
 

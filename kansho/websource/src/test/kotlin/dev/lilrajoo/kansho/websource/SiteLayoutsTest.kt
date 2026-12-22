@@ -223,7 +223,10 @@ class SiteLayoutsTest {
         fun title(card: String) = PageAnalyzer.cardOf(Jsoup.parse(card, base).selectFirst("li")!!)?.title
         title("<li><a href='#/title/s2734'><img src='/1.jpg' alt=''><span>Law and Order</span><span>TV Show</span><span>TV</span><i>Crime</i></a></li>") shouldBe "Law and Order"
         title("<li><a href='#/title/s2734' aria-label='Law and Order, TV Show · Crime'><img src='/1.jpg' alt=''><b>TV</b><b>Crime</b></a></li>") shouldBe "Law and Order"
-        title("<li><a href='/x/9'>Dune <span>2021</span></a></li>") shouldBe "Dune 2021"
+        title("<li><a href='/x/9'>Dune <span>2021</span></a></li>") shouldBe "Dune"
+        title("<li><a href='/x/9'><i>4K</i><b>Dune</b><small>2021</small></a></li>") shouldBe "Dune"
+        title("<li><a href='/x/9' aria-label='Lost'><b>Lost</b><small>2004 · Series</small></a></li>") shouldBe "Lost"
+        title("<li><a href='/x/9'><b>1917</b></a></li>") shouldBe "1917"
     }
 
     @Test
@@ -252,6 +255,30 @@ class SiteLayoutsTest {
             searchTemplate = "$base/#/search?q={query}",
         )
         WebSource(config, client, renderer = site).getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
+    }
+
+    @Test
+    fun `episodes the page doesn't link to are looked for at the usual address`(): Unit = runBlocking {
+        val sent = "<html><body>" + (1..9).joinToString("") { "<a href='/page/$it'>Page $it</a>" } + "</body></html>"
+        val plain = OkHttpClient.Builder().addInterceptor { chain ->
+            val there = "x9" !in chain.request().url.encodedPath && "/watch/" !in chain.request().url.encodedPath
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (there) 200 else 404).message("OK")
+                .body(sent.toResponseBody()).build()
+        }.build()
+        val config = SiteConfig(
+            id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99,
+            tvUrl = "$base/tv", movieUrl = "$base/movies", tvAddress = "$base/tv/{id}", movieAddress = "$base/movie/{id}",
+        )
+        val source = WebSource(config, plain, catalogue)
+        val show = SAnime.create().apply {
+            url = "$base/tv/1399"
+            title = "Some Show"
+        }
+        source.getEpisodeList(show).let {
+            it.size shouldBe 6
+            it.first().url shouldBe "$base/tv/1399/2/3"
+        }
+        source.getAnimeUrl(show) shouldBe "$base/tv/1399"
     }
 
     @Test
