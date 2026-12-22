@@ -216,9 +216,6 @@ class WebSource(
 
     @Volatile private var searchTemplate: String? = config.searchTemplate
 
-    /** Search addresses found by older versions weren't checked well enough. */
-    @Volatile private var searchChecked = config.searchTemplate != null && config.kindsVersion >= KINDS_VERSION
-
     /** The site's TV and movie lists. Sites saved before this finder existed are looked at once, on first use. */
     private suspend fun lists(): Lists = lists ?: listsLock.withLock {
         lists ?: suspendCatching { findLists() }.getOrNull()?.also { lists = it } ?: Lists(config.tvUrl, config.movieUrl, null, null)
@@ -227,7 +224,7 @@ class WebSource(
     /** Remembers what was found, on top of the saved site. */
     private fun remember(found: Lists?) {
         // Without a TMDB key the ids couldn't be checked: look again once there is one.
-        val complete = found != null && (fallback?.available == true || (found.tv == null && found.movie == null))
+        val complete = found != null && (fallback?.available == true || (found.tv == null && found.movie == null && fallback == null))
         onConfigUpdated?.invoke(
             config.copy(
                 tvUrl = found?.tv ?: config.tvUrl,
@@ -257,19 +254,25 @@ class WebSource(
             }
         }
         val catalogue = fallback?.takeIf { it.available }
+        /** The ids could be the site's own: they must name the same titles on TMDB. */
+        suspend fun named(cards: List<Card>, kind: ShowKind): Boolean = catalogue != null && coroutineScope {
+            cards.mapNotNull { c -> TitleAddress.parts(c.url)?.let { c to it.id } }.take(5).map { (c, id) ->
+                async { TitleAddress.matches(c, suspendCatching { catalogue.namesOf(id, kind) }.getOrDefault(emptyList())) }
+            }.awaitAll().count { it } >= 3
+        }
         suspend fun look(url: String?, kind: ShowKind): Pair<String?, String?> {
             if (url == null) return null to null
             val cards = suspendCatching { kindCards(url, kind, 1).cards }.getOrDefault(emptyList())
             if (cards.size < 3) return null to null
             val address = TitleAddress.learn(cards.map { it.url }) ?: return url to null
-            if (catalogue == null) return url to null
-            // The ids could be the site's own: they must name the same titles on TMDB.
-            val same = coroutineScope {
-                cards.mapNotNull { c -> TitleAddress.parts(c.url)?.let { c to it.id } }.take(5).map { (c, id) ->
-                    async { TitleAddress.matches(c, suspendCatching { catalogue.namesOf(id, kind) }.getOrDefault(emptyList())) }
-                }.awaitAll().count { it }
-            }
-            return url to address.takeIf { same >= 3 }
+            return url to address.takeIf { named(cards, kind) }
+        }
+        /** Without a list page, the titles on the front page show how the site addresses them. */
+        suspend fun fromFront(kind: ShowKind): String? {
+            if (catalogue == null) return null
+            val doc = suspendCatching { loadRendered(menu, null) }.getOrNull() ?: return null
+            val cards = PageAnalyzer.parseListing(doc, ListingSelectors("a[href]:has(img)")).filter { ShowKind.of(it.url) == kind }
+            return TitleAddress.learn(cards.map { it.url }, least = 3)?.takeIf { named(cards, kind) }
         }
         suspend fun find(candidates: List<String>, known: String?, kind: ShowKind): Pair<String?, String?> {
             for (url in (candidates + listOfNotNull(known)).distinct().take(MAX_CANDIDATES)) {
@@ -284,8 +287,10 @@ class WebSource(
             val b = async { find(nav.movie.filter { it != nav.tv.firstOrNull() }, config.movieUrl, ShowKind.Movie) }
             a.await() to b.await()
         }
-        val (tv, tvAddress) = shows
-        val (movie, movieAddress) = movies
+        val (tv, tvLearned) = shows
+        val (movie, movieLearned) = movies
+        val tvAddress = tvLearned ?: if (tv == null) fromFront(ShowKind.Tv) else null
+        val movieAddress = movieLearned ?: if (movie == null) fromFront(ShowKind.Movie) else null
         return Lists(tv, movie, tvAddress, movieAddress).also(::remember)
     }
 
@@ -337,7 +342,7 @@ class WebSource(
     /** Shows and movies in turn: what an added site opens with, instead of its home page's rows. */
     private suspend fun mixedPage(page: Int, sort: CatalogSort = CatalogSort.Popular, genre: String? = null): AnimesPage? {
         val l = lists()
-        if (l.tv == null || l.movie == null) return null
+        if ((l.tv ?: l.tvAddress) == null || (l.movie ?: l.movieAddress) == null) return null
         val (tv, movies) = coroutineScope {
             val a = async { suspendCatching { kindPage(ShowKind.Tv, page, sort, genre) } }
             val b = async { suspendCatching { kindPage(ShowKind.Movie, page, sort, genre) } }
@@ -365,8 +370,10 @@ class WebSource(
     /** Sites that build their search page with JavaScript don't say where it is: try the usual addresses with a known title. */
     private suspend fun findSearch(): String? {
         val saved = searchTemplate
-        if (saved != null && (searchChecked || renderer == null || !PageAddress.isRoute(lists().movie ?: lists().tv ?: config.listingUrl))) return saved
         val l = lists()
+        // With the pages behind a '#', an address without one is only the front page again.
+        val routed = PageAddress.isRoute(l.movie ?: l.tv ?: config.listingUrl)
+        if (saved != null && (!routed || PageAddress.isRoute(saved))) return saved
         val kind = if (l.movie != null) ShowKind.Movie else ShowKind.Tv
         val some = suspendCatching {
             l.url(kind)?.let { kindCards(it, kind, 1).cards }
@@ -388,7 +395,6 @@ class WebSource(
             tries.firstOrNull { it.second.await() }?.first.also { tries.forEach { t -> t.second.cancel() } }
         }
         searchTemplate = template
-        searchChecked = template != null
         if (template == null) return null
         remember(lists)
         return template
@@ -857,7 +863,7 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 6
+        private const val KINDS_VERSION = 7
         private const val LINKS_PER_PAGE = 50
         private const val MAX_CANDIDATES = 3
 

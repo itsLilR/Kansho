@@ -252,7 +252,7 @@ class SiteLayoutsTest {
             kindsVersion = 5,
             tvUrl = "$base/#/series",
             movieUrl = "$base/#/movies",
-            searchTemplate = "$base/#/search?q={query}",
+            searchTemplate = "$base/?q={query}",
         )
         WebSource(config, client, renderer = site).getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
     }
@@ -279,6 +279,19 @@ class SiteLayoutsTest {
             it.first().url shouldBe "$base/tv/1399/2/3"
         }
         source.getAnimeUrl(show) shouldBe "$base/tv/1399"
+    }
+
+    @Test
+    fun `a site without list pages is known by its front page`(): Unit = runBlocking {
+        val known = object : ListFallback {
+            override val available = true
+            override suspend fun titles(kind: FallbackKind, page: Int) = emptyList<String>()
+            override suspend fun namesOf(id: Long, kind: ShowKind) = listOf("Title $id")
+            override suspend fun find(query: String) = listOf(CatalogTitle(77, ShowKind.Movie, "Found", null, null))
+        }
+        val site = Site(mapOf(base to cards("/tv/", 3) + cards("/movie/", 5)))
+        val source = WebSource(SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base), client, known, site)
+        source.getSearchAnime(1, "found", AnimeFilterList()).animes.map { it.url }.shouldContainExactly("$base/movie/77")
     }
 
     @Test

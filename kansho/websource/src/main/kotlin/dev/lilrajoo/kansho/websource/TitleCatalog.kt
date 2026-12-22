@@ -59,10 +59,10 @@ object TitleAddress {
     }
 
     /** The template most of [urls] follow, or null when they have no ids in a common place. */
-    fun learn(urls: List<String>): String? {
+    fun learn(urls: List<String>, least: Int = 4): String? {
         val all = urls.mapNotNull(::parts)
         val same = all.groupBy { it.prefix to it.slash }.values.maxByOrNull { it.size } ?: return null
-        if (same.size < 4 || same.size < urls.size * 0.6) return null
+        if (same.size < least || same.size < urls.size * 0.6) return null
         val slugs = same.count { it.slug != null } * 2 > same.size
         val years = same.count { it.year != null } * 2 > same.size
         return same[0].prefix + "{id}" + (if (slugs) "-{slug}" else "") + (if (years) "-{year}" else "") + same[0].slash
