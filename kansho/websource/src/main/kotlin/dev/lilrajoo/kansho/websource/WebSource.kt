@@ -26,6 +26,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
+import java.io.IOException
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 
 // KANSHO -->
@@ -73,13 +75,22 @@ class WebSource(
     private val pages = ConcurrentHashMap<String, Page>()
     private val pageLocks = ConcurrentHashMap<String, Mutex>()
 
-    private suspend fun fetch(url: String): Page = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    private suspend fun fetch(url: String): Page = try {
+        request(url)
+    } catch (e: IOException) {
+        // Being offline and unknown addresses have their own messages.
+        if (e is UnknownHostException) throw e
+        throw WebSourceException(SiteProblems.unreachable(config.name, e), e)
+    }
+
+    private suspend fun request(url: String): Page = kotlinx.coroutines.withContext(Dispatchers.IO) {
         client.newCall(requestFor(url)).execute().use { resp ->
             val body = resp.body.string()
+            if (PageAnalyzer.isBrowserOnly(body)) throw WebSourceException(SiteProblems.browserOnly(config.name))
             if (PageAnalyzer.looksBlocked(resp.code, body)) {
-                throw WebSourceException("${config.name} shows a bot check. Open it in the browser, pass the check yourself, then try again.")
+                throw WebSourceException(SiteProblems.botCheck(config.name))
             }
-            if (!resp.isSuccessful) throw WebSourceException("${config.name} answered HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw WebSourceException(SiteProblems.http(config.name, resp.code))
             Page(System.currentTimeMillis(), body, resp.request.url.toString())
         }
     }
@@ -306,9 +317,12 @@ class WebSource(
         val l = lists()
         if (l.tv == null || l.movie == null) return null
         val (tv, movies) = coroutineScope {
-            val a = async { suspendCatching { kindPage(ShowKind.Tv, page, sort, genre) }.getOrNull() }
-            val b = async { suspendCatching { kindPage(ShowKind.Movie, page, sort, genre) }.getOrNull() }
-            a.await() to b.await()
+            val a = async { suspendCatching { kindPage(ShowKind.Tv, page, sort, genre) } }
+            val b = async { suspendCatching { kindPage(ShowKind.Movie, page, sort, genre) } }
+            val both = a.await() to b.await()
+            // One of the two is still worth showing.
+            if (both.first.isFailure && both.second.isFailure) both.first.getOrThrow()
+            both.first.getOrNull() to both.second.getOrNull()
         }
         val x = tv?.animes.orEmpty()
         val y = movies?.animes.orEmpty()
@@ -383,7 +397,20 @@ class WebSource(
         // KANSHO: the site changed its layout since it was taught: find the list again rather than show nothing
         if (cards.isEmpty() && config.listing != null) cards = PageAnalyzer.parseListing(doc, PageAnalyzer.detectListing(doc))
         if (filterQuery != null) cards = cards.filter { it.title.contains(filterQuery, ignoreCase = true) }
-        if (kind != null) cards = cards.filter { ShowKind.of(it.url) == kind } // KANSHO
+        // KANSHO -->
+        val any = cards.isNotEmpty()
+        if (kind != null) cards = cards.filter { ShowKind.of(it.url) == kind }
+        // An empty search is an answer; an empty list means something is wrong.
+        if (cards.isEmpty() && page <= 1 && filterQuery == null && !key.startsWith("search:")) {
+            throw WebSourceException(
+                when {
+                    any && kind != null -> SiteProblems.noKind(config.name, kind)
+                    looksLikeShell(doc) -> SiteProblems.stayedEmpty(config.name)
+                    else -> SiteProblems.noList(config.name)
+                },
+            )
+        }
+        // <-- KANSHO
         return AnimesPage(toAnimes(cards), next != null && next != url)
     }
 
@@ -426,9 +453,13 @@ class WebSource(
         }?.takeIf { it.animes.isNotEmpty() || page > 1 }
     }
 
-    override suspend fun getPopularAnime(page: Int): AnimesPage =
-        suspendCatching { openingPage(page) }.getOrNull()
-            ?: listingPage("popular", page, config.popularUrl ?: config.listingUrl)
+    override suspend fun getPopularAnime(page: Int): AnimesPage {
+        val opening = suspendCatching { openingPage(page) }
+        opening.getOrNull()?.let { return it }
+        return suspendCatching { listingPage("popular", page, config.popularUrl ?: config.listingUrl) }
+            // What kept the site's own lists from loading says more than what is wrong with the added page.
+            .getOrElse { throw opening.exceptionOrNull() ?: it }
+    }
     // <-- KANSHO
 
     override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage {
@@ -695,7 +726,7 @@ class WebSource(
     }
 }
 
-class WebSourceException(message: String) : Exception(message)
+class WebSourceException(message: String, cause: Throwable? = null) : Exception(message, cause)
 // <-- KANSHO
 
 // KANSHO -->
@@ -706,8 +737,8 @@ enum class ShowKind {
     ;
 
     companion object {
-        private val movie = Regex("""(?i)/(movies?|films?|watch-movie)(/|-|$)|-movie(/|$)""")
-        private val tv = Regex("""(?i)/(tv|tv-?shows?|tv-?series|series|shows?|seasons?|episodes?|drama|anime)(/|-|$)""")
+        private val movie = Regex("""(?i)/(movies?|films?|watch-movie|tmdb-movie)(/|-|$)|-movie(/|$)""")
+        private val tv = Regex("""(?i)/(tv|tmdb-(?:tv|show|series)|tv-?shows?|tv-?series|series|shows?|seasons?|episodes?|drama|anime)(/|-|$)""")
 
         fun of(url: String): ShowKind? = when {
             movie.containsMatchIn(url) -> Movie

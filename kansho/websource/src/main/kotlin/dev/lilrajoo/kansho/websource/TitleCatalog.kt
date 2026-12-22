@@ -40,7 +40,7 @@ object TitleAddress {
     fun ownLinks(url: String): String? =
         parts(url)?.id?.let { id -> """a[href*="/$id/"], a[href$="/$id"]""" }
 
-    private val shape = Regex("""^(.*/)(\d+)(?:-([^/?#]+))?(/?)$""")
+    private val shape = Regex("""^(.*/(?:tmdb-(?:[a-z]+-)?)?)(\d+)(?:-([^/?#]+))?(/?)$""")
     private val endsInYear = Regex("""^(.+)-((?:19|20)\d{2})$""")
 
     /** A title's address taken apart. */

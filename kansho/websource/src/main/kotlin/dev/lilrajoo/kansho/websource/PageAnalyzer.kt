@@ -479,6 +479,9 @@ object PageAnalyzer {
         return PageKind.UNKNOWN
     }
 
+    /** A check that lets only browsers in (Anubis). The page comes with a normal answer, so its code says nothing. */
+    fun isBrowserOnly(html: String): Boolean = "/.within.website/x/cmd/anubis/" in html
+
     /** True for Cloudflare / similar challenge pages and login walls. The user must pass these themselves. */
     fun looksBlocked(code: Int, html: String): Boolean {
         if (code == 403 || code == 503 || code == 429) {

@@ -236,7 +236,9 @@ class CloudflareInterceptor(
         // Because OkHttp's enqueue only handles IOExceptions, wrap the exception so that
         // we don't crash the entire app
         catch (e: CloudflareBypassException) {
-            throw IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), e)
+            // KANSHO -->
+            throw BotCheckException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), e)
+            // <-- KANSHO
         } catch (e: Exception) {
             // ANK -->
             // Throwing it cleared the flag, which whoever runs this thread may still check
@@ -467,6 +469,11 @@ private fun HttpUrl.origin(): String {
 }
 
 private val COOKIE_NAMES = listOf("cf_clearance")
+
+// KANSHO -->
+/** The site wants the user to pass a check themselves. */
+class BotCheckException(message: String, cause: Throwable) : IOException(message, cause)
+// <-- KANSHO
 
 private class CloudflareBypassException(
     // ANK -->

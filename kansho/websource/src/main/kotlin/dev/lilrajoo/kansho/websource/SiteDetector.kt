@@ -36,6 +36,10 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
             steps += ReportStep("Load page", false, it.message ?: it.javaClass.simpleName)
             return DetectionOutcome.Failed("Couldn't load the page.", report())
         }
+        if (PageAnalyzer.isBrowserOnly(home.body)) {
+            val site = home.finalUrl.substringAfter("://").substringBefore('/')
+            return DetectionOutcome.Failed(SiteProblems.browserOnly(site), report())
+        }
         if (PageAnalyzer.looksBlocked(home.code, home.body)) {
             steps += ReportStep("Load page", false, "Bot check or access wall (HTTP ${home.code})")
             return DetectionOutcome.Blocked(report())
