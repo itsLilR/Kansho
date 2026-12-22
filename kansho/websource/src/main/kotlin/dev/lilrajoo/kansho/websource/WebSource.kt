@@ -412,7 +412,9 @@ class WebSource(
         val plain = read(raw)
         val route = PageAddress.isRoute(url)
         if (renderer == null || (!route && (plain.isNotEmpty() || !looksLikeShell(raw)))) return plain
-        return renderer.render(url, null, LINKS_PER_PAGE)?.let { read(Jsoup.parse(it, url)) }.orEmpty()
+        // Behind a '#' the menu and filters are there long before the results: wait for a title with a picture.
+        val html = if (route) renderer.render(url, "main a[href] img, [role=main] a[href] img") else renderer.render(url, null, LINKS_PER_PAGE)
+        return html?.let { read(Jsoup.parse(it, url)) }.orEmpty()
     }
     // <-- KANSHO
 
