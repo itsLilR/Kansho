@@ -89,6 +89,9 @@ fun MangaCompactGridItem(
     // KMK -->
     libraryColored: Boolean = true,
     // KMK <--
+    // KANSHO -->
+    cover: MangaCover = MangaCover.Book,
+    // <-- KANSHO
 ) {
     // KMK -->
     val bgColor = coverData.dominantCoverColors?.first?.let { Color(it) }.takeIf { libraryColored }
@@ -111,7 +114,7 @@ fun MangaCompactGridItem(
                     )
                 } else {
                     // KMK <--
-                    MangaCover.Book(
+                    cover(
                         modifier = Modifier
                             // KMK -->
                             // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
@@ -126,6 +129,7 @@ fun MangaCompactGridItem(
                     )
                 }
             },
+            ratio = cover.ratio, // KANSHO
             badgesStart = coverBadgeStart,
             badgesEnd = coverBadgeEnd,
             content = {
@@ -223,6 +227,9 @@ fun MangaComfortableGridItem(
     usePanoramaCover: Boolean,
     fitToPanoramaCover: Boolean = false,
     // KMK <--
+    // KANSHO -->
+    cover: MangaCover = MangaCover.Book,
+    // <-- KANSHO
 ) {
     // KMK -->
     val coverIsWide = coverRatio.floatValue <= RatioSwitchToPanorama
@@ -266,7 +273,7 @@ fun MangaComfortableGridItem(
                             )
                         } else {
                             // KMK <--
-                            MangaCover.Book(
+                            cover(
                                 modifier = Modifier
                                     // KMK -->
                                     // .alpha(if (isSelected) GridSelectedCoverAlpha else coverAlpha)
@@ -295,7 +302,7 @@ fun MangaComfortableGridItem(
                 ratio = if (fitToPanoramaCover && usePanoramaCover && coverIsWide) {
                     MangaCover.Panorama.ratio
                 } else {
-                    MangaCover.Book.ratio
+                    cover.ratio
                 },
                 // KMK <--
                 badgesStart = coverBadgeStart,

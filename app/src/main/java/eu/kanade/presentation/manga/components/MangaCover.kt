@@ -50,6 +50,11 @@ enum class MangaCover(val ratio: Float) {
     // AY -->
     Thumb(16f / 9f),
     // <-- AY
+
+    // KANSHO -->
+    /** A shortened poster, so more of them fit in the library. */
+    Short(7f / 8f),
+    // <-- KANSHO
     ;
 
     enum class Size {

@@ -37,6 +37,7 @@ internal fun LibraryComfortableGrid(
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             MangaComfortableGridItem(
+                cover = eu.kanade.presentation.manga.components.MangaCover.Short, // KANSHO
                 isSelected = manga.id in selection,
                 title = manga.title,
                 coverData = MangaCover(

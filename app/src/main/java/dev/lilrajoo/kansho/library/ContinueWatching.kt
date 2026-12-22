@@ -153,7 +153,7 @@ fun ContinueWatchingRow(
         Text(
             text = stringResource(KSR.strings.continue_watching),
             style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
         )
         LazyRow(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
@@ -164,7 +164,7 @@ fun ContinueWatchingRow(
                 Box {
                     Column(
                         Modifier
-                            .width(104.dp)
+                            .width(88.dp)
                             .combinedClickable(onClick = { onClick(item) }, onLongClick = { menu = true }),
                     ) {
                         // A still at the resume position when there is a file to take it from.
@@ -178,10 +178,10 @@ fun ContinueWatchingRow(
                                 model = shown,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
                             )
                         } else {
-                            MangaCover.Book(
+                            MangaCover.Square(
                                 data = item.cover,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -194,7 +194,7 @@ fun ContinueWatchingRow(
                         }
                         Text(
                             text = item.title,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
