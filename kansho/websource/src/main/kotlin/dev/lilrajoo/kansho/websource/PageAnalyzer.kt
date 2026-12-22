@@ -236,6 +236,14 @@ object PageAnalyzer {
     private fun absolute(base: String, url: String): String =
         runCatching { java.net.URI(base).resolve(url).toString() }.getOrDefault(url)
 
+    /** The text on a card that its address repeats: the title, without the year, genre and score around it. */
+    private fun namedInAddress(item: Element, href: String): String {
+        val address = "-" + TitleAddress.slug(href) + "-"
+        return item.allElements.map { it.ownText().trim() }
+            .filter { t -> TitleAddress.slug(t).let { it.length > 2 && it.any(Char::isLetter) && "-$it-" in address } }
+            .maxByOrNull { it.length }.orEmpty()
+    }
+
     fun cardOf(item: Element): Card? {
         val a = (if (item.tagName() == "a" && usableLink(item)) item else null)
             ?: item.select("a[href]").filter(::usableLink).let { links ->
@@ -246,6 +254,7 @@ object PageAnalyzer {
             a.attr("title"),
             item.selectFirst("h1,h2,h3,h4,h5,h6,[class*=title],[class*=name]")?.text().orEmpty(),
             img?.attr("alt").orEmpty(),
+            namedInAddress(item, a.attr("href")),
             a.text(),
             item.text(),
         ).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null

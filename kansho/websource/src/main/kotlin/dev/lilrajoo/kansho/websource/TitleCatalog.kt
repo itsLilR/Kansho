@@ -89,9 +89,15 @@ object KindPage {
         fun isTitle(url: String) = PageAddress.page(url).substringBefore('?').trimEnd('/') != here
         // Addresses that say what they are decide; a site whose addresses don't is taken at its word.
         val telling = doc.select("a[href]").map { it.absUrl("href") }.filter { isTitle(it) && ShowKind.of(it) != null }.toSet().size >= 4
-        fun fits(url: String) = isTitle(url) && (!telling || ShowKind.of(url) == kind)
-        fun of(l: ListingSelectors?): List<Card> = l?.let { PageAnalyzer.parseListing(doc, it) }.orEmpty().filter { fits(it.url) }
-        return listOf(of(saved), of(PageAnalyzer.detectListing(doc) { fits(it.absUrl("href")) })).maxBy { it.size }
+        fun read(fits: (String) -> Boolean): List<Card> {
+            fun of(l: ListingSelectors?): List<Card> = l?.let { PageAnalyzer.parseListing(doc, it) }.orEmpty().filter { fits(it.url) }
+            return listOf(of(saved), of(PageAnalyzer.detectListing(doc) { fits(it.absUrl("href")) })).maxBy { it.size }
+        }
+        val sure = read { isTitle(it) && (!telling || ShowKind.of(it) == kind) }
+        if (sure.size >= 4 || !telling) return sure
+        // "/title/dune" among the "/movie/…" of a movie page doesn't say what it is, but isn't a show either.
+        val likely = read { url -> isTitle(url) && ShowKind.of(url).let { it == kind || it == null } }
+        return if (likely.count { ShowKind.of(it.url) == kind } * 2 > likely.size) likely else sure
     }
 
     /** Search results: shows and movies together, often few, and next to people or lists that match too. */

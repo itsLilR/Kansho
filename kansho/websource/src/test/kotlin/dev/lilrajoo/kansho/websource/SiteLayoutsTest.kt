@@ -101,6 +101,41 @@ class SiteLayoutsTest {
     }
 
     @Test
+    fun `a menu that comes after the titles is waited for`(): Unit = runBlocking {
+        val sent = "<html><body>" + cards("/media/tmdb-movie-9") + "</body></html>"
+        val plain = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body((if (chain.request().url.encodedPath == "/") sent else shell).toResponseBody()).build()
+        }.build()
+        val site = Site(
+            mapOf(
+                base to """<a href="/discover/more/popular/movie">More</a>""",
+                "$base/discover/more/popular/movie" to cards("/media/tmdb-movie-1"),
+                "$base/discover/more/popular/tv" to cards("/media/tmdb-tv-1"),
+            ),
+        )
+        val config = SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base, listing = ListingSelectors("div.card"))
+        WebSource(config, plain, renderer = site).getPopularAnime(1).animes.take(2).map { it.url }
+            .shouldContainExactly("$base/media/tmdb-tv-11", "$base/media/tmdb-movie-11")
+    }
+
+    @Test
+    fun `a movie page may hold addresses that don't say what they are`() {
+        val items = (1..12).joinToString("") {
+            val k = if (it % 3 == 0) "title" else "movie"
+            """<li><a href="#/$k/film-$it"><img src="/$it.jpg" alt="Film $it"></a></li>"""
+        }
+        KindPage.cards(Jsoup.parse("<ul>$items</ul>", "$base/#/movies"), null, ShowKind.Movie).size shouldBe 12
+        KindPage.cards(Jsoup.parse("<ul>$items</ul>", "$base/#/series"), null, ShowKind.Tv).size shouldBe 0
+    }
+
+    @Test
+    fun `a card's title comes without what is written around it`() {
+        val card = """<li><a href="#/movie/avengers-doomsday-Wvr8M"><img src="/1.jpg" alt=""><span>Avengers: Doomsday</span><i>Movie</i><i>Sci-Fi</i><b>72%</b></a></li>"""
+        PageAnalyzer.cardOf(Jsoup.parse(card, base).selectFirst("li")!!)?.title shouldBe "Avengers: Doomsday"
+    }
+
+    @Test
     fun `reads where an episode button led`() {
         PageAnalyzer.episodeTemplate("$base/watch/33238/1/1", 33238) shouldBe "$base/watch/{id}/{season}/{episode}"
         PageAnalyzer.episodeTemplate("$base/watch/99/1/1", 33238) shouldBe null

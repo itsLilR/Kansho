@@ -210,7 +210,7 @@ class WebSource(
     }
 
     @Volatile private var lists: Lists? =
-        if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion == 3 && config.tvUrl != null && config.movieUrl != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
+        if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion >= 3 && config.tvUrl != null && config.movieUrl != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
     private val listsLock = Mutex()
 
     @Volatile private var searchTemplate: String? = config.searchTemplate
@@ -240,6 +240,11 @@ class WebSource(
     private suspend fun findLists(): Lists {
         var nav = SectionFinder.kindCandidates(loadRendered(config.listingUrl, config.taught?.show), baseUrl)
         var menu = config.listingUrl
+        // Some sites send their titles first and add the menu afterwards.
+        if (nav.tv.isEmpty() && nav.movie.isEmpty() && renderer != null) {
+            suspendCatching { renderer.render(menu, null) }.getOrNull()
+                ?.let { nav = SectionFinder.kindCandidates(Jsoup.parse(it, menu), baseUrl) }
+        }
         // Added from a page without a menu, such as a playing video: the site's front page has one.
         if (nav.tv.isEmpty() && nav.movie.isEmpty() && config.listingUrl.trimEnd('/') != baseUrl.trimEnd('/')) {
             suspendCatching { SectionFinder.kindCandidates(loadRendered(baseUrl, null), baseUrl) }.onSuccess {
@@ -734,7 +739,7 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 4
+        private const val KINDS_VERSION = 5
         private const val LINKS_PER_PAGE = 50
         private const val MAX_CANDIDATES = 3
 
