@@ -34,6 +34,8 @@ import dev.icerock.moko.resources.StringResource
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.player.PlayerMemory
 import dev.lilrajoo.kansho.player.PlayerMemoryPreferences
+import dev.lilrajoo.kansho.player.StandalonePlay
+import dev.lilrajoo.kansho.player.StandalonePositions
 import dev.lilrajoo.kansho.skipintro.IntroTimes
 import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
 import dev.lilrajoo.kansho.skipintro.SkipKind
@@ -52,6 +54,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.Hoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.TimeStamp
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -1971,7 +1974,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun setCurrentVideoError() {
         val (hosterIdx, videoIdx) = selectedHosterVideoIndex.value
-        val currentHosterState = (hosterState.value[hosterIdx] as? HosterState.Ready) ?: return
+        // KANSHO -->
+        val currentHosterState = (hosterState.value.getOrNull(hosterIdx) as? HosterState.Ready) ?: return
+        // <-- KANSHO
         val currentVideo = currentHosterState.videoList[videoIdx]
 
         _hosterState.updateAt(
@@ -1987,7 +1992,10 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun loadBestVideo(): Boolean {
-        val source = currentSource.value ?: return false
+        // KANSHO -->
+        val source = currentSource.value
+        if (source == null && _standalone.value == null) return false
+        // <-- KANSHO
         val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value)
         if (hosterIdx == -1) {
             // ANK -->
@@ -2101,6 +2109,94 @@ class PlayerViewModel @JvmOverloads constructor(
 
     // KANSHO -->
     private var serverWatchdog: kotlinx.coroutines.Job? = null
+    private val standalonePositions: StandalonePositions = Injekt.get()
+    private val _standalone = MutableStateFlow<StandalonePlay?>(null)
+
+    /** The browser video being played; null for library episodes. */
+    val standalone = _standalone.asStateFlow()
+
+    /** Where the browser video is, in seconds. Zero until it has played, whatever was playing before. */
+    @Volatile
+    var standalonePosition = 0L
+        private set
+
+    private var resumeChecked = false
+    private val _resumeOffer = MutableStateFlow<Int?>(null)
+
+    /** Seconds the user can jump to because they watched this page's video before. */
+    val resumeOffer = _resumeOffer.asStateFlow()
+
+    /** Plays a browser video. Its streams act as servers, so the quality list and switching on failure work for it too. */
+    fun playStandalone(play: StandalonePlay) {
+        val videos = play.videos().ifEmpty { return }
+        // The player may still hold a library episode: save it, then let go of it, or the video would overwrite its progress.
+        saveCurrentEpisodeWatchingProgress()
+        cancelHosterVideoLinksJob()
+        serverWatchdog?.cancel()
+        episodeId = -1L
+        _currentEpisode.update { _ -> null }
+        _currentAnime.update { _ -> null }
+        _currentSource.update { _ -> null }
+        _currentVideo.update { _ -> null }
+        updateEpisodeList(emptyList())
+        updateHasPreviousEpisode(false)
+        updateHasNextEpisode(false)
+        dev.lilrajoo.kansho.servers.ServerPreferences.active = null
+        dev.lilrajoo.kansho.servers.ServerPreferences.activeSource = 0L
+
+        standalonePosition = 0L
+        resumeChecked = false
+        _resumeOffer.value = null
+        _standalone.value = play
+        animeTitle.update { _ -> play.title }
+        mediaTitle.update { _ -> play.site }
+
+        resetHosterState()
+        clearTracks()
+        _hosterList.update { _ -> videos.toHosterList() }
+        _hosterExpandedList.update { _ -> listOf(true) }
+        _hosterState.update { _ ->
+            listOf(HosterState.Ready(Hoster.NO_HOSTER_LIST, videos, List(videos.size) { Video.State.Queue }))
+        }
+        _isEpisodeOnline.update { _ -> true }
+        updateIsLoadingHosters(false)
+        updateIsLoadingEpisode(true)
+        viewModelScope.launchIO { loadVideo(null, videos.first(), 0, 0) }
+    }
+
+    fun endStandalone() {
+        _standalone.value = null
+        _resumeOffer.value = null
+    }
+
+    /** Called when a file has loaded: a page watched before starts at 00:00 but offers its old position for a while. */
+    fun offerResume() {
+        val key = _standalone.value?.resumeKey ?: return
+        if (resumeChecked) return
+        resumeChecked = true
+        val seconds = standalonePositions.get(key) ?: return
+        _resumeOffer.value = seconds
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(15_000L)
+            _resumeOffer.compareAndSet(seconds, null)
+        }
+    }
+
+    fun onResumeOffer() {
+        val seconds = _resumeOffer.value ?: return
+        _resumeOffer.value = null
+        seekTo(seconds)
+    }
+
+    private fun onStandaloneSecond(play: StandalonePlay, position: Long) {
+        if (isLoadingEpisode.value) return
+        standalonePosition = position
+        val key = play.resumeKey ?: return
+        // Wait for the offer to go before writing, so looking at the first minute doesn't lose the old position.
+        if (position % 5 != 0L || position < 60 || _resumeOffer.value != null || incognitoMode) return
+        standalonePositions.set(key, position.toInt(), duration ?: return)
+    }
+
     private val serverTimeoutMs = 25_000L
 
     private fun rememberServer(hosterIndex: Int, videoIndex: Int) {
@@ -2237,6 +2333,12 @@ class PlayerViewModel @JvmOverloads constructor(
      * seen, update tracking services, enqueue downloaded episode deletion and download next episode.
      */
     fun onSecondReached(position: Long) {
+        // KANSHO -->
+        _standalone.value?.let {
+            onStandaloneSecond(it, position)
+            return
+        }
+        // <-- KANSHO
         // ANK -->
         val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
         val isSyncEnabled = syncPreferences.isSyncEnabled()

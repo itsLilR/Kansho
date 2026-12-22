@@ -39,6 +39,10 @@ fun BottomRightPlayerControls(
     onAspectClick: () -> Unit,
     onPipClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // KANSHO -->
+    /** While the controls are hidden, only the skip button shows. */
+    onlySkipButton: Boolean = false,
+    // <-- KANSHO
 ) {
     Row(modifier) {
         if (skipIntroButton != null) {
@@ -47,7 +51,7 @@ fun BottomRightPlayerControls(
                 onClick = onPressSkipIntroButton,
                 onLongClick = {},
             )
-        } else if (customButton != null) {
+        } else if (customButton != null && !onlySkipButton) {
             FilledControlsButton(
                 text = customButtonTitle,
                 onClick = onCustomButtonClick,
@@ -55,6 +59,9 @@ fun BottomRightPlayerControls(
             )
         }
 
+        // KANSHO -->
+        if (onlySkipButton) return@Row
+        // <-- KANSHO
         if (isPipAvailable) {
             ControlsButton(
                 Icons.Default.PictureInPictureAlt,

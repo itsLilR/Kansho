@@ -47,6 +47,10 @@ class BrowserTab(
     // <-- KANSHO
 
     // KANSHO -->
+    /** When the page last changed: streams captured before that belong to the previous page or episode. */
+    var navigatedAt by mutableStateOf(0L)
+        private set
+
     /** True after scrolling down the page; the top bar comes back on scrolling up. */
     var barsHidden by mutableStateOf(false)
     private var lastScrollY = 0
@@ -71,6 +75,7 @@ class BrowserTab(
             ) {
                 if (url == null) return
                 // KANSHO -->
+                if (url.substringBefore('#') != this@BrowserTab.url.substringBefore('#')) navigatedAt = System.currentTimeMillis()
                 this@BrowserTab.url = if (url == "about:blank") "" else url
                 // <-- KANSHO
                 // Per-site settings: desktop mode follows the site

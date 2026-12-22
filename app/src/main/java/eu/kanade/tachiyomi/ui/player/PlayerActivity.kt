@@ -60,6 +60,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.withResumed
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
@@ -67,6 +68,7 @@ import animiru.feature.mpvfiles.MpvConfig
 import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.hippo.unifile.UniFile
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.StandalonePlay
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
@@ -188,24 +190,14 @@ class PlayerActivity : BaseActivity() {
         }
 
         // KANSHO -->
-        private const val EXTRA_STANDALONE_URL = "kanshoStandaloneUrl"
-        private const val EXTRA_STANDALONE_HEADERS = "kanshoStandaloneHeaders"
-        private const val EXTRA_STANDALONE_TITLE = "kanshoStandaloneTitle"
+        private const val EXTRA_STANDALONE = "kanshoStandalone"
 
-        /** Plays one URL (e.g. a stream the browser captured) with the request headers it needs. */
-        fun newStandaloneIntent(
-            context: Context,
-            url: String,
-            headers: Map<String, String>,
-            title: String = "",
-        ): Intent {
-            return Intent(context, PlayerActivity::class.java).apply {
-                putExtra(EXTRA_STANDALONE_URL, url)
-                putExtra(EXTRA_STANDALONE_TITLE, title)
-                putExtra(EXTRA_STANDALONE_HEADERS, headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
+        /** Plays a video found by the browser, with the request headers it needs. */
+        fun newStandaloneIntent(context: Context, play: StandalonePlay): Intent =
+            Intent(context, PlayerActivity::class.java).apply {
+                putExtra(EXTRA_STANDALONE, play.encode())
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-        }
         // <-- KANSHO
 
         // ANK -->
@@ -226,22 +218,14 @@ class PlayerActivity : BaseActivity() {
         super.onNewIntent(intent)
 
         // KANSHO -->
-        val standaloneUrl = intent.getStringExtra(EXTRA_STANDALONE_URL)
-        if (standaloneUrl != null) {
-            val flat = intent.getStringArrayExtra(EXTRA_STANDALONE_HEADERS).orEmpty()
-            val headers = Headers.Builder().apply {
-                flat.toList().chunked(2).forEach { if (it.size == 2) add(it[0], it[1]) }
-            }.build()
-            standaloneHeaders = headers
-            val title = intent.getStringExtra(EXTRA_STANDALONE_TITLE).orEmpty()
-            viewModel.mediaTitle.value = title
-            viewModel.updateIsLoadingEpisode(false)
-            viewModel.updateIsLoadingHosters(false)
-            setVideo(Video(videoUrl = standaloneUrl, videoTitle = title, headers = headers))
+        val standalone = intent.getStringExtra(EXTRA_STANDALONE)?.let(StandalonePlay::decode)
+        if (standalone != null) {
             setIntent(intent)
+            // The player may have been waiting in the background, where it ignores new videos until it is resumed.
+            lifecycleScope.launch { lifecycle.withResumed { viewModel.playStandalone(standalone) } }
             return
         }
-        standaloneHeaders = null
+        viewModel.endStandalone()
         // <-- KANSHO
 
         val animeId = intent.extras?.getLong("animeId") ?: -1
@@ -1133,7 +1117,12 @@ class PlayerActivity : BaseActivity() {
         viewModel.setIsStopped(false)
         setHttpOptions(video)
 
-        if (viewModel.isLoadingEpisode.value) {
+        // KANSHO -->
+        if (viewModel.standalone.value != null) {
+            // From the start, or from where the user was when switching to another stream of the same video.
+            mpv.command("set", "start", "${viewModel.standalonePosition}")
+        } else if (viewModel.isLoadingEpisode.value) {
+            // <-- KANSHO
             viewModel.currentEpisode.value?.let { episode ->
                 val preservePos = playerPreferences.preserveWatchingPosition().get()
                 val resumePosition = position
@@ -1252,14 +1241,10 @@ class PlayerActivity : BaseActivity() {
             ?: videoUrl
     }
 
-    // KANSHO -->
-    /** Headers of a standalone URL being played (see [newStandaloneIntent]); null for library episodes. */
-    private var standaloneHeaders: Headers? = null
-    // <-- KANSHO
-
     private fun setHttpOptions(video: Video) {
         // KANSHO -->
-        standaloneHeaders?.let { h ->
+        if (viewModel.standalone.value != null) {
+            val h = video.headers ?: Headers.Builder().build()
             val str = h.toMultimap().map { it.key + ": " + (it.value.firstOrNull() ?: "").replace(",", "\\,") }
                 .joinToString(",")
             mpv.setOptionString("http-header-fields", str)
@@ -1406,6 +1391,7 @@ class PlayerActivity : BaseActivity() {
 
         // KANSHO -->
         viewModel.loadIntroTimes()
+        viewModel.offerResume()
         // <-- KANSHO
         // aniSkip stuff
         viewModel.viewModelScope.launchIO {
@@ -1494,6 +1480,8 @@ class PlayerActivity : BaseActivity() {
     private fun endFile(eofReached: Boolean) {
         // KANSHO -->
         if (eofReached && viewModel.consumeSleepAtEnd()) return
+        // A browser video has no next episode to look for.
+        if (viewModel.standalone.value != null) return
         // <-- KANSHO
         if (eofReached && playerPreferences.autoplayEnabled().get()) {
             viewModel.changeEpisode(previous = false, autoPlay = true)

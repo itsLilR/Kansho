@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browser
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -14,9 +15,14 @@ import androidx.core.net.toUri
 import dev.lilrajoo.kansho.browser.CapturedMedia
 import dev.lilrajoo.kansho.browser.KanshoBrowser
 import dev.lilrajoo.kansho.browser.KanshoBrowserHost
+import dev.lilrajoo.kansho.browser.PageSubtitles
+import dev.lilrajoo.kansho.browser.PlayRequest
+import dev.lilrajoo.kansho.browser.StreamFacts
 import dev.lilrajoo.kansho.browser.Teach
 import dev.lilrajoo.kansho.browser.TeachPicks
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.StandalonePlay
+import dev.lilrajoo.kansho.player.StandaloneStream
 import dev.lilrajoo.kansho.websource.DetectionOutcome
 import dev.lilrajoo.kansho.websource.DetectionReport
 import dev.lilrajoo.kansho.websource.ListingSelectors
@@ -24,9 +30,11 @@ import dev.lilrajoo.kansho.websource.ReportStep
 import dev.lilrajoo.kansho.websource.SiteConfig
 import dev.lilrajoo.kansho.websource.SiteDetector
 import dev.lilrajoo.kansho.websource.TeachSelectors
+import dev.lilrajoo.kansho.websource.TitleCleaner
 import dev.lilrajoo.kansho.websource.WebsiteStore
 import dev.lilrajoo.kansho.websource.detectWebsite
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import kotlinx.coroutines.CoroutineScope
@@ -57,16 +65,38 @@ private fun toast(context: Context, text: String) = Toast.makeText(context, text
 fun installKanshoBrowserHost(context: Context) {
     val app = context.applicationContext
     KanshoBrowser.host = object : KanshoBrowserHost {
+        private val prober by lazy { StreamProber(Injekt.get<NetworkHelper>().nonCloudflareClient) }
+
         // Plays in Kanshō's own mpv player with the page's Referer, User-Agent and cookies.
-        override fun playMedia(media: CapturedMedia) {
-            app.startActivity(
-                PlayerActivity.newStandaloneIntent(app, media.url, media.headers, media.page.toUri().host.orEmpty())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        override suspend fun playMedia(request: PlayRequest) {
+            val ranked = rank(request)
+            if (ranked.isEmpty()) return
+            val site = request.pageUrl.toUri().host.orEmpty().removePrefix("www.")
+            val play = StandalonePlay(
+                title = TitleCleaner.clean(request.pageTitle, site.substringBeforeLast('.')).ifBlank { site },
+                site = site,
+                streams = ranked.map { (m, facts) -> StandaloneStream(m.url, m.headers, label(m, facts), StreamProber.kindOf(m) == "hls") },
+                subtitles = request.subtitles.mapIndexed { i, s ->
+                    Track(s.url, PageSubtitles.language(s.url).ifBlank { app.stringResource(KSR.strings.player_page_subtitle, i + 1) })
+                },
+                resumeKey = request.pageUrl.takeUnless { request.private || it.isBlank() },
             )
+            app.startActivity(PlayerActivity.newStandaloneIntent(app, play).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
+        private suspend fun rank(request: PlayRequest) =
+            if (request.chosen || request.streams.size == 1) request.streams.map { it to StreamFacts(true) } else prober.rank(request.streams)
+
+        /** "1080p · 24:10 · host" for the player's quality list. A file's length is a guess, so it isn't shown. */
+        private fun label(m: CapturedMedia, f: StreamFacts): String = listOfNotNull(
+            f.height?.let { "${it}p" },
+            f.seconds?.takeIf { it >= 1 && StreamProber.kindOf(m) != "file" }?.let { DateUtils.formatElapsedTime(it.toLong()) },
+            m.url.toUri().host,
+        ).joinToString(" · ")
+
         // Secondary choice: whichever installed video player (mpv, VLC...) accepts it, with its headers.
-        override fun playMediaExternal(media: CapturedMedia) {
+        override suspend fun playMediaExternal(request: PlayRequest) {
+            val media = rank(request).firstOrNull()?.first ?: return
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(Uri.parse(media.url), "video/*")
                 .putExtra("headers", media.headers.flatMap { listOf(it.key, it.value) }.toTypedArray())

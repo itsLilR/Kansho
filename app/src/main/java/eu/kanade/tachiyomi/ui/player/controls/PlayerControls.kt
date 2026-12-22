@@ -520,11 +520,20 @@ fun PlayerControls(
                 // KANSHO -->
                 val aniSkipButton by viewModel.skipIntroText.collectAsState()
                 val manualSkipButton by viewModel.manualSkipText.collectAsState(null)
-                val skipIntroButton = aniSkipButton ?: manualSkipButton
+                val resumeOffer by viewModel.resumeOffer.collectAsState()
+                val skipIntroButton = aniSkipButton ?: manualSkipButton ?: resumeOffer?.let {
+                    stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.player_resume_from, android.text.format.DateUtils.formatElapsedTime(it.toLong()))
+                }
+                // Skip and resume are only useful for a moment, so they show without tapping the screen first. Not in the
+                // tiny picture-in-picture window; the configuration changes when entering it, which re-reads this.
+                androidx.compose.ui.platform.LocalConfiguration.current
+                val inPip = LocalActivity.current?.isInPictureInPictureMode == true
                 // <-- KANSHO
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
-                    controlsShown && !areControlsLocked,
+                    // KANSHO -->
+                    (controlsShown || (skipIntroButton != null && !inPip)) && !areControlsLocked,
+                    // <-- KANSHO
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -548,7 +557,12 @@ fun PlayerControls(
                         customButtonTitle = customButtonTitle,
                         skipIntroButton = skipIntroButton,
                         // KANSHO -->
-                        onPressSkipIntroButton = if (aniSkipButton != null) viewModel::onSkipIntro else viewModel::onManualSkip,
+                        onPressSkipIntroButton = when {
+                            aniSkipButton != null -> viewModel::onSkipIntro
+                            manualSkipButton != null -> viewModel::onManualSkip
+                            else -> viewModel::onResumeOffer
+                        },
+                        onlySkipButton = !controlsShown,
                         // <-- KANSHO
                         isPipAvailable = activity.isPipSupportedAndEnabled,
                         onPipClick = {

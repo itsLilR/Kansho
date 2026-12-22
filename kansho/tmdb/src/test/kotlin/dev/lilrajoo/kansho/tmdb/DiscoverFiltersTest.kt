@@ -14,55 +14,28 @@ class DiscoverFiltersTest {
 
     private fun plan(row: DiscoverRow, f: DiscoverFilters) = DiscoverPlans.plan(row, f, genres, today)
 
-    @Test fun `trending uses the chosen window and type`() {
-        plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Tv, trending = TrendingWindow.Day)).single().request.path shouldBe "trending/tv/day"
-        plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Movies)).single().request.path shouldBe "trending/movie/week"
-        plan(DiscoverRow.Trending, DiscoverFilters()).single().request.path shouldBe "trending/all/week"
-    }
-
-    @Test fun `trending filters genres on the client`() {
-        val item = plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Tv, genres = setOf("Comedy"))).single()
-        item.needsClientFilter shouldBe true
-        item.accepts(hit(1, MediaType.Tv, listOf(35, 18))) shouldBe true
-        item.accepts(hit(2, MediaType.Tv, listOf(18))) shouldBe false
-    }
-
-    @Test fun `all-type trending maps a genre to each type's own id`() {
-        val item = plan(DiscoverRow.Trending, DiscoverFilters(genres = setOf("Action"))).single()
-        item.accepts(hit(1, MediaType.Tv, listOf(10759))) shouldBe true
-        item.accepts(hit(2, MediaType.Movie, listOf(28))) shouldBe true
-        item.accepts(hit(3, MediaType.Movie, listOf(12))) shouldBe false
-    }
-
     @Test fun `popular windows set date bounds`() {
-        val tv = plan(DiscoverRow.Popular, DiscoverFilters(FilterType.Tv, popular = PopularWindow.Month)).single().request
+        val tv = plan(DiscoverRow.Main, DiscoverFilters(FilterType.Tv, sort = DiscoverSort.PopularMonth)).single().request
         tv.path shouldBe "discover/tv"
         tv.params["sort_by"] shouldBe "popularity.desc"
         tv.params["first_air_date.gte"] shouldBe "2026-04-10"
         tv.params["first_air_date.lte"] shouldBe "2026-05-10"
-        val movie = plan(DiscoverRow.Popular, DiscoverFilters(FilterType.Movies, popular = PopularWindow.Year)).single().request
+        val movie = plan(DiscoverRow.Main, DiscoverFilters(FilterType.Movies, sort = DiscoverSort.PopularYear)).single().request
         movie.params["primary_release_date.gte"] shouldBe "2025-05-10"
     }
 
     @Test fun `all time popular has no dates and genres go to the server`() {
-        val r = plan(DiscoverRow.Popular, DiscoverFilters(FilterType.Movies, genres = setOf("Comedy", "Horror"), popular = PopularWindow.AllTime)).single().request
+        val r = plan(DiscoverRow.Main, DiscoverFilters(FilterType.Movies, genres = setOf("Comedy", "Horror"), sort = DiscoverSort.PopularAllTime)).single().request
         r.params.keys.none { it.contains("date") } shouldBe true
         r.params["with_genres"] shouldBe "27,35"
     }
 
     @Test fun `anime is animation in Japanese`() {
-        val r = plan(DiscoverRow.Popular, DiscoverFilters(FilterType.Anime, genres = setOf("Comedy"), popular = PopularWindow.Week)).single().request
+        val r = plan(DiscoverRow.Main, DiscoverFilters(FilterType.Anime, genres = setOf("Comedy"), sort = DiscoverSort.PopularWeek)).single().request
         r.path shouldBe "discover/tv"
         r.params["with_genres"] shouldBe "16,35"
         r.params["with_original_language"] shouldBe "ja"
         r.params["first_air_date.gte"] shouldBe "2026-05-03"
-    }
-
-    @Test fun `anime trending filters trending tv by animation and language`() {
-        val item = plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Anime)).single()
-        item.request.path shouldBe "trending/tv/week"
-        item.accepts(hit(1, MediaType.Tv, listOf(16, 35), "ja")) shouldBe true
-        item.accepts(hit(2, MediaType.Tv, listOf(16), "en")) shouldBe false
     }
 
     @Test fun `coming soon honours type and genre`() {
@@ -76,7 +49,7 @@ class DiscoverFiltersTest {
     }
 
     @Test fun `a genre one type lacks drops that type`() {
-        plan(DiscoverRow.Popular, DiscoverFilters(genres = setOf("Horror"))).map { it.request.type } shouldBe listOf(MediaType.Movie)
+        plan(DiscoverRow.Main, DiscoverFilters(genres = setOf("Horror"))).map { it.request.type } shouldBe listOf(MediaType.Movie)
     }
 
     @Test fun `sci-fi and fantasy match across lists`() {
@@ -86,7 +59,7 @@ class DiscoverFiltersTest {
     }
 
     @Test fun `filters round trip and survive junk`() {
-        val f = DiscoverFilters(FilterType.Anime, setOf("Comedy", "Drama"), TrendingWindow.Day, PopularWindow.Year)
+        val f = DiscoverFilters(FilterType.Anime, setOf("Comedy", "Drama"), DiscoverSort.PopularYear)
         DiscoverFilters.decode(f.encode()) shouldBe f
         DiscoverFilters.decode("garbage") shouldBe DiscoverFilters()
         DiscoverFilters().isDefault shouldBe true
@@ -96,10 +69,23 @@ class DiscoverFiltersTest {
     private fun hit(id: Long, type: MediaType, g: List<Int>, lang: String? = null) =
         TmdbHit(id, type, "t$id", null, null, null, null, 0.0, g, lang)
 
-    @Test fun `trending this month uses popular releases of the last 30 days`() {
-        val r = plan(DiscoverRow.Trending, DiscoverFilters(FilterType.Movies, trending = TrendingWindow.Month)).single().request
-        r.path shouldBe "discover/movie"
-        r.params["sort_by"] shouldBe "popularity.desc"
-        r.params.containsKey("primary_release_date.gte") shouldBe true
+    @Test fun `sorts map to TMDB orders`() {
+        fun params(sort: DiscoverSort, type: FilterType = FilterType.Movies) = plan(DiscoverRow.Main, DiscoverFilters(type, sort = sort)).single().request.params
+        params(DiscoverSort.TopRated)["sort_by"] shouldBe "vote_average.desc"
+        params(DiscoverSort.TopRated)["vote_count.gte"] shouldBe "200"
+        params(DiscoverSort.MostVoted)["sort_by"] shouldBe "vote_count.desc"
+        params(DiscoverSort.Newest)["sort_by"] shouldBe "primary_release_date.desc"
+        params(DiscoverSort.Newest)["primary_release_date.lte"] shouldBe "2026-05-10"
+        params(DiscoverSort.Newest, FilterType.Anime)["sort_by"] shouldBe "first_air_date.desc"
+    }
+
+    @Test fun `sorting by rating hides the repeated row`() {
+        DiscoverPlans.rows(DiscoverFilters(sort = DiscoverSort.TopRated)).contains(DiscoverRow.TopRated) shouldBe false
+        DiscoverPlans.rows(DiscoverFilters()) shouldBe DiscoverRow.entries
+    }
+
+    @Test fun `filters saved by older versions keep their popular window`() {
+        DiscoverFilters.decode("Tv|Comedy;Drama|Day|Month") shouldBe DiscoverFilters(FilterType.Tv, setOf("Comedy", "Drama"), DiscoverSort.PopularMonth)
+        DiscoverFilters.decode("All||Week|AllTime") shouldBe DiscoverFilters()
     }
 }

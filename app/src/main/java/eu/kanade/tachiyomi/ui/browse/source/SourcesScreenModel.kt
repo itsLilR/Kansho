@@ -118,30 +118,27 @@ class SourcesScreenModel(
             .filter(queryFilter(searchQuery))
         // KMK <--
         // KANSHO -->
-        // "My sources": one flat list, pinned first, then everything else by last used. (Find-in-another-source keeps the old grouping.)
+        // Installed extensions, then the user's own sites; in each, pinned first, then by last used. (Find-in-another-source keeps the old grouping.)
         if (showPin) {
             val unique = sources.groupBy { it.id }.values.map { copies ->
                 copies.firstOrNull { it.category == null && !it.isUsedLast } ?: copies.first()
             }
-            val (pinned, rest) = dev.lilrajoo.kansho.sources.SourceOrdering.split(
-                unique,
+            fun ordered(list: List<Source>) = dev.lilrajoo.kansho.sources.SourceOrdering.split(
+                list,
                 id = { it.id },
                 name = { it.name },
                 pinned = { Pin.Pinned in it.pin },
                 lastUsed = lastUsed,
-            )
+            ).let { (pinned, rest) -> (pinned + rest).map { SourceUiModel.Item(it) } }
+            val (sites, extensions) = unique.partition { it.lang == dev.lilrajoo.kansho.websource.WebSource.WEBSITE_LANG }
             mutableState.update { state ->
                 state.copy(
                     isLoading = false,
                     items = buildList {
-                        if (pinned.isNotEmpty()) {
-                            add(SourceUiModel.Section(pinned = true))
-                            pinned.forEach { add(SourceUiModel.Item(it)) }
-                        }
-                        if (rest.isNotEmpty()) {
-                            add(SourceUiModel.Section(pinned = false))
-                            rest.forEach { add(SourceUiModel.Item(it)) }
-                        }
+                        add(SourceUiModel.Section(sites = false))
+                        addAll(ordered(extensions))
+                        add(SourceUiModel.Section(sites = true))
+                        addAll(ordered(sites))
                     }.toImmutableList(),
                     categories = categories.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it }).toImmutableList(),
                     showPin = showPin,

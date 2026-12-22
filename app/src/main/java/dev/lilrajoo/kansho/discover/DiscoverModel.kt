@@ -5,19 +5,18 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import dev.lilrajoo.kansho.tmdb.DiscoverFilters
 import dev.lilrajoo.kansho.tmdb.DiscoverPlans
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
+import dev.lilrajoo.kansho.tmdb.DiscoverSort
 import dev.lilrajoo.kansho.tmdb.FilterType
 import dev.lilrajoo.kansho.tmdb.GenreLists
 import dev.lilrajoo.kansho.tmdb.LibraryEntryInfo
 import dev.lilrajoo.kansho.tmdb.LibraryIndex
 import dev.lilrajoo.kansho.tmdb.MediaType
 import dev.lilrajoo.kansho.tmdb.PlanItem
-import dev.lilrajoo.kansho.tmdb.PopularWindow
 import dev.lilrajoo.kansho.tmdb.TitleKey
 import dev.lilrajoo.kansho.tmdb.TmdbClient
 import dev.lilrajoo.kansho.tmdb.TmdbDetails
 import dev.lilrajoo.kansho.tmdb.TmdbHit
 import dev.lilrajoo.kansho.tmdb.TmdbRepository
-import dev.lilrajoo.kansho.tmdb.TrendingWindow
 import dev.lilrajoo.kansho.websource.WebSource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -35,11 +34,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.QuerySanitizer.sanitize
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.source.service.SourceManager
@@ -74,6 +76,7 @@ data class DiscoverState(
     val hasKey: Boolean = true,
     val filters: DiscoverFilters = DiscoverFilters(),
     val genres: GenreLists = GenreLists(),
+    val genresLoading: Boolean = false,
     val rows: Map<DiscoverRow, RowState> = emptyMap(),
     val query: String = "",
     val sections: List<Section> = emptyList(),
@@ -128,9 +131,7 @@ class DiscoverModel(
         it.copy(genres = if (name in it.genres) it.genres - name else it.genres + name)
     }
 
-    fun setTrending(window: TrendingWindow) = setFilters { it.copy(trending = window) }
-
-    fun setPopular(window: PopularWindow) = setFilters { it.copy(popular = window) }
+    fun setSort(sort: DiscoverSort) = setFilters { it.copy(sort = sort) }
 
     fun resetFilters() = setFilters { DiscoverFilters() }
 
@@ -142,14 +143,27 @@ class DiscoverModel(
         loadRows()
     }
 
+    private val genreLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Called when the genre picker opens: the lists have to be there before anything can be picked. */
+    fun loadGenres() {
+        screenModelScope.launch(Dispatchers.IO) { ensureGenres() }
+    }
+
     /** TV and movie genre lists, once; the client's cache keeps them for a week. */
-    private suspend fun ensureGenres() {
-        if (state.value.genres.names().isNotEmpty()) return
-        val client = tmdb.client() ?: return
-        val lists = runCatching {
+    private suspend fun ensureGenres() = genreLock.withLock {
+        if (state.value.genres.names().isNotEmpty()) return@withLock
+        val client = tmdb.client() ?: return@withLock
+        mutableState.update { it.copy(genresLoading = true) }
+        val lists = try {
             GenreLists(client.genres(MediaType.Tv), client.genres(MediaType.Movie))
-        }.getOrNull() ?: return
-        mutableState.update { it.copy(genres = lists) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Couldn't load the genre lists" }
+            null
+        }
+        mutableState.update { it.copy(genres = lists ?: it.genres, genresLoading = false) }
     }
 
     private fun loadRows() {
@@ -158,13 +172,13 @@ class DiscoverModel(
         if (client == null) return
         val filters = state.value.filters
         val today = LocalDate.now()
-        DiscoverRow.entries.forEach { row ->
+        DiscoverPlans.rows(filters).forEach { row ->
             mutableState.update { it.copy(rows = it.rows + (row to RowState.Loading)) }
             screenModelScope.launch(Dispatchers.IO) {
                 if (filters.genres.isNotEmpty()) ensureGenres()
                 val plan = DiscoverPlans.plan(row, filters, state.value.genres, today)
                 val result = try {
-                    RowState.Loaded(mergePlan(plan.map { fetchItem(client, it) }))
+                    RowState.Loaded(mergePlan(plan.map { fetchItem(client, it) }, DiscoverPlans.mixByPopularity(row, filters)))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -196,9 +210,15 @@ class DiscoverModel(
         return out
     }
 
-    /** One list stays as TMDB ordered it; several (TV + movies) are interleaved by popularity. */
-    private fun mergePlan(lists: List<List<TmdbHit>>): List<TmdbHit> =
-        if (lists.size == 1) lists[0] else lists.flatten().sortedByDescending { it.popularity }.distinctBy { it.type to it.id }
+    /**
+     * One list stays as TMDB ordered it. Two (TV + movies) are mixed by popularity, or alternated when the row is
+     * ordered by something else, so each keeps its own order.
+     */
+    private fun mergePlan(lists: List<List<TmdbHit>>, byPopularity: Boolean): List<TmdbHit> = when {
+        lists.size == 1 -> lists[0]
+        byPopularity -> lists.flatten().sortedByDescending { it.popularity }
+        else -> (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+    }.distinctBy { it.type to it.id }
 
     fun retry() = loadRows()
 

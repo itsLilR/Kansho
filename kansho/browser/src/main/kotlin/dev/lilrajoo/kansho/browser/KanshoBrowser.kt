@@ -16,8 +16,31 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.WebExtension
 
-/** A media stream the browser saw a page request. */
-data class CapturedMedia(val url: String, val page: String, val headers: Map<String, String>)
+/** A media stream (or subtitle file) the browser saw a page request. [page] is the page in the address bar. */
+data class CapturedMedia(
+    val url: String,
+    val page: String,
+    val headers: Map<String, String>,
+    // KANSHO -->
+    /** "hls", "dash", "file", or blank when unknown. */
+    val kind: String = "",
+    val capturedAt: Long = 0,
+    // <-- KANSHO
+)
+
+// KANSHO -->
+/** What "Play in Kanshō" was tapped on. */
+data class PlayRequest(
+    val streams: List<CapturedMedia>,
+    val subtitles: List<CapturedMedia>,
+    val pageTitle: String,
+    val pageUrl: String,
+    /** The user picked the first stream themselves, so it is played as is. */
+    val chosen: Boolean = false,
+    /** From a private tab: nothing about it may be remembered. */
+    val private: Boolean = false,
+)
+// <-- KANSHO
 
 // KANSHO -->
 /** "Ep 5 of 12 watched · Continue Ep 6": [text] is the summary, [continueLabel] the button (null when finished), [nextUrl] the next episode's page. */
@@ -31,12 +54,12 @@ data class LearnEvent(val host: String, val name: String, val isNew: Boolean, va
 
 /** Where the app plugs into the browser. Set once by the app. */
 interface KanshoBrowserHost {
-    /** "Play in Kanshō": hand a captured stream, with the headers it needs, to the player. */
-    fun playMedia(media: CapturedMedia)
+    /** "Play in Kanshō": find the actual video among the captured streams and hand it, with its headers, to the player. */
+    suspend fun playMedia(request: PlayRequest)
 
     // KANSHO -->
     /** Secondary choice: hand the stream to another installed video player. */
-    fun playMediaExternal(media: CapturedMedia)
+    suspend fun playMediaExternal(request: PlayRequest)
     // <-- KANSHO
 
     /** "Save to library": save the current page as a library entry backed by its website source. */
@@ -85,6 +108,9 @@ object KanshoBrowser {
     val media: StateFlow<List<CapturedMedia>> = _media.asStateFlow()
 
     // KANSHO -->
+    private val _subtitles = MutableStateFlow<List<CapturedMedia>>(emptyList())
+    val subtitles: StateFlow<List<CapturedMedia>> = _subtitles.asStateFlow()
+
     val learner = AutoLearner()
     private val _learned = MutableSharedFlow<LearnEvent>(extraBufferCapacity = 4)
 
@@ -165,17 +191,31 @@ object KanshoBrowser {
 
     fun clearMedia() {
         _media.value = emptyList()
+        _subtitles.value = emptyList() // KANSHO
     }
+
+    // KANSHO -->
+    private fun captured(json: JSONObject) = CapturedMedia(
+        url = json.optString("url"),
+        page = json.optString("page"),
+        headers = json.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { k -> h.optString(k) } }.orEmpty(),
+        kind = json.optString("kind"),
+        capturedAt = System.currentTimeMillis(),
+    )
+    // <-- KANSHO
 
     private val messageDelegate = object : WebExtension.MessageDelegate {
         override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
             val json = message as? JSONObject ?: return null
             when (json.optString("type")) {
+                // KANSHO -->
+                "subtitle" -> {
+                    val item = captured(json)
+                    _subtitles.value = (_subtitles.value.filterNot { it.url == item.url } + item).takeLast(50)
+                }
+                // <-- KANSHO
                 "media" -> {
-                    val headers = json.optJSONObject("headers")?.let { h ->
-                        h.keys().asSequence().associateWith { k -> h.optString(k) }
-                    }.orEmpty()
-                    val item = CapturedMedia(json.optString("url"), json.optString("page"), headers)
+                    val item = captured(json)
                     _media.value = (_media.value.filterNot { it.url == item.url } + item).takeLast(50)
                     // KANSHO -->
                     if (store.learnWhileBrowsing) {

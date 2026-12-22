@@ -50,11 +50,10 @@ import coil3.compose.AsyncImage
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.tmdb.DiscoverPlans
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
+import dev.lilrajoo.kansho.tmdb.DiscoverSort
 import dev.lilrajoo.kansho.tmdb.FilterType
-import dev.lilrajoo.kansho.tmdb.PopularWindow
 import dev.lilrajoo.kansho.tmdb.TmdbHit
 import dev.lilrajoo.kansho.tmdb.TmdbImages
-import dev.lilrajoo.kansho.tmdb.TrendingWindow
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
@@ -105,11 +104,10 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
     }
     FilterRow(state, model)
     LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-        items(DiscoverRow.entries.toList()) { row ->
+        items(DiscoverPlans.rows(state.filters), key = { it.name }) { row ->
             val title = when {
                 DiscoverPlans.isCinemas(state.filters.type, row) -> KSR.strings.discover_row_cinemas
-                row == DiscoverRow.Trending -> KSR.strings.discover_row_trending
-                row == DiscoverRow.Popular -> KSR.strings.discover_row_popular
+                row == DiscoverRow.Main -> sortLabel(state.filters.sort)
                 row == DiscoverRow.TopRated -> KSR.strings.discover_row_top_rated
                 row == DiscoverRow.Airing -> KSR.strings.discover_row_airing
                 else -> KSR.strings.discover_row_upcoming
@@ -142,13 +140,22 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
     }
 }
 
+private fun sortLabel(sort: DiscoverSort) = when (sort) {
+    DiscoverSort.PopularWeek -> KSR.strings.discover_sort_popular_week
+    DiscoverSort.PopularMonth -> KSR.strings.discover_sort_popular_month
+    DiscoverSort.PopularYear -> KSR.strings.discover_sort_popular_year
+    DiscoverSort.PopularAllTime -> KSR.strings.discover_sort_popular_all
+    DiscoverSort.TopRated -> KSR.strings.discover_row_top_rated
+    DiscoverSort.MostVoted -> KSR.strings.discover_sort_most_voted
+    DiscoverSort.Newest -> KSR.strings.discover_sort_newest
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
     val f = state.filters
     var typeMenu by remember { mutableStateOf(false) }
-    var trendMenu by remember { mutableStateOf(false) }
-    var popMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     var genreDialog by remember { mutableStateOf(false) }
 
     @Composable
@@ -178,18 +185,7 @@ private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
         FilterType.Movies to stringResource(KSR.strings.discover_kind_movies),
         FilterType.Anime to stringResource(KSR.strings.discover_kind_anime),
     )
-    val trendNames = listOf(
-        TrendingWindow.Day to stringResource(KSR.strings.discover_time_today),
-        TrendingWindow.Week to stringResource(KSR.strings.discover_time_week),
-        TrendingWindow.Month to stringResource(KSR.strings.discover_time_month),
-        TrendingWindow.Year to stringResource(KSR.strings.discover_time_year),
-    )
-    val popNames = listOf(
-        PopularWindow.Week to stringResource(KSR.strings.discover_time_week),
-        PopularWindow.Month to stringResource(KSR.strings.discover_time_month),
-        PopularWindow.Year to stringResource(KSR.strings.discover_time_year),
-        PopularWindow.AllTime to stringResource(KSR.strings.discover_time_all),
-    )
+    val sortNames = DiscoverSort.entries.map { it to stringResource(sortLabel(it)) }
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,25 +199,21 @@ private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
         )
         FilterChip(
             selected = f.genres.isNotEmpty(),
-            onClick = { genreDialog = true },
+            onClick = {
+                model.loadGenres()
+                genreDialog = true
+            },
             label = {
                 val base = stringResource(KSR.strings.discover_genre)
                 Text(if (f.genres.isEmpty()) base else "$base · ${f.genres.size}")
             },
         )
         menuChip(
-            trendMenu,
-            { trendMenu = it },
-            stringResource(KSR.strings.discover_row_trending) + " · " + trendNames.first { it.first == f.trending }.second,
-            f.trending != TrendingWindow.Week,
-            trendNames.map { (w, n) -> n to { model.setTrending(w) } },
-        )
-        menuChip(
-            popMenu,
-            { popMenu = it },
-            stringResource(KSR.strings.discover_row_popular) + " · " + popNames.first { it.first == f.popular }.second,
-            f.popular != PopularWindow.AllTime,
-            popNames.map { (w, n) -> n to { model.setPopular(w) } },
+            sortMenu,
+            { sortMenu = it },
+            stringResource(KSR.strings.discover_sort) + " · " + sortNames.first { it.first == f.sort }.second,
+            f.sort != DiscoverSort.PopularAllTime,
+            sortNames.map { (v, n) -> n to { model.setSort(v) } },
         )
         if (!f.isDefault) {
             AssistChip(onClick = model::resetFilters, label = { Text(stringResource(KSR.strings.discover_reset)) })
@@ -236,8 +228,13 @@ private fun FilterRow(state: DiscoverState, model: DiscoverModel) {
             title = { Text(stringResource(KSR.strings.discover_genre)) },
             text = {
                 val names = state.genres.names()
-                if (names.isEmpty()) {
-                    Text(stringResource(KSR.strings.discover_genres_unavailable))
+                if (names.isEmpty() && state.genresLoading) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+                } else if (names.isEmpty()) {
+                    Column {
+                        Text(stringResource(KSR.strings.discover_genres_unavailable))
+                        TextButton(onClick = model::loadGenres) { Text(stringResource(KSR.strings.discover_retry)) }
+                    }
                 } else {
                     androidx.compose.foundation.layout.FlowRow(
                         Modifier.verticalScroll(rememberScrollState()),

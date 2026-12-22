@@ -55,11 +55,20 @@ fun Screen.sourcesTab(
     }
     // <-- KANSHO
 
+    // KANSHO -->
+    val extensionUpdates by remember {
+        Injekt.get<eu.kanade.domain.source.service.SourcePreferences>().extensionUpdatesCount().changes()
+    }.collectAsState(0)
+    // <-- KANSHO
+
     return TabContent(
+        // KANSHO -->
+        badgeNumber = extensionUpdates.takeIf { it > 0 && smartSearchConfig == null },
+        // <-- KANSHO
         // SY -->
         titleRes = when (smartSearchConfig == null) {
             // KANSHO -->
-            true -> dev.lilrajoo.kansho.i18n.KSR.strings.my_sources
+            true -> MR.strings.label_extensions
             // <-- KANSHO
             false -> SYMR.strings.find_in_another_source
         },
@@ -91,24 +100,6 @@ fun Screen.sourcesTab(
                 // Merge: find in another source
                 else -> it
             }
-        }.let {
-            // KANSHO -->
-            // Extensions is rarely used, so it lives in the overflow menu. Migrate is its own Browse tab.
-            if (smartSearchConfig == null) {
-                val updates by remember {
-                    Injekt.get<eu.kanade.domain.source.service.SourcePreferences>().extensionUpdatesCount().changes()
-                }.collectAsState(0)
-                val extLabel = stringResource(MR.strings.label_extensions)
-                it.add(
-                    AppBar.OverflowAction(
-                        title = if (updates > 0) "$extLabel ($updates)" else extLabel,
-                        onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen()) },
-                    ),
-                )
-            } else {
-                it
-            }
-            // <-- KANSHO
         },
         // SY <--
         content = { contentPadding, snackbarHostState ->
@@ -144,6 +135,8 @@ fun Screen.sourcesTab(
                 onLongClickItem = screenModel::showSourceDialog,
                 // KANSHO -->
                 onAddSite = { showAddWebsite = true }.takeIf { smartSearchConfig == null },
+                onManageExtensions = { navigator.push(eu.kanade.tachiyomi.ui.browse.extension.ExtensionsScreen()) },
+                extensionUpdates = extensionUpdates,
                 // <-- KANSHO
                 // KMK -->
                 onChangeSearchQuery = screenModel::search,

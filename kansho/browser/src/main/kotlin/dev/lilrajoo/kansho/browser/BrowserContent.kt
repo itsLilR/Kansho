@@ -700,6 +700,7 @@ private fun ProgressCard(tab: BrowserTab, modifier: Modifier) {
         value = if (tab.loading || tab.url.isEmpty()) null else runCatching { KanshoBrowser.host?.episodeProgress(tab.url) }.getOrNull()
     }
     val p = info ?: return
+    val playScope = androidx.compose.runtime.rememberCoroutineScope()
     val media by KanshoBrowser.media.collectAsState()
     androidx.compose.material3.Surface(
         modifier = modifier.padding(12.dp),
@@ -711,8 +712,12 @@ private fun ProgressCard(tab: BrowserTab, modifier: Modifier) {
             Text(p.text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
             if (p.continueLabel != null && p.nextUrl != null) {
                 TextButton(onClick = {
-                    val known = media.lastOrNull { it.page == p.nextUrl }
-                    if (known != null) KanshoBrowser.host?.playMedia(known) else tab.load(p.nextUrl)
+                    val known = MediaStreams.distinct(media.filter { it.page == p.nextUrl })
+                    if (known.isEmpty()) {
+                        tab.load(p.nextUrl)
+                    } else {
+                        playScope.launch { KanshoBrowser.host?.playMedia(PlayRequest(known, emptyList(), tab.title, p.nextUrl, private = tab.private)) }
+                    }
                 }) { Text(p.continueLabel) }
             }
         }

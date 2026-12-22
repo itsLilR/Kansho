@@ -2,32 +2,80 @@
 // forwards cookies the user earned by completing a check themselves. It never solves or alters a challenge.
 const APP = "kansho";
 const MEDIA_RE = /\.(m3u8|mpd|mp4)(\?|#|$)/i;
+const SUBTITLE_RE = /\.(vtt|srt|ass)(\?|#|$)/i;
 // url -> when it was last reported. Re-reported after a while so clearing the list and replaying still captures it.
 const sent = new Map();
-const RESEND_MS = 30000;
+const RESEND_MS = 5000;
+// Requests without a telling address, kept until the response says what they are.
+const waiting = new Map();
 
 function post(msg) {
   try { browser.runtime.sendNativeMessage(APP, msg); } catch (e) { /* app not listening */ }
 }
 
-// Media requests (HLS / DASH / MP4) with the headers a player needs to fetch them.
+// The page in the address bar, also when the request comes from a player embedded from another site.
+function topPage(d) {
+  const a = d.frameAncestors;
+  if (a && a.length) return a[a.length - 1].url;
+  return d.documentUrl || d.originUrl || "";
+}
+
+function playHeaders(d) {
+  const h = {};
+  for (const x of d.requestHeaders || []) {
+    const n = x.name.toLowerCase();
+    if (n === "referer" || n === "user-agent" || n === "origin" || n === "cookie") h[x.name] = x.value;
+  }
+  return h;
+}
+
+function report(type, kind, url, page, headers) {
+  const now = Date.now();
+  if (now - (sent.get(url) || 0) < RESEND_MS) return;
+  if (sent.size > 500) sent.clear();
+  sent.set(url, now);
+  post({ type, kind, url, page, headers });
+}
+
+// Media (HLS / DASH / MP4) and subtitle requests with the headers a player needs to fetch them.
+const MEDIA_FILTER = { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] };
 browser.webRequest.onSendHeaders.addListener(
   (d) => {
-    if (!MEDIA_RE.test(d.url)) return;
-    const now = Date.now();
-    if (now - (sent.get(d.url) || 0) < RESEND_MS) return;
-    sent.set(d.url, now);
-    if (sent.size > 500) sent.clear();
-    const h = {};
-    for (const x of d.requestHeaders || []) {
-      const n = x.name.toLowerCase();
-      if (n === "referer" || n === "user-agent" || n === "origin" || n === "cookie") h[x.name] = x.value;
+    const m = MEDIA_RE.exec(d.url);
+    if (m) {
+      report("media", { m3u8: "hls", mpd: "dash", mp4: "file" }[m[1].toLowerCase()], d.url, topPage(d), playHeaders(d));
+    } else if (SUBTITLE_RE.test(d.url)) {
+      report("subtitle", "", d.url, topPage(d), playHeaders(d));
+    } else {
+      if (waiting.size > 200) waiting.clear();
+      waiting.set(d.requestId, { page: topPage(d), headers: playHeaders(d) });
     }
-    post({ type: "media", url: d.url, page: d.documentUrl || d.originUrl || "", headers: h });
   },
-  { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] },
+  MEDIA_FILTER,
   ["requestHeaders"],
 );
+
+// Streams whose address doesn't end in .m3u8 and the like: the content type gives them away.
+browser.webRequest.onHeadersReceived.addListener(
+  (d) => {
+    const w = waiting.get(d.requestId);
+    if (!w || (d.statusCode >= 300 && d.statusCode < 400)) return;
+    waiting.delete(d.requestId);
+    const ct = (d.responseHeaders || []).find((x) => x.name.toLowerCase() === "content-type");
+    const type = String((ct && ct.value) || "").toLowerCase();
+    let kind = "";
+    if (type.includes("mpegurl")) kind = "hls";
+    else if (type.includes("dash+xml")) kind = "dash";
+    else if (d.type === "media" && /^video\/(mp4|webm|x-matroska)/.test(type)) kind = "file";
+    if (kind) report("media", kind, d.url, w.page, w.headers);
+  },
+  MEDIA_FILTER,
+  ["responseHeaders"],
+);
+browser.webRequest.onErrorOccurred.addListener((d) => { waiting.delete(d.requestId); }, MEDIA_FILTER);
+
+// A new page: report its streams even if the previous one just used the same address.
+browser.webRequest.onBeforeRequest.addListener(() => { sent.clear(); }, { urls: ["<all_urls>"], types: ["main_frame"] });
 
 // Cloudflare challenge detection (official signal: cf-mitigated: challenge).
 browser.webRequest.onHeadersReceived.addListener(

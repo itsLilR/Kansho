@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
@@ -67,6 +68,8 @@ fun SourcesScreen(
     onLongClickItem: (Source) -> Unit,
     // KANSHO -->
     onAddSite: (() -> Unit)? = null,
+    onManageExtensions: () -> Unit = {},
+    extensionUpdates: Int = 0,
     // <-- KANSHO
     // KMK -->
     @Suppress("UNUSED_PARAMETER") modifier: Modifier = Modifier,
@@ -102,22 +105,17 @@ fun SourcesScreen(
                 contentPadding = PaddingValues(top = searchBoxHeight),
                 // KMK <--
             ) {
-                // KANSHO -->
-                if (onAddSite != null) {
-                    item(key = "kansho-add-site", contentType = "add-site") { AddSiteRow(onAddSite) }
-                }
-                // <-- KANSHO
                 state.items.forEach { model ->
                     when (model) {
                         // KANSHO -->
                         is SourceUiModel.Section -> {
                             stickyHeader(
-                                key = "$STICKY_HEADER_KEY_PREFIX-section-${model.pinned}",
+                                key = "$STICKY_HEADER_KEY_PREFIX-section-${model.sites}",
                                 contentType = "header",
                             ) {
                                 Text(
                                     text = stringResource(
-                                        if (model.pinned) dev.lilrajoo.kansho.i18n.KSR.strings.sources_pinned else dev.lilrajoo.kansho.i18n.KSR.strings.sources_all,
+                                        if (model.sites) dev.lilrajoo.kansho.i18n.KSR.strings.my_sources else MR.strings.label_extensions,
                                     ),
                                     modifier = Modifier
                                         .background(MaterialTheme.colorScheme.background)
@@ -125,6 +123,15 @@ fun SourcesScreen(
                                         .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
                                     style = MaterialTheme.typography.header,
                                 )
+                            }
+                            if (model.sites) {
+                                if (onAddSite != null) {
+                                    item(key = "kansho-add-site", contentType = "section-action") { AddSiteRow(onAddSite) }
+                                }
+                            } else {
+                                item(key = "kansho-manage-extensions", contentType = "section-action") {
+                                    ManageExtensionsRow(extensionUpdates, onManageExtensions)
+                                }
                             }
                         }
                         // <-- KANSHO
@@ -378,8 +385,8 @@ fun SourceOptionsDialog(
 
 sealed interface SourceUiModel {
     // KANSHO -->
-    /** A header of the flat My sources list. */
-    data class Section(val pinned: Boolean) : SourceUiModel
+    /** The two halves of the Extensions tab: installed extensions, then the sites the user added. */
+    data class Section(val sites: Boolean) : SourceUiModel
     // <-- KANSHO
     data class Item(val source: Source) : SourceUiModel
     data class Header(val language: String, val isCategory: Boolean) : SourceUiModel
@@ -430,6 +437,25 @@ fun SourceCategoriesDialog(
 // KANSHO -->
 /** The default text block of a source row (name, language, flags). */
 private val defaultSourceContent = eu.kanade.presentation.browse.components.defaultSourceContent
+
+@Composable
+private fun ManageExtensionsRow(updates: Int, onClick: () -> Unit) {
+    androidx.compose.material3.ListItem(
+        headlineContent = { Text(stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.extensions_manage)) },
+        supportingContent = {
+            Text(
+                if (updates > 0) {
+                    stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.extensions_manage_updates, updates)
+                } else {
+                    stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.extensions_manage_summary)
+                },
+                color = if (updates > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = { Icon(Icons.Outlined.Extension, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
 
 @Composable
 private fun AddSiteRow(onClick: () -> Unit) {

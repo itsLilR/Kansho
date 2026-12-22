@@ -5,43 +5,49 @@ import java.time.LocalDate
 // KANSHO -->
 enum class FilterType { All, Tv, Movies, Anime }
 
-enum class DiscoverRow { Trending, Popular, TopRated, Airing, Upcoming }
+/** [Main] is the row the Sort chip controls. */
+enum class DiscoverRow { Main, TopRated, Airing, Upcoming }
 
-/**
- * TMDB only trends by day or week; month and year fall back to the most popular releases of that span
- * ([popular] is the matching Popular window).
- */
-enum class TrendingWindow(val path: String?, val popular: PopularWindow? = null) {
-    Day("day"),
-    Week("week"),
-    Month(null, PopularWindow.Month),
-    Year(null, PopularWindow.Year),
+/** How the main row is ordered. [days] limits it to titles released that recently. */
+enum class DiscoverSort(val days: Long? = null) {
+    PopularWeek(7),
+    PopularMonth(30),
+    PopularYear(365),
+    PopularAllTime,
+    TopRated,
+    MostVoted,
+    Newest,
+    ;
+
+    val isPopular: Boolean get() = this == PopularWeek || this == PopularMonth || this == PopularYear || this == PopularAllTime
 }
-
-/** How far back "Popular" looks, by release / first-air date. */
-enum class PopularWindow(val days: Long?) { Week(7), Month(30), Year(365), AllTime(null) }
 
 /** What the Discover filter chips have set. Genres are kept by name, since TV and movie ids differ. */
 data class DiscoverFilters(
     val type: FilterType = FilterType.All,
     val genres: Set<String> = emptySet(),
-    val trending: TrendingWindow = TrendingWindow.Week,
-    val popular: PopularWindow = PopularWindow.AllTime,
+    val sort: DiscoverSort = DiscoverSort.PopularAllTime,
 ) {
     val isDefault: Boolean get() = this == DiscoverFilters()
 
-    fun encode(): String = listOf(type.name, genres.sorted().joinToString(";"), trending.name, popular.name).joinToString("|")
+    fun encode(): String = listOf(type.name, genres.sorted().joinToString(";"), sort.name).joinToString("|")
 
     companion object {
-        /** Tolerates anything: unknown or damaged text gives the defaults. */
+        /**
+         * Tolerates anything: unknown or damaged text gives the defaults. Up to 1.7.6 this was
+         * type|genres|trending|popular, where the last part was Week, Month, Year or AllTime.
+         */
         fun decode(raw: String): DiscoverFilters {
             val p = raw.split('|')
-            if (p.size != 4) return DiscoverFilters()
+            val sort = when (p.size) {
+                3 -> p[2]
+                4 -> "Popular" + p[3]
+                else -> return DiscoverFilters()
+            }
             return DiscoverFilters(
                 type = FilterType.entries.firstOrNull { it.name == p[0] } ?: FilterType.All,
                 genres = p[1].split(';').filter { it.isNotBlank() }.toSet(),
-                trending = TrendingWindow.entries.firstOrNull { it.name == p[2] } ?: TrendingWindow.Week,
-                popular = PopularWindow.entries.firstOrNull { it.name == p[3] } ?: PopularWindow.AllTime,
+                sort = DiscoverSort.entries.firstOrNull { it.name == sort } ?: DiscoverSort.PopularAllTime,
             )
         }
     }
@@ -93,40 +99,44 @@ data class PlanItem(
 object DiscoverPlans {
     private const val ANIMATION = 16
 
-    fun plan(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> {
-        val span = f.trending.popular
-        if (row == DiscoverRow.Trending && span != null) return plan(DiscoverRow.Popular, f.copy(popular = span), genres, today)
-        return planFor(row, f, genres, today)
-    }
+    /** Fewer votes than this and an average says little. */
+    private const val MIN_VOTES = "200"
 
-    private fun planFor(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> = when (f.type) {
+    fun plan(row: DiscoverRow, f: DiscoverFilters, genres: GenreLists, today: LocalDate): List<PlanItem> = when (f.type) {
         FilterType.Anime -> listOf(anime(row, f, genres, today))
         FilterType.Tv -> listOfNotNull(forType(row, MediaType.Tv, f, genres, today))
         FilterType.Movies -> listOfNotNull(forType(row, MediaType.Movie, f, genres, today))
-        FilterType.All ->
-            if (row == DiscoverRow.Trending) {
-                listOfNotNull(trendingAll(f, genres))
-            } else {
-                listOfNotNull(
-                    forType(row, MediaType.Tv, f, genres, today),
-                    forType(row, MediaType.Movie, f, genres, today),
-                )
-            }
+        FilterType.All -> listOfNotNull(
+            forType(row, MediaType.Tv, f, genres, today),
+            forType(row, MediaType.Movie, f, genres, today),
+        )
+    }
+
+    /** Rows to show: sorting the main row by rating makes the Top rated row a repeat. */
+    fun rows(f: DiscoverFilters): List<DiscoverRow> =
+        DiscoverRow.entries.filterNot { it == DiscoverRow.TopRated && f.sort == DiscoverSort.TopRated }
+
+    /** Whether TV and movie results of [row] can be mixed by popularity; other orders are alternated instead. */
+    fun mixByPopularity(row: DiscoverRow, f: DiscoverFilters): Boolean = when (row) {
+        DiscoverRow.Main -> f.sort.isPopular
+        DiscoverRow.TopRated -> false
+        else -> true
     }
 
     /** The "Airing this week" row is "In cinemas" for movies. */
     fun isCinemas(type: FilterType, row: DiscoverRow) = type == FilterType.Movies && row == DiscoverRow.Airing
 
-    /** Null when a chosen genre exists for neither type. */
-    private fun trendingAll(f: DiscoverFilters, genres: GenreLists): PlanItem? {
-        val perType = buildMap {
-            MediaType.entries.forEach { t -> genres.idsFor(f.genres, t)?.let { put(t, it) } }
+    private fun sortParams(sort: DiscoverSort, tv: Boolean, today: LocalDate): Map<String, String> {
+        val date = if (tv) "first_air_date" else "primary_release_date"
+        return when (sort) {
+            DiscoverSort.TopRated -> mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to MIN_VOTES)
+            DiscoverSort.MostVoted -> mapOf("sort_by" to "vote_count.desc")
+            // A few votes keeps out the empty entries TMDB gets every day.
+            DiscoverSort.Newest -> mapOf("sort_by" to "$date.desc", "$date.lte" to today.toString(), "vote_count.gte" to "5")
+            else -> mapOf("sort_by" to "popularity.desc") + sort.days?.let {
+                mapOf("$date.gte" to today.minusDays(it).toString(), "$date.lte" to today.toString())
+            }.orEmpty()
         }
-        if (f.genres.isNotEmpty() && perType.isEmpty()) return null
-        return PlanItem(
-            DiscoverRequest("trending/all/${f.trending.path}", emptyMap(), MediaType.Tv),
-            clientGenres = if (f.genres.isEmpty()) emptyMap() else perType,
-        )
     }
 
     /** Null when a chosen genre doesn't exist for this type, so that type contributes nothing. */
@@ -137,19 +147,7 @@ object DiscoverPlans {
         val client = if (ids.isEmpty()) emptyMap() else mapOf(type to ids)
         val withGenres = if (ids.isEmpty()) emptyMap() else mapOf("with_genres" to ids.sorted().joinToString(","))
         return when (row) {
-            DiscoverRow.Trending -> PlanItem(
-                DiscoverRequest("trending/${type.path}/${f.trending.path}", emptyMap(), type),
-                client,
-            )
-            DiscoverRow.Popular -> {
-                val dateKey = if (tv) "first_air_date" else "primary_release_date"
-                val window = f.popular.days?.let {
-                    mapOf("$dateKey.gte" to today.minusDays(it).toString(), "$dateKey.lte" to d)
-                }.orEmpty()
-                PlanItem(
-                    DiscoverRequest("discover/${type.path}", mapOf("sort_by" to "popularity.desc") + window + withGenres, type),
-                )
-            }
+            DiscoverRow.Main -> PlanItem(DiscoverRequest("discover/${type.path}", sortParams(f.sort, tv, today) + withGenres, type))
             DiscoverRow.TopRated -> PlanItem(DiscoverRequest("${type.path}/top_rated", emptyMap(), type), client)
             DiscoverRow.Airing -> PlanItem(
                 DiscoverRequest(if (tv) "tv/on_the_air" else "movie/now_playing", emptyMap(), type),
@@ -172,22 +170,11 @@ object DiscoverPlans {
         val d = today.toString()
         val week = today.plusDays(7).toString()
         val base = mapOf("with_genres" to ids.sorted().joinToString(","), "with_original_language" to "ja")
-        if (row == DiscoverRow.Trending) {
-            return PlanItem(
-                DiscoverRequest("trending/tv/${f.trending.path}", emptyMap(), MediaType.Tv),
-                clientGenres = mapOf(MediaType.Tv to ids),
-                clientLanguage = "ja",
-            )
-        }
         val extra = when (row) {
-            DiscoverRow.Popular -> mapOf("sort_by" to "popularity.desc") + (
-                f.popular.days?.let {
-                    mapOf("first_air_date.gte" to today.minusDays(it).toString(), "first_air_date.lte" to d)
-                }.orEmpty()
-                )
-            DiscoverRow.TopRated -> mapOf("sort_by" to "vote_average.desc", "vote_count.gte" to "200")
+            DiscoverRow.Main -> sortParams(f.sort, tv = true, today)
+            DiscoverRow.TopRated -> sortParams(DiscoverSort.TopRated, tv = true, today)
             DiscoverRow.Airing -> mapOf("sort_by" to "popularity.desc", "air_date.gte" to d, "air_date.lte" to week)
-            else -> mapOf("sort_by" to "popularity.desc", "first_air_date.gte" to d)
+            DiscoverRow.Upcoming -> mapOf("sort_by" to "popularity.desc", "first_air_date.gte" to d)
         }
         return PlanItem(DiscoverRequest("discover/tv", base + extra, MediaType.Tv))
     }

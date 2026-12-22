@@ -61,8 +61,7 @@ data object BrowseTab : Tab {
         val navigator = cafe.adriel.voyager.navigator.LocalNavigator.currentOrThrow
         // <-- KANSHO
         // KANSHO -->
-        // Browse is Discover, the sources list and Migrate. Extensions is in the sources overflow menu, and the Feed tab is gone
-        // (its code is removed). The Discover tab is added in front of this one.
+        // Browse is Discover, Extensions (installed extensions, then the user's own sites) and Migrate. The Feed tab is gone.
         val tabs = persistentListOf(
             discoverTab(),
             sourcesTab(),
