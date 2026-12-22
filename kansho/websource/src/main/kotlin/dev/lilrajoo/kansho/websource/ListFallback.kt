@@ -33,6 +33,12 @@ interface ListFallback {
 interface PageRenderer {
     /** [links]: for lists that grow as you scroll, keep scrolling until the page has this many links or stops growing. */
     suspend fun render(url: String, waitFor: String?, links: Int = 0): String?
+
+    /**
+     * Where a button of the page leads, for sites whose menu isn't made of links: presses the first one whose text
+     * matches the JavaScript pattern [label]. Null when there is none or it doesn't lead to another page.
+     */
+    suspend fun follow(url: String, label: String): String? = null
 }
 
 object FallbackMatcher {

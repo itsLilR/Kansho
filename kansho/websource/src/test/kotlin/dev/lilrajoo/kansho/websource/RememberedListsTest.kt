@@ -73,7 +73,7 @@ class RememberedListsTest {
         WebSource(config, client, renderer = renderer, saved = ListCache(dir) { time })
 
     @Test
-    fun `a list opened before needs no request, also after a restart`() = runBlocking {
+    fun `a list opened before needs no request, also after a restart`(): Unit = runBlocking {
         val first = source().getPopularAnime(1)
         requests.shouldContainExactly("/list")
 
@@ -84,7 +84,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `the page after a remembered one still loads`() = runBlocking {
+    fun `the page after a remembered one still loads`(): Unit = runBlocking {
         source().getPopularAnime(1)
         source().getPopularAnime(2).animes.isEmpty() shouldBe true // nothing known about page 2 on its own
         source().run {
@@ -95,7 +95,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `an old list is shown at once and loaded again for the next visit`() = runBlocking {
+    fun `an old list is shown at once and loaded again for the next visit`(): Unit = runBlocking {
         source().getPopularAnime(1)
         version = "b"
         time += 60 * 60 * 1000L
@@ -107,7 +107,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `a list from days ago isn't shown`() = runBlocking {
+    fun `a list from days ago isn't shown`(): Unit = runBlocking {
         source().getPopularAnime(1)
         version = "b"
         time += 3 * ListCache.KEEP_MS
@@ -116,7 +116,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `old latest updates are loaded again first`() = runBlocking {
+    fun `old latest updates are loaded again first`(): Unit = runBlocking {
         val config = config().copy(latestUrl = "$base/latest")
         source(config).getLatestUpdates(1)
         version = "b"
@@ -126,13 +126,13 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `searches aren't saved`() = runBlocking {
+    fun `searches aren't saved`(): Unit = runBlocking {
         source(config().copy(searchTemplate = "$base/search?q={query}")).getSearchAnime(1, "show", AnimeFilterList())
         dir.listFiles().orEmpty().size shouldBe 0
     }
 
     @Test
-    fun `details and episodes load the page once`() = runBlocking {
+    fun `details and episodes load the page once`(): Unit = runBlocking {
         val source = source()
         val anime = SAnime.create().apply {
             url = "$base/list"
@@ -144,7 +144,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `a site with full lists opens with them instead of the page that was added`() = runBlocking {
+    fun `a site with full lists opens with them instead of the page that was added`(): Unit = runBlocking {
         val catalog = mockk<ListFallback> {
             every { available } returns true
             coEvery { catalog(any(), any(), any(), any()) } answers {
@@ -161,7 +161,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `a site added while a video was playing finds its lists on the front page`() = runBlocking {
+    fun `a site added while a video was playing finds its lists on the front page`(): Unit = runBlocking {
         var known: SiteConfig? = null
         val renderer = object : PageRenderer {
             override suspend fun render(url: String, waitFor: String?, links: Int) = when {
@@ -182,7 +182,7 @@ class RememberedListsTest {
     }
 
     @Test
-    fun `shows and movies of a JavaScript site are read side by side`() = runBlocking {
+    fun `shows and movies of a JavaScript site are read side by side`(): Unit = runBlocking {
         // Each page is only done once the other one was asked for too.
         val asked = mapOf("$base/tv" to CompletableDeferred<Unit>(), "$base/movies" to CompletableDeferred())
         val renderer = object : PageRenderer {

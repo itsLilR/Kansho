@@ -1,0 +1,118 @@
+package dev.lilrajoo.kansho.websource
+
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.network.NetworkHelper
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.jsoup.Jsoup
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.InjektScope
+import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.registry.default.DefaultRegistrar
+
+/** Ways sites are built that used to leave the app with nothing. */
+class SiteLayoutsTest {
+    private val base = "https://shows.example"
+    private val shell = "<html><head><title>Shows</title></head><body><div id=app></div></body></html>"
+
+    @BeforeEach
+    fun setup() {
+        Injekt = InjektScope(DefaultRegistrar())
+        Injekt.addSingleton<NetworkHelper>(mockk { every { defaultUserAgentProvider() } returns "test" })
+    }
+
+    private val client = OkHttpClient.Builder().addInterceptor(
+        Interceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(shell.toResponseBody()).build()
+        },
+    ).build()
+
+    private fun cards(prefix: String, n: Int = 10) = (1..n).joinToString("", "<div>", "</div>") {
+        """<div class="card"><a href="$prefix$it"><img src="/$it.jpg" alt="Title $it"></a></div>"""
+    }
+
+    private class Site(val pages: Map<String, String>, val buttons: Map<String, String> = emptyMap()) : PageRenderer {
+        override suspend fun render(url: String, waitFor: String?, links: Int) = pages[url]?.let { "<html><body>$it</body></html>" }
+        override suspend fun follow(url: String, label: String) =
+            buttons.entries.firstOrNull { Regex(label, RegexOption.IGNORE_CASE).containsMatchIn(it.key) }?.value
+    }
+
+    private suspend fun detect(site: Site, url: String = base) =
+        SiteDetector({ FetchResult(200, shell, it) }, pauseMillis = 0, renderer = site).detect(url)
+
+    @Test
+    fun `a page built by JavaScript can be added`(): Unit = runBlocking {
+        val out = detect(Site(mapOf(base to cards("/title/movie/some-"))))
+        out.shouldBeInstanceOf<DetectionOutcome.Success>().config.listingUrl shouldBe base
+        SiteDetector({ FetchResult(200, shell, it) }, pauseMillis = 0).detect(base).shouldBeInstanceOf<DetectionOutcome.Failed>()
+    }
+
+    @Test
+    fun `pages behind a hash with a menu of buttons`(): Unit = runBlocking {
+        val home = cards("#/movie/home-", 6)
+        val site = Site(
+            mapOf(
+                base to home,
+                "$base/#/series" to cards("#/tv/show-"),
+                "$base/#/movies" to cards("#/movie/film-"),
+                "$base/#/tv/show-1" to (1..3).joinToString("") { """<a href="#/watch/tv/show-1?season=1&episode=$it">Episode $it</a>""" },
+                "$base/#/search?q=Title+1" to cards("#/movie/film-", 1),
+                "$base/#/search?q=other" to cards("#/tv/other-", 2),
+            ),
+            mapOf("TV Shows" to "$base/#/series", "Movies" to "$base/#/movies"),
+        )
+        val config = detect(site).shouldBeInstanceOf<DetectionOutcome.Success>().config
+        val source = WebSource(config, client, renderer = site)
+        source.getPopularAnime(1).animes.take(4).map { it.url }.shouldContainExactly(
+            "$base/#/tv/show-1",
+            "$base/#/movie/film-1",
+            "$base/#/tv/show-2",
+            "$base/#/movie/film-2",
+        )
+        source.getEpisodeList(
+            SAnime.create().apply {
+                url = "$base/#/tv/show-1"
+                title = "Title 1"
+            },
+        ).map { it.url }
+            .shouldContainExactly((3 downTo 1).map { "$base/#/watch/tv/show-1?season=1&episode=$it" })
+        source.getSearchAnime(1, "other", AnimeFilterList()).animes.size shouldBe 2
+    }
+
+    @Test
+    fun `lists kept as one of many rows`() {
+        val doc = Jsoup.parse("""<a href="/tv">TV</a><a href="/discover/more/genre/28/movie">Action</a><a href="/discover/more/popular/movie">More</a>""", base)
+        val found = SectionFinder.kindCandidates(doc, base)
+        found.tv.shouldContainExactly("$base/tv", "$base/discover/more/popular/tv")
+        found.movie.shouldContainExactly("$base/discover/more/popular/movie")
+    }
+
+    @Test
+    fun `reads where an episode button led`() {
+        PageAnalyzer.episodeTemplate("$base/watch/33238/1/1", 33238) shouldBe "$base/watch/{id}/{season}/{episode}"
+        PageAnalyzer.episodeTemplate("$base/watch/99/1/1", 33238) shouldBe null
+    }
+
+    @Test
+    fun `a place on the page isn't another page`() {
+        PageAddress.page("$base/list#top") shouldBe "$base/list"
+        PageAddress.page("$base/#/tv/a") shouldBe "$base/#/tv/a"
+        PageAddress.isRoute("#/") shouldBe false
+        PageAddress.sameSite("https://www.shows.example/a", base) shouldBe true
+        PageAddress.sameSite("$base/search?q={query}", base) shouldBe true
+        PageAddress.sameSite("https://ads.example/a", base) shouldBe false
+    }
+}

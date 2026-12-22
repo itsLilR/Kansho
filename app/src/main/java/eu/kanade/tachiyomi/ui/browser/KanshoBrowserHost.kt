@@ -23,6 +23,7 @@ import dev.lilrajoo.kansho.browser.TeachPicks
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.player.StandalonePlay
 import dev.lilrajoo.kansho.player.StandaloneStream
+import dev.lilrajoo.kansho.web.WebViewRenderer
 import dev.lilrajoo.kansho.websource.DetectionOutcome
 import dev.lilrajoo.kansho.websource.DetectionReport
 import dev.lilrajoo.kansho.websource.ListingSelectors
@@ -148,7 +149,7 @@ fun installKanshoBrowserHost(context: Context) {
             }
             toast(app, app.stringResource(KSR.strings.website_detecting))
             scope.launch {
-                val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), url) }.getOrNull() }
+                val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), url, WebViewRenderer) }.getOrNull() }
                 if (out is DetectionOutcome.Success) {
                     Injekt.get<WebsiteStore>().save(out.config)
                     toast(app, app.stringResource(KSR.strings.website_saved, out.config.name))
@@ -304,7 +305,7 @@ fun SaveToLibraryDialog() {
                 pendingSave.value = null
                 scope.launch {
                     val origin = SiteDetector.originOf(p.url)
-                    val site = when (val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), origin) }.getOrNull() }) {
+                    val site = when (val out = withContext(Dispatchers.IO) { runCatching { detectWebsite(Injekt.get<NetworkHelper>(), origin, WebViewRenderer) }.getOrNull() }) {
                         is DetectionOutcome.Success -> out.config
                         else -> SiteConfig(
                             id = SiteDetector.idFor(host),

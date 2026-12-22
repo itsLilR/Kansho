@@ -144,7 +144,7 @@ object PageAnalyzer {
 
     private fun usableLink(a: Element): Boolean {
         val href = a.attr("href")
-        return href.isNotBlank() && !href.startsWith("#") && !href.startsWith("javascript:") &&
+        return href.isNotBlank() && (!href.startsWith("#") || PageAddress.isRoute(href)) && !href.startsWith("javascript:") &&
             !href.startsWith("mailto:") && !href.startsWith("tel:")
     }
 
@@ -298,7 +298,7 @@ object PageAnalyzer {
         """(?i)(?:\bep(?:isode)?s?\.?\s*#?\s*(\d+(?:\.\d+)?)|\bs\d+\s*e(\d+)|^\s*(\d{1,4})\s*$|\be(\d{1,4})\b|^\s*#\s*(\d{1,4})\b|^\s*(\d{1,3})\s*[.:)\u2013\u2014-]\s+\S)""",
     )
     private val episodeHref = Regex(
-        """(?i)(?:episodes?|[-_/]ep|[-_/]e)[-_/ ]?(\d+(?:\.\d+)?)(?:[/?#.\-_]|$)|[-_/](\d{1,4})[-_](?:episode|ep)(?:[/?#.\-_]|$)""",
+        """(?i)(?:episodes?|[-_/]ep|[-_/]e)[-_/ =]?(\d+(?:\.\d+)?)(?:[/?#.\-_]|$)|[-_/](\d{1,4})[-_](?:episode|ep)(?:[/?#.\-_]|$)""",
     )
     /** ".../5920/1/3": the title's id, then season and episode, as sites built on TMDB write it. */
     private val idSeasonEpisode = Regex("""/(\d+)/(\d{1,2})/(\d{1,4})/?(?:[?#].*)?$""")
@@ -310,7 +310,11 @@ object PageAnalyzer {
             ?.let { url.substring(0, it.range.first) + "/$id/{season}/{episode}" }
     }
 
-    private val seasonHref = Regex("""(?i)(?:season[-_/ ]?|[-_/]s)0*(\d{1,2})(?:[-_/]|e\d|ep|episode|$)""")
+    /** The same, read from where an episode's button led: {id} is left open too, as every title follows it. */
+    fun episodeTemplate(url: String, id: Long): String? = idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
+        ?.let { url.substring(0, it.range.first) + "/{id}/{season}/{episode}" }
+
+    private val seasonHref = Regex("""(?i)(?:season[-_/ =]?|[-_/]s)0*(\d{1,2})(?:[-_/&]|e\d|ep|episode|$)""")
     private val seasonText = Regex("""(?i)^\W*(?:season|series|saison|temporada|s)\s*\.?\s*0*(\d{1,2})\b[^\n]{0,30}$""")
     private val seasonInEpisode = Regex("""(?i)\bs0*(\d{1,2})\s*e\d+""")
 
@@ -324,7 +328,7 @@ object PageAnalyzer {
 
     private fun isTabLike(e: Element) =
         e.attr("role") == "tab" || e.hasAttr("aria-controls") || e.hasAttr("data-target") || e.hasAttr("data-bs-target") ||
-            e.hasAttr("data-tab") || e.attr("href").startsWith("#")
+            e.hasAttr("data-tab") || e.attr("href").let { it.startsWith("#") && !PageAddress.isRoute(it) }
 
     private fun isSeasonHeading(e: Element): Boolean {
         if (isTabLike(e)) return false

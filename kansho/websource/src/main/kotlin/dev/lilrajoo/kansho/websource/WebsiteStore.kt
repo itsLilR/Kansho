@@ -39,13 +39,13 @@ class WebsiteStore(context: Context) {
 }
 
 /** Detection over the app's own client: same cookies, so a Cloudflare check the user passed is reused. */
-suspend fun detectWebsite(network: NetworkHelper, url: String): DetectionOutcome {
+suspend fun detectWebsite(network: NetworkHelper, url: String, renderer: PageRenderer? = null): DetectionOutcome {
     val fetcher = PageFetcher { target ->
         val req = Request.Builder().url(target).header("User-Agent", network.defaultUserAgentProvider()).build()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             network.client.newCall(req).execute().use { FetchResult(it.code, it.body.string(), it.request.url.toString()) }
         }
     }
-    return SiteDetector(fetcher).detect(url)
+    return SiteDetector(fetcher, renderer = renderer).detect(url)
 }
 // <-- KANSHO

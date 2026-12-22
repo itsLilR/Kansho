@@ -129,7 +129,8 @@ class WebSource(
     ): Pair<org.jsoup.nodes.Document, String?> = coroutineScope {
         val early = renderer?.takeIf { needsRendering }?.let { async { render(it) } }
         val raw = load(url)
-        if (enough(raw)) {
+        // The server answers every address behind a '#' with the same front page.
+        if (!PageAddress.isRoute(url) && enough(raw)) {
             early?.cancel()
             needsRendering = false
             return@coroutineScope raw to null
@@ -209,7 +210,7 @@ class WebSource(
     }
 
     @Volatile private var lists: Lists? =
-        if (config.kindsVersion >= KINDS_VERSION) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
+        if (config.kindsVersion >= KINDS_VERSION || (config.kindsVersion == 3 && config.tvUrl != null && config.movieUrl != null)) Lists(config.tvUrl, config.movieUrl, config.tvAddress, config.movieAddress) else null
     private val listsLock = Mutex()
 
     @Volatile private var searchTemplate: String? = config.searchTemplate
@@ -237,10 +238,14 @@ class WebSource(
     }
 
     private suspend fun findLists(): Lists {
-        var nav = SectionFinder.findKinds(loadRendered(config.listingUrl, config.taught?.show), baseUrl)
+        var nav = SectionFinder.kindCandidates(loadRendered(config.listingUrl, config.taught?.show), baseUrl)
+        var menu = config.listingUrl
         // Added from a page without a menu, such as a playing video: the site's front page has one.
-        if (nav.tv == null && nav.movie == null && config.listingUrl.trimEnd('/') != baseUrl.trimEnd('/')) {
-            suspendCatching { SectionFinder.findKinds(loadRendered(baseUrl, null), baseUrl) }.onSuccess { nav = it }
+        if (nav.tv.isEmpty() && nav.movie.isEmpty() && config.listingUrl.trimEnd('/') != baseUrl.trimEnd('/')) {
+            suspendCatching { SectionFinder.kindCandidates(loadRendered(baseUrl, null), baseUrl) }.onSuccess {
+                nav = it
+                menu = baseUrl
+            }
         }
         val catalogue = fallback?.takeIf { it.available }
         suspend fun look(url: String?, kind: ShowKind): Pair<String?, String?> {
@@ -257,9 +262,17 @@ class WebSource(
             }
             return url to address.takeIf { same >= 3 }
         }
+        suspend fun find(candidates: List<String>, known: String?, kind: ShowKind): Pair<String?, String?> {
+            for (url in (candidates + listOfNotNull(known)).distinct().take(MAX_CANDIDATES)) {
+                look(url, kind).takeIf { it.first != null }?.let { return it }
+            }
+            // A menu made of buttons: see where the site's own one goes.
+            val led = suspendCatching { renderer?.follow(menu, SectionFinder.menuLabel(kind)) }.getOrNull()
+            return look(led?.takeIf { PageAddress.sameSite(it, baseUrl) && it !in candidates }, kind)
+        }
         val (shows, movies) = coroutineScope {
-            val a = async { look(nav.tv ?: config.tvUrl, ShowKind.Tv) }
-            val b = async { look(nav.movie ?: config.movieUrl, ShowKind.Movie) }
+            val a = async { find(nav.tv, config.tvUrl, ShowKind.Tv) }
+            val b = async { find(nav.movie.filter { it != nav.tv.firstOrNull() }, config.movieUrl, ShowKind.Movie) }
             a.await() to b.await()
         }
         val (tv, tvAddress) = shows
@@ -359,7 +372,8 @@ class WebSource(
         }
         // All at once, but the more usual address still wins.
         val template = coroutineScope {
-            val tries = SEARCH_PATHS.map { path -> (baseUrl + path).let { it to async { works(it) } } }
+            val paths = if (PageAddress.isRoute(l.url(kind) ?: config.listingUrl)) SEARCH_PATHS.take(2).map { "/#$it" } else SEARCH_PATHS
+            val tries = paths.map { path -> (baseUrl + path).let { it to async { works(it) } } }
             tries.firstOrNull { it.second.await() }?.first.also { tries.forEach { t -> t.second.cancel() } }
         } ?: return null
         searchTemplate = template
@@ -372,7 +386,8 @@ class WebSource(
         fun read(doc: org.jsoup.nodes.Document) = KindPage.results(doc, config.listing)
         val raw = loaded ?: load(url)
         val plain = read(raw)
-        if (plain.isNotEmpty() || !looksLikeShell(raw) || renderer == null) return plain
+        val route = PageAddress.isRoute(url)
+        if (renderer == null || (!route && (plain.isNotEmpty() || !looksLikeShell(raw)))) return plain
         return renderer.render(url, null, LINKS_PER_PAGE)?.let { read(Jsoup.parse(it, url)) }.orEmpty()
     }
     // <-- KANSHO
@@ -500,7 +515,7 @@ class WebSource(
         // KANSHO -->
         // A page filled in by JavaScript shows its menu long before the results, so it needs the patient reader.
         val raw = if (page > 1) null else load(url)
-        if (config.searchTemplate == null || (raw != null && looksLikeShell(raw))) {
+        if (config.searchTemplate == null || PageAddress.isRoute(url) || (raw != null && looksLikeShell(raw))) {
             val cards = if (raw == null) emptyList() else searchCards(url, raw).filter { wanted == null || ShowKind.of(it.url) == wanted }
             return AnimesPage(toAnimes(cards), false)
         }
@@ -610,12 +625,24 @@ class WebSource(
     /** The menu is there long before the episodes are, so wait for a link that belongs to this title. */
     private suspend fun titlePage(url: String) = loadRendered(url, config.taught?.episode, TitleAddress.ownLinks(url))
 
+    /** Where the site plays an episode, once one of its episode buttons was tried. Empty when that led nowhere. */
+    @Volatile private var episodeTemplate: String? = null
+
+    private suspend fun episodeButton(url: String, id: Long, doc: org.jsoup.nodes.Document): String? {
+        val template = episodeTemplate ?: run {
+            if (renderer == null || PageAnalyzer.detectEpisodes(doc, config.taught?.episode).isNotEmpty()) return null
+            val led = suspendCatching { renderer.follow(url, EPISODE_LABEL) }.getOrNull()?.takeIf { PageAddress.sameSite(it, baseUrl) }
+            led?.let { PageAnalyzer.episodeTemplate(it, id) }.orEmpty().also { episodeTemplate = it }
+        }
+        return template.ifEmpty { null }?.replace("{id}", id.toString())
+    }
+
     /** Every season of a title addressed by TMDB id; the page itself usually lists only the season that is open. */
     private suspend fun allEpisodes(url: String, doc: org.jsoup.nodes.Document): List<EpisodeLink>? {
         val prefix = lists?.tvAddress?.substringBefore("{id}") ?: return null
         val id = TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id ?: return null
-        val address = PageAnalyzer.episodeAddress(doc, id) ?: return null
         val episodes = suspendCatching { fallback?.takeIf { it.available }?.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
+        val address = PageAnalyzer.episodeAddress(doc, id) ?: episodeButton(url, id, doc) ?: return null
         val several = episodes.map { it.season }.toSet().size > 1
         return episodes.map { e ->
             val plain = "Episode ${e.number}"
@@ -707,8 +734,12 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 3
+        private const val KINDS_VERSION = 4
         private const val LINKS_PER_PAGE = 50
+        private const val MAX_CANDIDATES = 3
+
+        /** "3. The One Where…", "Episode 3" */
+        private const val EPISODE_LABEL = """^(\d+\s*[.:]\s+\S|(episode|ep\.?)\s*\d+)"""
 
         /** Raise when lists are read differently, so saved ones are loaded again. */
         private const val LISTS_VERSION = 1

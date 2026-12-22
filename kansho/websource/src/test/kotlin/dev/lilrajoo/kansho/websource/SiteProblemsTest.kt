@@ -82,7 +82,7 @@ class SiteProblemsTest {
     }
 
     @Test
-    fun `a search without results isn't a problem`() = runBlocking {
+    fun `a search without results isn't a problem`(): Unit = runBlocking {
         source { 200 to "<html><body></body></html>" }.getSearchAnime(1, "nothing", AnimeFilterList()).animes.size shouldBe 0
     }
 }

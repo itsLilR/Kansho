@@ -16,10 +16,10 @@ class SiteDetectorTest {
         <body><a href="/ep/1">Episode 1</a><a href="/ep/2">Episode 2</a></body></html>"""
 
     private fun detector(pages: Map<String, FetchResult>) =
-        SiteDetector({ url -> pages[url] ?: FetchResult(404, "", url) }, pauseMillis = 0)
+        SiteDetector({ url -> pages[url] ?: pages["$url/"] ?: FetchResult(404, "", url) }, pauseMillis = 0)
 
     @Test
-    fun `detects a simple site and saves a config`() = runBlocking {
+    fun `detects a simple site and saves a config`(): Unit = runBlocking {
         val out = detector(
             mapOf(
                 "https://demo.example/" to FetchResult(200, home, "https://demo.example/"),
@@ -33,7 +33,7 @@ class SiteDetectorTest {
     }
 
     @Test
-    fun `bot check is reported as blocked, not bypassed`() = runBlocking {
+    fun `bot check is reported as blocked, not bypassed`(): Unit = runBlocking {
         val out = detector(
             mapOf("https://demo.example/" to FetchResult(403, "<title>Just a moment...</title>", "https://demo.example/")),
         ).detect("https://demo.example")
@@ -41,7 +41,7 @@ class SiteDetectorTest {
     }
 
     @Test
-    fun `page without a list fails with a report`() = runBlocking {
+    fun `page without a list fails with a report`(): Unit = runBlocking {
         val out = detector(
             mapOf("https://demo.example/" to FetchResult(200, "<body><p>hi</p></body>", "https://demo.example/")),
         ).detect("https://demo.example")
@@ -66,7 +66,7 @@ class SiteDetectorTest {
     }
 
     @Test
-    fun `an unusable redirect address fails cleanly`() = runBlocking {
+    fun `an unusable redirect address fails cleanly`(): Unit = runBlocking {
         val out = detector(
             mapOf("https://demo.example/" to FetchResult(200, home, "https://bad host/")),
         ).detect("demo.example")

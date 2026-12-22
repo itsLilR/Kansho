@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.web.WebViewRenderer
 import dev.lilrajoo.kansho.websource.DetectionOutcome
 import dev.lilrajoo.kansho.websource.DetectionReport
 import dev.lilrajoo.kansho.websource.SiteConfig
@@ -51,7 +52,7 @@ fun AddWebsiteDialog(onDismiss: () -> Unit, onOpenInBrowser: (String) -> Unit, o
         val normalised = SiteDetector.normaliseUrl(url) ?: return
         state = AddState.Working
         scope.launch {
-            state = when (val out = detectWebsite(Injekt.get<NetworkHelper>(), normalised)) {
+            state = when (val out = detectWebsite(Injekt.get<NetworkHelper>(), normalised, WebViewRenderer)) {
                 is DetectionOutcome.Success -> {
                     Injekt.get<WebsiteStore>().save(out.config)
                     AddState.Saved(out.config)

@@ -67,7 +67,7 @@ class SubtitleSyncTest {
     }
 
     @Test
-    fun `picks the fitting file and follows a cut in the video`() = runBlocking {
+    fun `picks the fitting file and follows a cut in the video`(): Unit = runBlocking {
         val talk = talk(1, 2400.0)
         val good = File(dir, "good.srt").apply { writeText(srt(talk) { if (it < 1000) it + 2 else it - 6 }) }
         val wrong = File(dir, "wrong.srt").apply { writeText(srt(talk(9, 2400.0)) { it }) }

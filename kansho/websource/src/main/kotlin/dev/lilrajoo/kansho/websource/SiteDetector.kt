@@ -25,7 +25,11 @@ internal inline fun <T> suspendCatching(block: () -> T): Result<T> = try {
  * Detection pipeline: site identity → search → listing → one sample title page.
  * No per-site code. Never tries to get past a bot check: it reports [DetectionOutcome.Blocked] instead.
  */
-class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Long = 2000) {
+class SiteDetector(
+    private val fetcher: PageFetcher,
+    private val pauseMillis: Long = 2000,
+    private val renderer: PageRenderer? = null,
+) {
 
     suspend fun detect(inputUrl: String): DetectionOutcome {
         val steps = mutableListOf<ReportStep>()
@@ -50,7 +54,9 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         }
         steps += ReportStep("Load page", true, "HTTP ${home.code}")
 
-        val doc = Jsoup.parse(home.body, home.finalUrl)
+        // The server never answers with the part behind the '#', where some sites keep the address of the page.
+        val homeUrl = if (PageAddress.isRoute(url)) url else home.finalUrl
+        var doc = Jsoup.parse(home.body, homeUrl)
         // KANSHO -->
         // A redirect to an address java.net.URI can't parse used to crash the whole detection.
         val base = runCatching { originOf(home.finalUrl) }.getOrNull()
@@ -63,7 +69,8 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         val icon = PageAnalyzer.iconUrl(doc)
         steps += ReportStep("Site identity", true, "$name" + (icon?.let { ", icon found" } ?: ", no icon"))
 
-        var search = PageAnalyzer.searchTemplate(doc)
+        // Some sites name another of their addresses here, which can be gone by now.
+        var search = PageAnalyzer.searchTemplate(doc)?.takeIf { !it.startsWith("http") || PageAddress.sameSite(it, base) }
         var searchSource = if (search != null) "JSON-LD SearchAction or search form" else ""
         if (search == null) {
             PageAnalyzer.openSearchLink(doc)?.let { link ->
@@ -79,8 +86,19 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
             ReportStep("Search", false, "No search found; searching will filter the front page")
         }
 
-        val listing = PageAnalyzer.detectListing(doc)
-        val cards = PageAnalyzer.parseListing(doc, listing)
+        var listing = PageAnalyzer.detectListing(doc)
+        var cards = PageAnalyzer.parseListing(doc, listing)
+        var rendered = false
+        if (listing == null || cards.isEmpty()) {
+            // The page may be an empty shell that its JavaScript fills in.
+            val html = renderer?.let { r -> suspendCatching { r.render(homeUrl, null) }.getOrNull() }
+            if (html != null) {
+                rendered = true
+                doc = Jsoup.parse(html, homeUrl)
+                listing = PageAnalyzer.detectListing(doc)
+                cards = PageAnalyzer.parseListing(doc, listing)
+            }
+        }
         if (listing == null || cards.isEmpty()) {
             steps += ReportStep("Listing", false, "No repeated list of titles found on this page")
             return DetectionOutcome.Failed("Couldn't detect a list of shows or movies on this page.", report())
@@ -96,7 +114,8 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         val found = SectionFinder.find(doc, base)
         val homeUrls = cards.map { it.url }.toSet()
         suspend fun verified(label: String, target: String?, kind: ShowKind? = null): String? {
-            if (target == null || target == home.finalUrl) return null
+            // The site builds its pages itself, so what the server sends says nothing. They are looked at on first use.
+            if (rendered || target == null || target == homeUrl) return null
             kotlinx.coroutines.delay(pauseMillis)
             val res = suspendCatching { fetcher.fetch(target) }.getOrNull()
             val page = res?.takeIf { it.code in 200..299 && !PageAnalyzer.looksBlocked(it.code, it.body) }
@@ -148,7 +167,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
                 baseUrl = base,
                 iconUrl = icon,
                 searchTemplate = search,
-                listingUrl = home.finalUrl,
+                listingUrl = homeUrl,
                 listing = listing,
                 report = report(),
                 // KANSHO -->
@@ -157,7 +176,7 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
                 trendingUrl = trendingUrl,
                 tvUrl = tvUrl,
                 movieUrl = movieUrl,
-                kindsChecked = true,
+                kindsChecked = !rendered,
                 // <-- KANSHO
             ),
         )

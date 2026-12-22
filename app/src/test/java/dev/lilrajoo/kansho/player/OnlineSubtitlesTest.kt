@@ -64,7 +64,7 @@ class OnlineSubtitlesTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LIVE_API", matches = "1")
-    fun `finds and downloads real subtitles`() = runBlocking {
+    fun `finds and downloads real subtitles`(): Unit = runBlocking {
         val series = online.find(SubtitleQuery("Breaking Bad", 2008, 1, 1))!!
         println("${series.matched}: ${series.subtitles.size}")
         assertTrue(series.subtitles.any { it.lang == "eng" })

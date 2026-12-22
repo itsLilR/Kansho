@@ -61,6 +61,15 @@ object WebViewRenderer : PageRenderer {
     private const val FILL_MS = 15_000L
     private const val LATE_MS = 5_000L
     private const val SETTLE_MS = 800L
+    private const val PRESS_MS = 10_000L
+
+    /** The page without the screens a site keeps around hidden while it shows another one. */
+    private const val HTML = """(function(){
+        var all = Array.from(document.querySelectorAll('main, [role=main]'));
+        var hidden = all.filter(function(e){ return getComputedStyle(e).display === 'none'; });
+        if (hidden.length < all.length) hidden.forEach(function(e){ e.remove(); });
+        return document.documentElement.outerHTML;
+    })()"""
 
     private const val STATE =
         "document.readyState + ', ' + document.querySelectorAll('a[href]').length + ' links, ' + " +
@@ -87,7 +96,7 @@ object WebViewRenderer : PageRenderer {
                 val start = System.currentTimeMillis()
                 adHosts // read off the main thread
                 val html = withTimeoutOrNull(TIMEOUT_MS) {
-                    withContext(Dispatchers.Main) { renderOnMain(url, waitFor, links) }
+                    withContext(Dispatchers.Main) { readOnMain(url, waitFor, links) }
                 }
                 logcat(LogPriority.INFO) {
                     "Page rendered in ${System.currentTimeMillis() - start} ms (${html?.length ?: 0} characters)"
@@ -98,8 +107,14 @@ object WebViewRenderer : PageRenderer {
         }
     }
 
+    override suspend fun follow(url: String, label: String): String? = slots.withPermit {
+        adHosts // read off the main thread
+        withTimeoutOrNull(TIMEOUT_MS) { withContext(Dispatchers.Main) { readOnMain(url, null, 0, label) } }
+    }
+
+    /** The page's HTML, or with [press] the address the button with that text leads to. */
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun renderOnMain(url: String, waitFor: String?, wanted: Int): String? = suspendCancellableCoroutine { cont ->
+    private suspend fun readOnMain(url: String, waitFor: String?, wanted: Int, press: String? = null): String? = suspendCancellableCoroutine { cont ->
         val view = WebView(Injekt.get<Application>())
         val handler = Handler(Looper.getMainLooper())
         val host = Uri.parse(url).host.orEmpty()
@@ -130,7 +145,7 @@ object WebViewRenderer : PageRenderer {
                 else ok = k.same >= 2 && (s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links);
               } catch (e) {}
               window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
-              return ok ? document.documentElement.outerHTML : null;
+              return ok ? $HTML : null;
             })()
         """.trimIndent()
         // What went wrong inside the page, for the log.
@@ -146,11 +161,29 @@ object WebViewRenderer : PageRenderer {
         }
         val began = SystemClock.uptimeMillis()
         var loadedAt = 0L
+        // Presses the button once it is there, then answers with the address as soon as that changes.
+        val button = """
+            (function(){
+              if (window.__from) return location.href !== window.__from ? location.href : null;
+              var rx = new RegExp(${press?.let { JSONObject.quote(it) } ?: "''"}, 'i');
+              var b = Array.from(document.querySelectorAll('button, [role=button], [role=link], [role=tab], [role=menuitem]'))
+                .find(function(e){ return rx.test((e.innerText || e.textContent || '').trim()); });
+              if (b) { window.__from = location.href; b.click(); }
+              return null;
+            })()
+        """.trimIndent()
         fun poll() {
             if (done) return
             val now = SystemClock.uptimeMillis()
             if (loadedAt == 0L && now - began >= LOAD_MS) loadedAt = now
             val since = if (loadedAt == 0L) -1 else now - loadedAt
+            if (press != null) {
+                if (since >= PRESS_MS) return finish(null)
+                view.evaluateJavascript(if (since >= SETTLE_MS) button else "null") { v ->
+                    decode(v)?.let { finish(it) } ?: handler.postDelayed({ poll() }, POLL_MS)
+                }
+                return
+            }
             view.evaluateJavascript(probe(since >= SETTLE_MS, since >= LATE_MS)) { v ->
                 val html = decode(v)
                 when {
@@ -160,7 +193,7 @@ object WebViewRenderer : PageRenderer {
                         view.evaluateJavascript(STATE) { state ->
                             logcat(LogPriority.WARN) { "Page stayed empty: $state, problems: $problems" }
                         }
-                        view.evaluateJavascript("document.documentElement.outerHTML") { finish(decode(it)) }
+                        view.evaluateJavascript(HTML) { finish(decode(it)) }
                     }
                     else -> handler.postDelayed({ poll() }, POLL_MS)
                 }

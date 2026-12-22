@@ -24,7 +24,7 @@ object ListPaging {
      */
     fun nextUrl(doc: Document, url: String, page: Int): String? {
         val want = page + 1
-        val hrefs = doc.select("a[href]").map { it.absUrl("href").substringBefore('#') }.filter { it.startsWith("http") && it != url }
+        val hrefs = doc.select("a[href]").map { PageAddress.page(it.absUrl("href")) }.filter { it.startsWith("http") && it != url }
         val sameBase = hrefs.filter { h -> pageOf(h) == want && stripPage(h) == stripPage(url) }
         return sameBase.firstOrNull()
     }

@@ -47,7 +47,7 @@ object TitleAddress {
     data class Parts(val prefix: String, val id: Long, val slug: String?, val year: Int?, val slash: String)
 
     fun parts(url: String): Parts? {
-        val m = shape.find(url.substringBefore('#').substringBefore('?')) ?: return null
+        val m = shape.find(PageAddress.page(url).substringBefore('?')) ?: return null
         val id = m.groupValues[2].toLongOrNull() ?: return null
         val slug = m.groupValues[3].ifEmpty { null }
         val withYear = slug?.let { endsInYear.find(it) }
@@ -85,8 +85,8 @@ object KindPage {
 
     fun cards(doc: Document, saved: ListingSelectors?, kind: ShowKind): List<Card> {
         // "/series?theme=anime" on "/series" is a filter of this page, not a title.
-        val here = doc.location().substringBefore('#').substringBefore('?').trimEnd('/')
-        fun isTitle(url: String) = url.substringBefore('#').substringBefore('?').trimEnd('/') != here
+        val here = PageAddress.page(doc.location()).substringBefore('?').trimEnd('/')
+        fun isTitle(url: String) = PageAddress.page(url).substringBefore('?').trimEnd('/') != here
         // Addresses that say what they are decide; a site whose addresses don't is taken at its word.
         val telling = doc.select("a[href]").map { it.absUrl("href") }.filter { isTitle(it) && ShowKind.of(it) != null }.toSet().size >= 4
         fun fits(url: String) = isTitle(url) && (!telling || ShowKind.of(url) == kind)

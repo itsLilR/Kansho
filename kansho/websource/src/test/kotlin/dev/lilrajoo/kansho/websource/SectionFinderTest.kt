@@ -50,7 +50,7 @@ class SectionFinderTest {
         """<html><body>$nav<form action="/search"><input type="search" name="q"></form>
         <div id="list">${ids.joinToString("") { card(it) }}</div></body></html>"""
 
-    @Test fun `detection keeps only section pages that really list shows`() = runBlocking {
+    @Test fun `detection keeps only section pages that really list shows`(): Unit = runBlocking {
         val nav = """<a href="/popular">Popular</a><a href="/latest">Latest</a><a href="/trending">Trending</a>"""
         val pages = mapOf(
             "https://demo.example/" to page(1..5, nav),
@@ -59,7 +59,7 @@ class SectionFinderTest {
             "https://demo.example/trending" to page(1..5), // same as the front page: not a real section
             "https://demo.example/show/1" to "<html><body>x</body></html>",
         )
-        val out = SiteDetector({ u -> pages[u]?.let { FetchResult(200, it, u) } ?: FetchResult(404, "", u) }, 0)
+        val out = SiteDetector({ u -> (pages[u] ?: pages["$u/"])?.let { FetchResult(200, it, u) } ?: FetchResult(404, "", u) }, 0)
             .detect("demo.example") as DetectionOutcome.Success
         out.config.popularUrl shouldBe "https://demo.example/popular"
         out.config.latestUrl shouldBe null
