@@ -1,52 +1,100 @@
 package dev.lilrajoo.kansho.web
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.Application
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.getSystemService
 import dev.lilrajoo.kansho.websource.PageRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import logcat.LogPriority
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.ByteArrayInputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 // KANSHO -->
 /**
  * Renders website pages in an off-screen WebView so sites that build their lists with JavaScript can still be read.
- * One page at a time; a rendered page is reused for a couple of minutes (details and episodes read the same page).
+ * A few pages at a time and without ads, images or videos, which only slow the page down; a rendered page is reused
+ * for a couple of minutes (details and episodes read the same page).
  */
 object WebViewRenderer : PageRenderer {
-    private val lock = Mutex()
-    private val cache = LinkedHashMap<String, Pair<Long, String>>()
+    private val slots by lazy {
+        val app = Injekt.get<Application>()
+        Semaphore(if (app.getSystemService<ActivityManager>()?.isLowRamDevice == true) 1 else 3)
+    }
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val cache = object : LinkedHashMap<String, Pair<Long, String>>() {
+        override fun removeEldestEntry(eldest: Map.Entry<String, Pair<Long, String>>) = size > 12
+    }
     private const val CACHE_MS = 2 * 60 * 1000L
     private const val TIMEOUT_MS = 25_000L
-    private const val POLLS = 30
-    private const val LATE_POLLS = 10
+    private const val POLL_MS = 250L
 
-    override suspend fun render(url: String, waitFor: String?, links: Int): String? = lock.withLock {
+    /** After this long the page is read even if something on it is still loading. */
+    private const val LOAD_MS = 8_000L
+
+    /** How long a loaded page gets to fill in its content, and when to settle for less than what was asked. */
+    private const val FILL_MS = 15_000L
+    private const val LATE_MS = 5_000L
+    private const val SETTLE_MS = 800L
+
+    private val adHosts by lazy {
+        runCatching {
+            Injekt.get<Application>().assets.open("extensions/ublock/assets/thirdparties/pgl.yoyo.org/as/serverlist")
+                .bufferedReader().useLines { AdHosts(it) }
+        }.getOrElse { AdHosts(emptySequence()) }
+    }
+
+    /** Sites that showed nothing without their ads: they are loaded whole from then on. */
+    private val wantsAds = ConcurrentHashMap.newKeySet<String>()
+    private val media = Regex("""(?i)\.(woff2?|ttf|otf|eot|mp4|webm|m3u8|ts|mp3|m4a)$""")
+
+    override suspend fun render(url: String, waitFor: String?, links: Int): String? {
         val key = "$url|$waitFor|$links"
-        cache[key]?.let { (at, html) -> if (System.currentTimeMillis() - at < CACHE_MS) return@withLock html }
-        val html = withTimeoutOrNull(TIMEOUT_MS) { withContext(Dispatchers.Main) { renderOnMain(url, waitFor, links) } }
-        if (html != null) {
-            cache[key] = System.currentTimeMillis() to html
-            while (cache.size > 12) cache.remove(cache.keys.first())
+        // The same page asked for twice is loaded once; different pages don't wait for each other.
+        return locks.getOrPut(key) { Mutex() }.withLock {
+            synchronized(cache) { cache[key] }
+                ?.let { (at, html) -> if (System.currentTimeMillis() - at < CACHE_MS) return@withLock html }
+            slots.withPermit {
+                val start = System.currentTimeMillis()
+                adHosts // read off the main thread
+                val html = withTimeoutOrNull(TIMEOUT_MS) {
+                    withContext(Dispatchers.Main) { renderOnMain(url, waitFor, links) }
+                }
+                logcat(LogPriority.INFO) {
+                    "Page rendered in ${System.currentTimeMillis() - start} ms (${html?.length ?: 0} characters)"
+                }
+                if (html != null) synchronized(cache) { cache[key] = System.currentTimeMillis() to html }
+                html
+            }
         }
-        html
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun renderOnMain(url: String, waitFor: String?, wanted: Int): String? = suspendCancellableCoroutine { cont ->
         val view = WebView(Injekt.get<Application>())
         val handler = Handler(Looper.getMainLooper())
+        val host = Uri.parse(url).host.orEmpty()
         var done = false
         fun finish(html: String?) {
             if (done) return
@@ -59,34 +107,40 @@ object WebViewRenderer : PageRenderer {
         cont.invokeOnCancellation { handler.post { finish(null) } }
 
         val sel = waitFor?.let { JSONObject.quote(it) } ?: "null"
-        // Content is there when the taught selector matches, or (untaught) when the page has a real number of links.
-        fun probe(late: Boolean) = """
+        // Content is there when the taught selector matches, or (untaught) when the loaded page has a real number of
+        // links; either way only once the page has stopped adding links for a moment.
+        fun probe(settled: Boolean, late: Boolean) = """
             (function(){
-              var s = $sel, late = ${if (late) "true" else "false"}, ok = false;
+              var s = $sel, settled = $settled, late = $late, ok = false;
               try {
-                var links = document.querySelectorAll('a[href]').length >= 8;
+                var n = document.querySelectorAll('a[href]').length, links = settled && n >= 8;
+                var k = window.__kansho || { n: -1, same: 0 };
+                k.same = n === k.n ? k.same + 1 : 0; k.n = n; window.__kansho = k;
+                // A list that grows while scrolling: enough links, or no new ones for a while.
+                if ($wanted > 0) ok = links && (n >= $wanted || k.same >= 10);
                 // A taught selector the page no longer has: settle for a page with real content after a few seconds.
-                if ($wanted > 0) {
-                  // A list that grows while scrolling: enough links, or no new ones for a while.
-                  var n = document.querySelectorAll('a[href]').length, k = window.__kansho || { n: 0, same: 0 };
-                  k.same = n === k.n ? k.same + 1 : 0; k.n = n; window.__kansho = k;
-                  ok = n >= $wanted || (links && k.same >= 5);
-                } else ok = s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links;
+                else ok = k.same >= 2 && (s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links);
               } catch (e) {}
               window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
               return ok ? document.documentElement.outerHTML : null;
             })()
         """.trimIndent()
-        var polls = 0
-        var started = false
+        val began = SystemClock.uptimeMillis()
+        var loadedAt = 0L
         fun poll() {
             if (done) return
-            view.evaluateJavascript(probe(polls >= LATE_POLLS)) { v ->
+            val now = SystemClock.uptimeMillis()
+            if (loadedAt == 0L && now - began >= LOAD_MS) loadedAt = now
+            val since = if (loadedAt == 0L) -1 else now - loadedAt
+            view.evaluateJavascript(probe(since >= SETTLE_MS, since >= LATE_MS)) { v ->
                 val html = decode(v)
                 when {
                     html != null -> finish(html)
-                    ++polls >= POLLS -> view.evaluateJavascript("document.documentElement.outerHTML") { finish(decode(it)) }
-                    else -> handler.postDelayed({ poll() }, 500)
+                    since >= FILL_MS -> {
+                        wantsAds.add(host)
+                        view.evaluateJavascript("document.documentElement.outerHTML") { finish(decode(it)) }
+                    }
+                    else -> handler.postDelayed({ poll() }, POLL_MS)
                 }
             }
         }
@@ -96,13 +150,19 @@ object WebViewRenderer : PageRenderer {
         view.layout(0, 0, 1080, 2400)
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(v: WebView, u: String) {
-                if (!started) {
-                    started = true
-                    handler.postDelayed({ poll() }, 800)
-                }
+                if (loadedAt == 0L) loadedAt = SystemClock.uptimeMillis()
+            }
+
+            // Called off the main thread.
+            override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (request.isForMainFrame || host in wantsAds) return null
+                val skip = media.containsMatchIn(request.url.path.orEmpty()) ||
+                    adHosts.blocks(request.url.host.orEmpty(), host)
+                return if (skip) WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
             }
         }
         view.loadUrl(url)
+        handler.postDelayed({ poll() }, POLL_MS)
     }
 
     /** evaluateJavascript hands back a JSON value: a quoted string, or "null". */

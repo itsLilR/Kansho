@@ -10,11 +10,17 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.network.GET
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.json.Json
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,6 +41,7 @@ class WebSource(
     private val renderer: PageRenderer? = null,
     /** Called with the updated config when the TV / movie lists of an older saved site were found. */
     private val onConfigUpdated: ((SiteConfig) -> Unit)? = null,
+    private val saved: ListCache? = null,
     // <-- KANSHO
 ) : AnimeHttpSource() {
 
@@ -52,14 +59,28 @@ class WebSource(
 
     // KANSHO -->
     // The calls below are blocking OkHttp; run them on IO so a caller on the main thread can't hit NetworkOnMainThread.
-    private suspend fun load(url: String): org.jsoup.nodes.Document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private suspend fun load(url: String): org.jsoup.nodes.Document = pageLocks.getOrPut(url) { Mutex() }.withLock {
+        // A title's details and episodes read the same page, one right after the other.
+        val page = pages[url]?.takeIf { System.currentTimeMillis() - it.at < PAGE_MS } ?: fetch(url).also { page ->
+            pages.values.removeAll { System.currentTimeMillis() - it.at >= PAGE_MS }
+            if (pages.size < MAX_PAGES) pages[url] = page
+        }
+        Jsoup.parse(page.body, page.url)
+    }
+
+    private class Page(val at: Long, val body: String, val url: String)
+
+    private val pages = ConcurrentHashMap<String, Page>()
+    private val pageLocks = ConcurrentHashMap<String, Mutex>()
+
+    private suspend fun fetch(url: String): Page = kotlinx.coroutines.withContext(Dispatchers.IO) {
         client.newCall(requestFor(url)).execute().use { resp ->
             val body = resp.body.string()
             if (PageAnalyzer.looksBlocked(resp.code, body)) {
                 throw WebSourceException("${config.name} shows a bot check. Open it in the browser, pass the check yourself, then try again.")
             }
             if (!resp.isSuccessful) throw WebSourceException("${config.name} answered HTTP ${resp.code}")
-            Jsoup.parse(body, resp.request.url.toString())
+            Page(System.currentTimeMillis(), body, resp.request.url.toString())
         }
     }
     // <-- KANSHO
@@ -77,11 +98,83 @@ class WebSource(
 
     /** The page as a browser would show it: raw HTML when that has content, else rendered with JavaScript. */
     private suspend fun loadRendered(url: String, waitFor: String?, hint: String? = null): org.jsoup.nodes.Document {
+        val (raw, html) = rawOrRendered(url, { it.render(url, waitFor ?: hint) }) { raw ->
+            if (waitFor != null) runCatching { raw.select(waitFor).isNotEmpty() }.getOrDefault(false) else !looksLikeShell(raw)
+        }
+        return html?.let { Jsoup.parse(it, url) } ?: raw
+    }
+
+    /** The site's last page needed JavaScript, so the next one probably does too. */
+    @Volatile private var needsRendering = false
+
+    /**
+     * The page as sent, and as rendered when what was sent isn't [enough]. Once a site is known to need rendering
+     * both start together, so the first request costs no extra time; it's still made because it shows bot checks.
+     */
+    private suspend fun rawOrRendered(
+        url: String,
+        render: suspend (PageRenderer) -> String?,
+        enough: (org.jsoup.nodes.Document) -> Boolean,
+    ): Pair<org.jsoup.nodes.Document, String?> = coroutineScope {
+        val early = renderer?.takeIf { needsRendering }?.let { async { render(it) } }
         val raw = load(url)
-        val hasContent = if (waitFor != null) runCatching { raw.select(waitFor).isNotEmpty() }.getOrDefault(false) else !looksLikeShell(raw)
-        if (hasContent || renderer == null) return raw
-        val html = renderer.render(url, waitFor ?: hint) ?: return raw
-        return Jsoup.parse(html, url)
+        if (enough(raw)) {
+            early?.cancel()
+            needsRendering = false
+            return@coroutineScope raw to null
+        }
+        needsRendering = true
+        raw to if (early != null) early.await() else renderer?.let { render(it) }
+    }
+
+    /** What makes a saved list of this site still fit: how it is read, and where its posters come from. */
+    private val savedId by lazy { "$LISTS_VERSION|" + Json.encodeToString(SiteConfig.serializer(), config) }
+
+    private val refreshing = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * A page of one of the site's lists: from the last visit when there is one, else [load]ed. A list older than
+     * [freshMs] is loaded again, and when it may be [stale] it is shown right away and that happens in the background.
+     */
+    private suspend fun remembered(
+        key: String,
+        page: Int,
+        freshMs: Long = FRESH_MS,
+        stale: Boolean = true,
+        givenKey: String? = null,
+        load: suspend () -> AnimesPage?,
+    ): AnimesPage? {
+        val cache = saved ?: return load()
+        val id = "$savedId|${fallback?.available == true}|$key#$page"
+        suspend fun loadAndSave(): AnimesPage? = load()?.also { p ->
+            if (p.animes.isEmpty()) return@also
+            val titles = p.animes.map { SavedTitle(it.url, it.title, it.thumbnail_url) }
+            cache.put(id, titles, p.hasNextPage, nextPages["$key#${page + 1}"], givenKey?.let { given[it] })
+        }
+        val hit = cache.get(id) ?: return loadAndSave()
+        if (cache.age(hit) >= freshMs) {
+            if (!stale) return loadAndSave()
+            if (refreshing.add(id)) {
+                background.launch {
+                    try {
+                        suspendCatching { loadAndSave() }
+                    } finally {
+                        refreshing.remove(id)
+                    }
+                }
+            }
+        }
+        // The page after this one is found through what this one left behind.
+        hit.next?.let { nextPages.putIfAbsent("$key#${page + 1}", it) }
+        if (givenKey != null && hit.given != null) given.putIfAbsent(givenKey, hit.given)
+        val animes = hit.titles.map { t ->
+            SAnime.create().apply {
+                url = t.url
+                title = t.title
+                thumbnail_url = t.thumbnail
+            }
+        }
+        return AnimesPage(animes, hit.hasNext)
     }
     // <-- KANSHO
 
@@ -131,13 +224,20 @@ class WebSource(
             val address = TitleAddress.learn(cards.map { it.url }) ?: return url to null
             if (catalogue == null) return url to null
             // The ids could be the site's own: they must name the same titles on TMDB.
-            val same = cards.mapNotNull { c -> TitleAddress.parts(c.url)?.let { c to it.id } }.take(5).count { (c, id) ->
-                TitleAddress.matches(c, suspendCatching { catalogue.namesOf(id, kind) }.getOrDefault(emptyList()))
+            val same = coroutineScope {
+                cards.mapNotNull { c -> TitleAddress.parts(c.url)?.let { c to it.id } }.take(5).map { (c, id) ->
+                    async { TitleAddress.matches(c, suspendCatching { catalogue.namesOf(id, kind) }.getOrDefault(emptyList())) }
+                }.awaitAll().count { it }
             }
             return url to address.takeIf { same >= 3 }
         }
-        val (tv, tvAddress) = look(nav.tv ?: config.tvUrl, ShowKind.Tv)
-        val (movie, movieAddress) = look(nav.movie ?: config.movieUrl, ShowKind.Movie)
+        val (shows, movies) = coroutineScope {
+            val a = async { look(nav.tv ?: config.tvUrl, ShowKind.Tv) }
+            val b = async { look(nav.movie ?: config.movieUrl, ShowKind.Movie) }
+            a.await() to b.await()
+        }
+        val (tv, tvAddress) = shows
+        val (movie, movieAddress) = movies
         return Lists(tv, movie, tvAddress, movieAddress).also(::remember)
     }
 
@@ -145,10 +245,12 @@ class WebSource(
     private class KindCards(val cards: List<Card>, val doc: org.jsoup.nodes.Document, val grows: Boolean)
 
     private suspend fun kindCards(url: String, kind: ShowKind, page: Int): KindCards {
-        val raw = load(url)
-        val plain = KindPage.cards(raw, config.listing, kind)
-        if (plain.size >= 3 || renderer == null) return KindCards(plain, raw, false)
-        val html = renderer.render(url, null, page * LINKS_PER_PAGE) ?: return KindCards(plain, raw, false)
+        var plain = emptyList<Card>()
+        val (raw, html) = rawOrRendered(url, { it.render(url, null, page * LINKS_PER_PAGE) }) { raw ->
+            plain = KindPage.cards(raw, config.listing, kind)
+            plain.size >= 3
+        }
+        if (html == null) return KindCards(plain, raw, false)
         val doc = Jsoup.parse(html, url)
         return KindCards(KindPage.cards(doc, config.listing, kind), doc, true)
     }
@@ -165,6 +267,10 @@ class WebSource(
             if (found != null) return AnimesPage(found.titles.map { it.toAnime(address) }, found.hasNext)
         }
         val first = l.url(kind) ?: return null
+        return remembered("kindlist:$kind", page, givenKey = "$first#$page") { siteKindPage(first, kind, page) }
+    }
+
+    private suspend fun siteKindPage(first: String, kind: ShowKind, page: Int): AnimesPage {
         val key = "kindlist:$kind"
         val url = if (page <= 1) first else nextPages["$key#$page"] ?: first
         val list = kindCards(url, kind, if (url == first) page else 1)
@@ -215,19 +321,21 @@ class WebSource(
                 ?: PageAnalyzer.parseListing(loadRendered(config.listingUrl, config.taught?.show), config.listing)
         }.getOrNull().orEmpty()
         val known = some.firstOrNull { it.title.length in 3..40 } ?: return null
-        for (path in SEARCH_PATHS) {
-            val template = baseUrl + path
+        suspend fun works(template: String): Boolean {
             val url = PageAnalyzer.fillTemplate(template, TitleCleaner.clean(known.title, config.name))
             val cards = suspendCatching { searchCards(url) }.getOrDefault(emptyList())
             // The title must come up near the top without everything else, or it's just the usual page again.
             val others = some.drop(1).take(12).count { o -> cards.any { it.url == o.url } }
-            if (cards.take(5).any { it.url == known.url } && others < 6) {
-                searchTemplate = template
-                remember(lists)
-                return template
-            }
+            return cards.take(5).any { it.url == known.url } && others < 6
         }
-        return null
+        // All at once, but the more usual address still wins.
+        val template = coroutineScope {
+            val tries = SEARCH_PATHS.map { path -> (baseUrl + path).let { it to async { works(it) } } }
+            tries.firstOrNull { it.second.await() }?.first.also { tries.forEach { t -> t.second.cancel() } }
+        } ?: return null
+        searchTemplate = template
+        remember(lists)
+        return template
     }
 
     /** Results mix shows and movies, so the layout learned from the home page may not fit them. */
@@ -240,7 +348,18 @@ class WebSource(
     }
     // <-- KANSHO
 
+    // KANSHO -->
     private suspend fun listingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null, kind: ShowKind? = null, loaded: org.jsoup.nodes.Document? = null): AnimesPage {
+        // What the user searched for isn't kept.
+        if (filterQuery != null || key.startsWith("search:")) return siteListingPage(key, page, firstUrl, filterQuery, kind, loaded)
+        // Yesterday's "latest" is wrong rather than old.
+        val latest = key == "latest"
+        return remembered(key, page, if (latest) LATEST_MS else FRESH_MS, stale = !latest) { siteListingPage(key, page, firstUrl, kind = kind) }
+            ?: AnimesPage(emptyList(), false)
+    }
+    // <-- KANSHO
+
+    private suspend fun siteListingPage(key: String, page: Int, firstUrl: String, filterQuery: String? = null, kind: ShowKind? = null, loaded: org.jsoup.nodes.Document? = null): AnimesPage {
         val url = if (page <= 1) firstUrl else nextPages["$key#$page"] ?: return AnimesPage(emptyList(), false)
         val doc = loaded ?: loadRendered(url, config.taught?.show) // KANSHO
         val next = PageAnalyzer.nextPageUrl(doc) ?: ListPaging.nextUrl(doc, url, page) // KANSHO
@@ -373,16 +492,29 @@ class WebSource(
     }
 
     /** TMDB's list, kept to titles this site actually has (found by searching the site). */
-    private suspend fun fallbackPage(kind: FallbackKind, page: Int): AnimesPage {
+    private suspend fun fallbackPage(kind: FallbackKind, page: Int): AnimesPage =
+        remembered("fallback:$kind", page) { findFallback(kind, page) } ?: AnimesPage(emptyList(), false)
+
+    private suspend fun findFallback(kind: FallbackKind, page: Int): AnimesPage {
         val source = fallback?.takeIf { it.available } ?: return AnimesPage(emptyList(), false)
         val titles = source.titles(kind, page)
         val tpl = config.searchTemplate ?: return AnimesPage(emptyList(), false)
         val found = LinkedHashMap<String, SAnime>()
-        for (title in titles.take(FALLBACK_LOOKUPS)) {
-            val url = PageAnalyzer.fillTemplate(tpl, title).let { if (it.startsWith("http")) it else baseUrl + it }
-            val cards: List<Card> = suspendCatching { PageAnalyzer.parseListing(loadRendered(url, config.taught?.show), config.listing) }
-                .getOrDefault(emptyList())
-            FallbackMatcher.pick(title, cards)?.let { c ->
+        val gate = kotlinx.coroutines.sync.Semaphore(3)
+        val hits = coroutineScope {
+            titles.take(FALLBACK_LOOKUPS).map { title ->
+                async {
+                    gate.withPermit {
+                        val url = PageAnalyzer.fillTemplate(tpl, title).let { if (it.startsWith("http")) it else baseUrl + it }
+                        val cards = suspendCatching { PageAnalyzer.parseListing(loadRendered(url, config.taught?.show), config.listing) }
+                            .getOrDefault(emptyList())
+                        FallbackMatcher.pick(title, cards)
+                    }
+                }
+            }.awaitAll()
+        }
+        for (hit in hits) {
+            hit?.let { c ->
                 found.getOrPut(c.url) {
                     SAnime.create().apply {
                         this.url = c.url
@@ -391,7 +523,6 @@ class WebSource(
                     }
                 }
             }
-            kotlinx.coroutines.delay(300)
         }
         return AnimesPage(found.values.toList(), titles.isNotEmpty())
     }
@@ -521,6 +652,16 @@ class WebSource(
         /** Raise when the list finder gets better, so saved sites are looked at again. */
         private const val KINDS_VERSION = 2
         private const val LINKS_PER_PAGE = 50
+
+        /** Raise when lists are read differently, so saved ones are loaded again. */
+        private const val LISTS_VERSION = 1
+        private const val FRESH_MS = 15 * 60 * 1000L
+        private const val LATEST_MS = 2 * 60 * 1000L
+        private const val PAGE_MS = 60 * 1000L
+        private const val MAX_PAGES = 6
+
+        /** For lists that are shown from the last visit while they load again. */
+        private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private const val MAX_SCROLL_PAGES = 8
         private val SEARCH_PATHS =
             listOf("/search?q={query}", "/search/{query}", "/?s={query}", "/search?query={query}", "/search?keyword={query}")

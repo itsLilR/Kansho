@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.withPrivateDiscordAccounts
 import eu.kanade.tachiyomi.data.backup.models.withPrivateTmdbKey
+import eu.kanade.tachiyomi.data.backup.models.withReadableTmdbKey
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.preferenceKey
 import eu.kanade.tachiyomi.source.sourcePreferences
@@ -33,6 +34,9 @@ class PreferenceBackupCreator(
             .withPrivateTmdbKey()
             // <-- KANSHO
             .withPrivatePreferences(includePrivatePreferences)
+            // KANSHO -->
+            .withReadableTmdbKey()
+        // <-- KANSHO
     }
 
     fun createSource(includePrivatePreferences: Boolean): List<BackupSourcePreferences> {

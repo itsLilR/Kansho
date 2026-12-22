@@ -26,7 +26,7 @@ class TmdbPrivateKeyMigrationTest {
         newPref = InMemoryPreference("__PRIVATE_kansho_tmdb_key", null, "")
         val preferenceStore = mockk<PreferenceStore> {
             every { getString("kansho_tmdb_key", any()) } returns oldPref
-            every { getString("__PRIVATE_kansho_tmdb_key", any()) } returns newPref
+            every { getObjectFromString<String>("__PRIVATE_kansho_tmdb_key", any(), any(), any()) } returns newPref
         }
 
         // Singletons can't be replaced, so every test needs its own scope

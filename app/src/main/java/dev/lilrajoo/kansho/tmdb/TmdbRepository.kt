@@ -14,8 +14,9 @@ import tachiyomi.domain.manga.model.Manga
 
 // KANSHO -->
 class TmdbPreferences(private val store: PreferenceStore) {
-    /** The user's own TMDB v3 API key or v4 read token. Empty means the feature is off. */
-    fun apiKey(): Preference<String> = store.getString(Preference.privateKey(LEGACY_KEY), "")
+    /** The user's own TMDB v3 API key or v4 read token. Empty means the feature is off. Saved encrypted. */
+    fun apiKey(): Preference<String> =
+        store.getObjectFromString(Preference.privateKey(LEGACY_KEY), "", KeyVault::seal, KeyVault::open)
 
     /** Last chosen Discover filters (type, genres, time windows), encoded by DiscoverFilters. Part of backups. */
     fun discoverFilters(): Preference<String> = store.getString("kansho_discover_filters", "")

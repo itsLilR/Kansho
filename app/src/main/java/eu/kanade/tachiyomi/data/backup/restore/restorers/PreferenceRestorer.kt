@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.withPrivateDiscordAccounts
 import eu.kanade.tachiyomi.data.backup.models.withPrivateTmdbKey
+import eu.kanade.tachiyomi.data.backup.models.withSealedTmdbKey
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
 import eu.kanade.tachiyomi.source.sourcePreferences
@@ -41,7 +42,8 @@ class PreferenceRestorer(
             preferences.withPrivateDiscordAccounts()
                 // ANK <--
                 // KANSHO -->
-                .withPrivateTmdbKey(),
+                .withPrivateTmdbKey()
+                .withSealedTmdbKey(),
             // <-- KANSHO
             preferenceStore,
             backupCategories,

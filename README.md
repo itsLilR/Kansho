@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.7.7-test6 (pre-release):** Sites you added open faster: TV shows and movies load side by side and without ads, and lists you opened before show straight away; your TMDB key is saved encrypted and stays out of normal backups
 - **1.7.7-test5 (pre-release):** Missing subtitles are found online by themselves, and their timing is matched to the sound of the video; ad blocking in the browser works again
 - **1.7.7-test4 (pre-release):** Press and hold the player for 1.5x speed (screenshots moved to its More menu); subtitles sorted A to Z with English as the default
 - **1.7.7-test3 (pre-release):** The page goes silent when Play in Kanshō opens; pick any quality inside a stream; find free subtitles online; full TV show and movie lists, search and episodes on more added sites; player settings are back under Settings
