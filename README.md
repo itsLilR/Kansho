@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-1.7.6-blue)
+![Status](https://img.shields.io/badge/version-1.8.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.8.0:** Full TV show and movie lists, search and every season on many more added sites, in English and faster; missing subtitles found online and matched to the sound; quality list, hold for 1.5x speed and a better Play in Kanshō; six titles on a library screen; ad blocking works again. Includes everything from the 1.7.7 test versions
 - **1.7.7-test10 (pre-release):** Websites you added list English titles only (with a switch) and suggest what TMDB recommends; more website layouts work, with every season, and an empty list says why; six titles fit on a library screen, and lists close the gaps under shorter covers
 - **1.7.7-test7 (pre-release):** Fixes a crash when opening Browse with a genre saved in Discover; sites you added while a video was playing find their lists, and sites open with their TV shows and movies instead of a page of categories
 - **1.7.7-test6 (pre-release):** Sites you added open faster: TV shows and movies load side by side and without ads, and lists you opened before show straight away; your TMDB key is saved encrypted and stays out of normal backups
