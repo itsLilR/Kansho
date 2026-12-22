@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.7.7-test10 (pre-release):** Websites you added list English titles only (with a switch) and suggest what TMDB recommends; more website layouts work, with every season, and an empty list says why; six titles fit on a library screen, and lists close the gaps under shorter covers
 - **1.7.7-test7 (pre-release):** Fixes a crash when opening Browse with a genre saved in Discover; sites you added while a video was playing find their lists, and sites open with their TV shows and movies instead of a page of categories
 - **1.7.7-test6 (pre-release):** Sites you added open faster: TV shows and movies load side by side and without ads, and lists you opened before show straight away; your TMDB key is saved encrypted and stays out of normal backups
 - **1.7.7-test5 (pre-release):** Missing subtitles are found online by themselves, and their timing is matched to the sound of the video; ad blocking in the browser works again
