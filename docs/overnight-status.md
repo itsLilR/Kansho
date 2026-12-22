@@ -37,3 +37,8 @@
 - The main Kanshō session and kansho-tmdb are actively working; the main checkout has uncommitted Discover/Browse edits from the main session. No claude/* branch has unmerged commits, so nothing to merge.
 - Latest release is still 1.7.6; I did not build or publish in parallel with the main session's WIP 1.7.7.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-22 (third scheduled check)
+- The main Kanshō session is actively working (uncommitted player edits in the main checkout). No other session is running; no claude/* branch has unmerged commits. Nothing to merge.
+- Latest full release is 1.7.6; 1.7.7-test3 is a pre-release from the main session. I did not build or publish in parallel.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
