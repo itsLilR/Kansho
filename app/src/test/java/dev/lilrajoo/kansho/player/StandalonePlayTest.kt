@@ -35,6 +35,8 @@ class StandalonePlayTest {
         assertFalse(v[1].preferred)
         assertEquals(listOf("demuxer-lavf-o" to "live_start_index=0"), v[0].mpvArgs)
         assertTrue(v[1].mpvArgs.isEmpty())
+        val one = play.copy(streams = listOf(play.streams[0].copy(bitrate = 800_000))).videos().single()
+        assertTrue(("hls-bitrate" to "800000") in one.mpvArgs)
         assertEquals("en", v[1].subtitleTracks.single().lang)
     }
 

@@ -42,6 +42,11 @@ data class SiteConfig(
     val movieUrl: String? = null,
     /** False for sites saved before these lists existed: they are looked for on the next listing load. */
     val kindsChecked: Boolean = false,
+    /** Which version of the list finder looked at the site; older results are looked at again. */
+    val kindsVersion: Int = 0,
+    /** How the site addresses a title by its TMDB id (see [TitleAddress]), checked against TMDB. Null = it doesn't. */
+    val tvAddress: String? = null,
+    val movieAddress: String? = null,
     // <-- KANSHO
 ) {
     /** Automatic: the real site when no list of shows could be read (detection partial or JS-rendered). */

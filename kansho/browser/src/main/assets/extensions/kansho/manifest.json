@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Kanshō",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Built-in Kanshō helper: reports media streams and Cloudflare checks to the app.",
   "browser_specific_settings": { "gecko": { "id": "kansho@lilrajoo.dev" } },
   "permissions": [
@@ -13,6 +13,7 @@
   ],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [
-    { "matches": ["<all_urls>"], "js": ["teach.js"], "run_at": "document_start", "all_frames": false }
+    { "matches": ["<all_urls>"], "js": ["teach.js"], "run_at": "document_start", "all_frames": false },
+    { "matches": ["<all_urls>"], "js": ["media.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true }
   ]
 }

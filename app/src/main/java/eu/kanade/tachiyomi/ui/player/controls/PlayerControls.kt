@@ -659,6 +659,21 @@ fun PlayerControls(
 
         val statisticsPage by advancedPreferences.playerStatisticsPage().collectAsState()
 
+        // KANSHO -->
+        var findSubtitles by remember { mutableStateOf<dev.lilrajoo.kansho.player.SubtitleQuery?>(null) }
+        findSubtitles?.let { guess ->
+            dev.lilrajoo.kansho.player.OnlineSubtitlesDialog(
+                guess = guess,
+                find = viewModel.onlineSubtitles::find,
+                onPick = {
+                    findSubtitles = null
+                    viewModel.addOnlineSubtitle(it)
+                },
+                onDismissRequest = { findSubtitles = null },
+            )
+        }
+        // <-- KANSHO
+
         PlayerSheets(
             sheetShown = sheetShown,
             // KANSHO -->
@@ -666,6 +681,12 @@ fun PlayerControls(
             // <-- KANSHO
             subtitles = subtitles.toImmutableList(),
             onAddSubtitle = viewModel::addSubtitle,
+            // KANSHO -->
+            onFindSubtitles = {
+                viewModel.showSheet(Sheets.None)
+                findSubtitles = viewModel.subtitleQuery()
+            },
+            // <-- KANSHO
             onSelectSubtitle = viewModel::userSelectSub, // KANSHO
             audioTracks = audioTracks.toImmutableList(),
             onAddAudio = viewModel::addAudio,

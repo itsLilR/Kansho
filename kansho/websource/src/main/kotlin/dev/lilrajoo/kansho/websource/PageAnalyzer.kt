@@ -154,7 +154,7 @@ object PageAnalyzer {
     private fun itemKey(e: Element) = e.tagName() + e.classNames().filter { !it.matches(Regex(".*\\d.*")) }.sorted().joinToString("") { ".$it" }
 
     /** Finds the most card-like repeated structure: ≥4 siblings of the same shape, each with a link, mostly with an image. */
-    fun detectListing(doc: Document): ListingSelectors? {
+    fun detectListing(doc: Document, isTitle: (Element) -> Boolean = { true }): ListingSelectors? {
         val body = doc.body()
         var best: Pair<Double, String>? = null
         for (parent in body.getAllElements()) {
@@ -162,7 +162,7 @@ object PageAnalyzer {
             val groups = parent.children().groupBy { itemKey(it) }
             for ((key, items) in groups) {
                 if (items.size < 4) continue
-                val withLink = items.filter { it.selectFirst("a[href]")?.let(::usableLink) == true || (it.tagName() == "a" && usableLink(it)) }
+                val withLink = items.filter { i -> (if (i.tagName() == "a") i else i.selectFirst("a[href]"))?.let { usableLink(it) && isTitle(it) } == true }
                 if (withLink.size < items.size * 0.8) continue
                 val withImg = withLink.count { it.selectFirst("img") != null }
                 val hrefs = withLink.mapNotNull { (if (it.tagName() == "a") it else it.selectFirst("a[href]"))?.attr("href") }.toSet()
@@ -300,6 +300,16 @@ object PageAnalyzer {
     private val episodeHref = Regex(
         """(?i)(?:episodes?|[-_/]ep|[-_/]e)[-_/ ]?(\d+(?:\.\d+)?)(?:[/?#.\-_]|$)|[-_/](\d{1,4})[-_](?:episode|ep)(?:[/?#.\-_]|$)""",
     )
+    /** ".../5920/1/3": the title's id, then season and episode, as sites built on TMDB write it. */
+    private val idSeasonEpisode = Regex("""/(\d+)/(\d{1,2})/(\d{1,4})/?(?:[?#].*)?$""")
+
+    /** Where the site plays an episode, with {season} and {episode} left open, read from an episode link of title [id]. */
+    fun episodeAddress(doc: Document, id: Long): String? = doc.select("a[href]").firstNotNullOfOrNull { a ->
+        val url = a.absUrl("href")
+        idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
+            ?.let { url.substring(0, it.range.first) + "/$id/{season}/{episode}" }
+    }
+
     private val seasonHref = Regex("""(?i)(?:season[-_/ ]?|[-_/]s)0*(\d{1,2})(?:[-_/]|e\d|ep|episode|$)""")
     private val seasonText = Regex("""(?i)^\W*(?:season|series|saison|temporada|s)\s*\.?\s*0*(\d{1,2})\b[^\n]{0,30}$""")
     private val seasonInEpisode = Regex("""(?i)\bs0*(\d{1,2})\s*e\d+""")
@@ -357,7 +367,12 @@ object PageAnalyzer {
             }
             val text = el.text().trim()
             val href = el.attr("href")
-            var num = episodeNumber(text, href)
+            // KANSHO -->
+            val byId = idSeasonEpisode.find(href)?.takeIf { m ->
+                m.groupValues[1].length >= 2 && doc.location().contains(Regex("/${m.groupValues[1]}(\\D|$)"))
+            }
+            // <-- KANSHO
+            var num = byId?.groupValues?.get(3)?.toFloatOrNull() ?: episodeNumber(text, href)
             if (num == null && taughtAnchors != null) num = (++fallback).toFloat()
             if (num == null) {
                 // Numbered list (<ol>) of links: the position is the episode number.
@@ -368,10 +383,17 @@ object PageAnalyzer {
             if (num == null) continue
             val url = el.absUrl("href")
             if (url == doc.location()) continue
-            val season = el.parents().firstNotNullOfOrNull { p -> p.id().takeIf { it.isNotBlank() }?.let { panels[it] } }
+            val season = byId?.groupValues?.get(2)?.toIntOrNull() ?: el.parents().firstNotNullOfOrNull { p -> p.id().takeIf { it.isNotBlank() }?.let { panels[it] } }
                 ?: seasonInEpisode.find(text)?.groupValues?.get(1)?.toIntOrNull()
                 ?: seasonHref.find(href)?.groupValues?.get(1)?.toIntOrNull()
                 ?: heading
+            // KANSHO: a link around a whole card also holds the length and the synopsis; its heading is the name
+            val heads = if (byId == null) null else el.selectFirst("h1,h2,h3,h4,h5,h6")?.text()?.trim()?.ifEmpty { null }
+            if (heads != null) {
+                val plain = "Episode ${num.toInt()}"
+                found.putIfAbsent(url, EpisodeLink(url, if (heads.equals(plain, true)) plain else "$plain · $heads".take(120), num, season))
+                continue
+            }
             found.putIfAbsent(url, EpisodeLink(url, text.ifBlank { "Episode ${num.toInt()}" }.take(120), num, season))
         }
         val list = found.values.toList()

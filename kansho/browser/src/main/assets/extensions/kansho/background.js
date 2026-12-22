@@ -2,7 +2,7 @@
 // forwards cookies the user earned by completing a check themselves. It never solves or alters a challenge.
 const APP = "kansho";
 const MEDIA_RE = /\.(m3u8|mpd|mp4)(\?|#|$)/i;
-const SUBTITLE_RE = /\.(vtt|srt|ass)(\?|#|$)/i;
+const SUBTITLE_RE = /\.(vtt|srt|ass|ssa)(\?|#|$)/i;
 // url -> when it was last reported. Re-reported after a while so clearing the list and replaying still captures it.
 const sent = new Map();
 const RESEND_MS = 5000;
@@ -68,6 +68,7 @@ browser.webRequest.onHeadersReceived.addListener(
     else if (type.includes("dash+xml")) kind = "dash";
     else if (d.type === "media" && /^video\/(mp4|webm|x-matroska)/.test(type)) kind = "file";
     if (kind) report("media", kind, d.url, w.page, w.headers);
+    else if (/^(text\/vtt|application\/x-subrip|text\/srt|text\/x-ssa)/.test(type)) report("subtitle", "", d.url, w.page, w.headers);
   },
   MEDIA_FILTER,
   ["responseHeaders"],
@@ -75,7 +76,40 @@ browser.webRequest.onHeadersReceived.addListener(
 browser.webRequest.onErrorOccurred.addListener((d) => { waiting.delete(d.requestId); }, MEDIA_FILTER);
 
 // A new page: report its streams even if the previous one just used the same address.
-browser.webRequest.onBeforeRequest.addListener(() => { sent.clear(); }, { urls: ["<all_urls>"], types: ["main_frame"] });
+browser.webRequest.onBeforeRequest.addListener((d) => { sent.clear(); heldTabs.delete(d.tabId); }, { urls: ["<all_urls>"], types: ["main_frame"] });
+
+// Kanshō started playing: pause every page until the user touches it again.
+const heldTabs = new Set();
+function hold(tabId, on) {
+  if (on) heldTabs.add(tabId); else heldTabs.delete(tabId);
+  browser.tabs.sendMessage(tabId, { type: "kansho-hold", on }).catch(() => {});
+}
+function connect() {
+  let port;
+  try { port = browser.runtime.connectNative(APP); } catch (e) { setTimeout(connect, 2000); return; }
+  port.onMessage.addListener(async (msg) => {
+    if (!msg || msg.type !== "pause") return;
+    for (const t of await browser.tabs.query({})) hold(t.id, true);
+  });
+  port.onDisconnect.addListener(() => { setTimeout(connect, 2000); });
+}
+connect();
+
+browser.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || !sender.tab) return undefined;
+  if (msg.type === "media-release") {
+    hold(sender.tab.id, false);
+  } else if (msg.type === "media-play" || msg.type === "media-tracks") {
+    for (const t of msg.tracks || []) {
+      post({
+        type: "subtitle", kind: "", url: t.url, label: t.label, page: sender.tab.url || msg.from,
+        headers: { Referer: msg.from, "User-Agent": navigator.userAgent },
+      });
+    }
+    if (msg.type === "media-play") return Promise.resolve({ held: heldTabs.has(sender.tab.id) });
+  }
+  return undefined;
+});
 
 // Cloudflare challenge detection (official signal: cf-mitigated: challenge).
 browser.webRequest.onHeadersReceived.addListener(

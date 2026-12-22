@@ -20,6 +20,11 @@ data class StandalonePlay(
     val subtitles: List<Track> = emptyList(),
     /** Identifies the page for resuming; null when nothing may be remembered (private tab). */
     val resumeKey: String? = null,
+    /** What each subtitle file has to be asked for with. */
+    val subtitleHeaders: Map<String, Map<String, String>> = emptyMap(),
+    /** Used to guess the show and episode when looking for subtitles online. */
+    val pageTitle: String = "",
+    val pageUrl: String = "",
 ) {
     fun encode(): String = Json.encodeToString(this)
 
@@ -32,7 +37,10 @@ data class StandalonePlay(
             preferred = i == 0,
             subtitleTracks = subtitles,
             // mpv starts a playlist without an end marker near its end, as if it were live.
-            mpvArgs = if (s.hls) listOf("demuxer-lavf-o" to "live_start_index=0") else emptyList(),
+            mpvArgs = buildList {
+                if (s.hls) add("demuxer-lavf-o" to "live_start_index=0")
+                s.bitrate?.let { add("hls-bitrate" to it.toString()) }
+            },
             initialized = true,
         )
     }
@@ -43,7 +51,14 @@ data class StandalonePlay(
 }
 
 @Serializable
-data class StandaloneStream(val url: String, val headers: Map<String, String>, val label: String, val hls: Boolean)
+data class StandaloneStream(
+    val url: String,
+    val headers: Map<String, String>,
+    val label: String,
+    val hls: Boolean,
+    /** Set when this is one quality inside [url]: the player then takes the best one up to this many bits per second. */
+    val bitrate: Long? = null,
+)
 
 /**
  * Where browser videos were left, so the player can offer to resume. Pages are stored as hashes and the list is app

@@ -46,6 +46,33 @@ class StreamRankingTest {
     }
 
     @Test
+    fun `lists the qualities and subtitles inside a stream`() {
+        val muxed = StreamRanking.parseHls(
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"English, CC\",LANGUAGE=\"en\",URI=\"en/i.m3u8\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=1280x720\n720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=1280x720\n720b.m3u8\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080\n1080.m3u8\n",
+            "https://a.example/v/m.m3u8",
+        )!!
+        assertEquals(
+            listOf(StreamQuality(1080, 2_000_000, "https://a.example/v/1080.m3u8"), StreamQuality(720, 800_000, "https://a.example/v/720.m3u8")),
+            muxed.qualities(),
+        )
+        assertEquals(listOf(StreamSubtitle("https://a.example/v/en/i.m3u8", "English, CC")), muxed.subtitles)
+        // With the sound in a playlist of its own a quality can't be played by its address alone.
+        val apart = StreamRanking.parseHls(
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x360,AUDIO=\"a\"\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=1x480,AUDIO=\"a\"\nb.m3u8\n",
+            "https://a.example/m.m3u8",
+        )!!
+        assertEquals(listOf(StreamQuality(480, 2), StreamQuality(360, 1)), apart.qualities())
+    }
+
+    @Test
+    fun `reads the height from an address`() {
+        assertEquals(720, StreamRanking.heightInUrl("https://a.example/v/720p/index.m3u8?t=1080"))
+        assertNull(StreamRanking.heightInUrl("https://a.example/v/91080x/index.m3u8"))
+    }
+
+    @Test
     fun `reads a DASH length`() {
         assertEquals(StreamFacts(true, 3723.5, 1080), StreamRanking.parseDash("""<MPD mediaPresentationDuration="PT1H2M3.5S"><Representation height="720"/><Representation height="1080"/>"""))
     }

@@ -21,14 +21,15 @@ import java.util.concurrent.TimeUnit
 class StreamProber(client: OkHttpClient) {
     private val client = client.newBuilder().callTimeout(CALL_SECONDS, TimeUnit.SECONDS).build()
 
-    suspend fun rank(streams: List<CapturedMedia>): List<Pair<CapturedMedia, StreamFacts>> = coroutineScope {
-        val newest = streams.sortedByDescending { it.capturedAt }
+    /** [keepOrder]: the user picked the first one, so only look inside the streams. */
+    suspend fun rank(streams: List<CapturedMedia>, keepOrder: Boolean = false): List<Pair<CapturedMedia, StreamFacts>> = coroutineScope {
+        val newest = if (keepOrder) streams else streams.sortedByDescending { it.capturedAt }
         val probed = newest.take(MAX_PROBED).map { m ->
             async(Dispatchers.IO) {
                 m to (withTimeoutOrNull(TOTAL_MS) { runInterruptible { runCatching { probe(m) }.getOrNull() } } ?: StreamFacts(false))
             }
         }.awaitAll()
-        StreamRanking.order(probed) + newest.drop(MAX_PROBED).map { it to StreamFacts(false) }
+        (if (keepOrder) probed else StreamRanking.order(probed)) + newest.drop(MAX_PROBED).map { it to StreamFacts(false) }
     }
 
     private fun probe(m: CapturedMedia): StreamFacts = when (kindOf(m)) {
@@ -40,8 +41,14 @@ class StreamProber(client: OkHttpClient) {
     private fun hls(m: CapturedMedia): StreamFacts {
         val first = playlist(m, m.url) ?: return StreamFacts(false)
         // A master only lists the qualities; the length is in each quality's own playlist. The smallest one will do.
-        val variant = first.variants.minByOrNull { it.bandwidth } ?: return StreamFacts(true, first.seconds)
-        return StreamFacts(true, playlist(m, variant.url)?.seconds, first.variants.mapNotNull { it.height }.maxOrNull())
+        val variant = first.variants.minByOrNull { it.bandwidth } ?: return StreamFacts(true, first.seconds, StreamRanking.heightInUrl(m.url))
+        return StreamFacts(
+            true,
+            playlist(m, variant.url)?.seconds,
+            first.variants.mapNotNull { it.height }.maxOrNull(),
+            first.qualities(),
+            first.subtitles,
+        )
     }
 
     private fun playlist(m: CapturedMedia, url: String): HlsPlaylist? = text(m, url)?.let { StreamRanking.parseHls(it, url) }
@@ -56,7 +63,7 @@ class StreamProber(client: OkHttpClient) {
             if (!r.isSuccessful) return StreamFacts(false)
             val size = r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                 ?: r.header("Content-Length")?.toLongOrNull()?.takeIf { r.code == 200 }
-            StreamFacts(true, size?.let(StreamRanking::secondsForSize))
+            StreamFacts(true, size?.let(StreamRanking::secondsForSize), StreamRanking.heightInUrl(m.url))
         }
 
     private fun request(m: CapturedMedia, url: String) = Request.Builder().url(url).headers(

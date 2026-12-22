@@ -72,20 +72,41 @@ fun installKanshoBrowserHost(context: Context) {
             val ranked = rank(request)
             if (ranked.isEmpty()) return
             val site = request.pageUrl.toUri().host.orEmpty().removePrefix("www.")
+            // The page's own subtitle files, then the ones listed inside the video.
+            val (main, mainFacts) = ranked.first()
+            val subtitles = (
+                request.subtitles.map { it to it.label.ifBlank { PageSubtitles.language(it.url) } } +
+                    mainFacts.subtitles.map { CapturedMedia(it.url, request.pageUrl, main.headers) to it.name }
+                ).distinctBy { (s, _) -> s.url }
+                .mapIndexed { i, (s, name) -> s to name.ifBlank { app.stringResource(KSR.strings.player_page_subtitle, i + 1) } }
             val play = StandalonePlay(
                 title = TitleCleaner.clean(request.pageTitle, site.substringBeforeLast('.')).ifBlank { site },
                 site = site,
-                streams = ranked.map { (m, facts) -> StandaloneStream(m.url, m.headers, label(m, facts), StreamProber.kindOf(m) == "hls") },
-                subtitles = request.subtitles.mapIndexed { i, s ->
-                    Track(s.url, PageSubtitles.language(s.url).ifBlank { app.stringResource(KSR.strings.player_page_subtitle, i + 1) })
-                },
+                streams = ranked.flatMapIndexed { i, (m, facts) -> choices(m, facts, withQualities = i < 4) },
+                subtitles = subtitles.map { (s, name) -> Track(s.url, name) },
+                subtitleHeaders = subtitles.associate { (s, _) -> s.url to s.headers },
+                pageTitle = request.pageTitle,
+                pageUrl = request.pageUrl,
                 resumeKey = request.pageUrl.takeUnless { request.private || it.isBlank() },
             )
             app.startActivity(PlayerActivity.newStandaloneIntent(app, play).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
         private suspend fun rank(request: PlayRequest) =
-            if (request.chosen || request.streams.size == 1) request.streams.map { it to StreamFacts(true) } else prober.rank(request.streams)
+            prober.rank(request.streams, keepOrder = request.chosen)
+
+        /** The stream at its best, then each quality in it on its own. */
+        private fun choices(m: CapturedMedia, f: StreamFacts, withQualities: Boolean): List<StandaloneStream> {
+            val hls = StreamProber.kindOf(m) == "hls"
+            val qualities = if (withQualities) f.qualities else emptyList()
+            if (qualities.isEmpty()) return listOf(StandaloneStream(m.url, m.headers, label(m, f), hls))
+            val host = m.url.toUri().host.orEmpty()
+            val best = StandaloneStream(m.url, m.headers, app.stringResource(KSR.strings.player_quality_best) + " · " + label(m, f), hls)
+            return listOf(best) + qualities.map { q ->
+                val name = q.height?.let { "${it}p" } ?: "${q.bandwidth / 1000} kbps"
+                StandaloneStream(q.url ?: m.url, m.headers, "$name · $host", hls, q.bandwidth.takeIf { q.url == null })
+            }
+        }
 
         /** "1080p · 24:10 · host" for the player's quality list. A file's length is a guess, so it isn't shown. */
         private fun label(m: CapturedMedia, f: StreamFacts): String = listOfNotNull(
@@ -96,7 +117,7 @@ fun installKanshoBrowserHost(context: Context) {
 
         // Secondary choice: whichever installed video player (mpv, VLC...) accepts it, with its headers.
         override suspend fun playMediaExternal(request: PlayRequest) {
-            val media = rank(request).firstOrNull()?.first ?: return
+            val media = (if (request.chosen || request.streams.size == 1) request.streams.map { it to StreamFacts(true) } else rank(request)).firstOrNull()?.first ?: return
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(Uri.parse(media.url), "video/*")
                 .putExtra("headers", media.headers.flatMap { listOf(it.key, it.value) }.toTypedArray())

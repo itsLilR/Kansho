@@ -43,10 +43,10 @@ object SectionFinder {
         return SiteSections(popular = p, latest = l, trending = t)
     }
 
-    private val tvPath = Regex("""(?i)^(/[^/]+)?/(tv|tv-?shows?|tv-?series|series|shows)/?(\?.*)?$""")
+    private val tvPath = Regex("""(?i)^(/[^/]+)?/(tv|tv-?shows?|tv-?series|web-?series|series|shows)/?(\?.*)?$""")
     private val moviePath = Regex("""(?i)^(/[^/]+)?/(movies?|films?)/?(\?.*)?$""")
-    private val tvText = Regex("""(?i)^(tv|tv[ -]?shows?|tv[ -]?series|series|shows)$""")
-    private val movieText = Regex("""(?i)^(movies?|films?)$""")
+    private val tvText = Regex("""(?i)^(all\s+|browse\s+)?(tv|tv[ -]?shows?|tv[ -]?series|web[ -]?series|series|shows)$""")
+    private val movieText = Regex("""(?i)^(all\s+|browse\s+)?(movies?|films?)$""")
 
     /** The site's full TV and movie list pages, from its nav links. */
     fun findKinds(doc: Document, baseUrl: String? = null): KindLists {

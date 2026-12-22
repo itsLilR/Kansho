@@ -11,6 +11,19 @@ interface ListFallback {
 
     /** A poster for [title] when one matches exactly, else null. Used when a site's own images won't load. */
     suspend fun poster(title: String): String? = null
+
+    // For sites that address titles by TMDB id:
+
+    /** The full TV or movie list, in [sort] order and limited to [genre] when given. */
+    suspend fun catalog(kind: ShowKind, page: Int, sort: CatalogSort = CatalogSort.Popular, genre: String? = null): CatalogPage? = null
+
+    suspend fun find(query: String): List<CatalogTitle> = emptyList()
+
+    /** What the title with this id is called; empty when there is none. */
+    suspend fun namesOf(id: Long, kind: ShowKind): List<String> = emptyList()
+
+    /** Every episode that has aired. */
+    suspend fun episodes(id: Long): List<CatalogEpisode> = emptyList()
 }
 
 /**
@@ -18,7 +31,8 @@ interface ListFallback {
  * lists in the page. Returns the rendered HTML, or null if it couldn't.
  */
 interface PageRenderer {
-    suspend fun render(url: String, waitFor: String?): String?
+    /** [links]: for lists that grow as you scroll, keep scrolling until the page has this many links or stops growing. */
+    suspend fun render(url: String, waitFor: String?, links: Int = 0): String?
 }
 
 object FallbackMatcher {

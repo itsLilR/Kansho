@@ -278,7 +278,7 @@ private fun SearchResult(
 
 @Composable
 @NonRestartableComposable
-private fun getIndex() = settingScreens
+private fun getIndex() = (settingScreens + playerSettingScreens) // KANSHO: player settings live in Settings
     // SY -->
     .filter(SearchableSettings::isEnabled)
     // SY <--

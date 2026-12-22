@@ -27,6 +27,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import logcat.LogPriority
 import logcat.logcat
 import kotlin.properties.ReadOnlyProperty
@@ -61,7 +67,19 @@ internal fun Uri.getFileName(context: Context): String? {
     }
 }
 
-inline fun <reified T> MPVNode.toObject(json: Json): T = json.decodeFromString<T>(toJson())
+// KANSHO --> MPVNode.toJson() escapes nothing, so a quote or an "\\x00" tag in the stream closed the player
+inline fun <reified T> MPVNode.toObject(json: Json): T = json.decodeFromJsonElement<T>(toJsonElement())
+
+fun MPVNode.toJsonElement(): JsonElement = when (this) {
+    is MPVNode.StringNode -> JsonPrimitive(value)
+    is MPVNode.BooleanNode -> JsonPrimitive(value)
+    is MPVNode.IntNode -> JsonPrimitive(value)
+    is MPVNode.DoubleNode -> if (value.isFinite()) JsonPrimitive(value) else JsonNull
+    is MPVNode.ArrayNode -> JsonArray(value.map { it.toJsonElement() })
+    is MPVNode.MapNode -> JsonObject(value.mapValues { it.value.toJsonElement() })
+    else -> JsonNull
+}
+// <-- KANSHO
 
 fun <T> Flow<T>.collectAsState(scope: CoroutineScope, initialValue: T? = null) =
     object : ReadOnlyProperty<Any?, T?> {

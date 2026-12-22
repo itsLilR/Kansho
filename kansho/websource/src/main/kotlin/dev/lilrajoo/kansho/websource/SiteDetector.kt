@@ -91,13 +91,13 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         // KANSHO -->
         val found = SectionFinder.find(doc, base)
         val homeUrls = cards.map { it.url }.toSet()
-        suspend fun verified(label: String, target: String?): String? {
+        suspend fun verified(label: String, target: String?, kind: ShowKind? = null): String? {
             if (target == null || target == home.finalUrl) return null
             kotlinx.coroutines.delay(pauseMillis)
             val res = suspendCatching { fetcher.fetch(target) }.getOrNull()
             val page = res?.takeIf { it.code in 200..299 && !PageAnalyzer.looksBlocked(it.code, it.body) }
                 ?.let { Jsoup.parse(it.body, it.finalUrl) }
-            val list = page?.let { PageAnalyzer.parseListing(it, listing) }.orEmpty()
+            val list = page?.let { p -> kind?.let { KindPage.cards(p, listing, it) } ?: PageAnalyzer.parseListing(p, listing) }.orEmpty()
             // A section page must list shows, and not just be the front page again.
             val ok = list.size >= 3 && list.map { it.url }.toSet() != homeUrls
             steps += ReportStep(label, ok, if (ok) "$target (${list.size} titles)" else "$target did not list shows")
@@ -107,8 +107,8 @@ class SiteDetector(private val fetcher: PageFetcher, private val pauseMillis: Lo
         val latestUrl = verified("Latest page", found.latest)
         val trendingUrl = verified("Trending page", found.trending)
         val kinds = SectionFinder.findKinds(doc, base)
-        val tvUrl = verified("TV shows page", kinds.tv)
-        val movieUrl = verified("Movies page", kinds.movie)
+        val tvUrl = verified("TV shows page", kinds.tv, ShowKind.Tv)
+        val movieUrl = verified("Movies page", kinds.movie, ShowKind.Movie)
         // <-- KANSHO
 
         // One sample title page, politely after a pause.

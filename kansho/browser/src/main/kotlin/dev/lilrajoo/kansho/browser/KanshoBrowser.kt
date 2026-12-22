@@ -25,6 +25,8 @@ data class CapturedMedia(
     /** "hls", "dash", "file", or blank when unknown. */
     val kind: String = "",
     val capturedAt: Long = 0,
+    /** What the page calls a subtitle file, e.g. "English". */
+    val label: String = "",
     // <-- KANSHO
 )
 
@@ -195,23 +197,44 @@ object KanshoBrowser {
     }
 
     // KANSHO -->
+    private var helper: WebExtension.Port? = null
+
+    /** Stops whatever the pages are playing, because Kanshō's player takes over. Touching a page lets it play again. */
+    fun pauseMedia() {
+        BrowserHolder.tabs.forEach { it.pauseMedia() }
+        runCatching { helper?.postMessage(JSONObject().put("type", "pause")) }
+    }
+
     private fun captured(json: JSONObject) = CapturedMedia(
         url = json.optString("url"),
         page = json.optString("page"),
         headers = json.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { k -> h.optString(k) } }.orEmpty(),
         kind = json.optString("kind"),
         capturedAt = System.currentTimeMillis(),
+        label = json.optString("label"),
     )
     // <-- KANSHO
 
     private val messageDelegate = object : WebExtension.MessageDelegate {
+        // KANSHO -->
+        override fun onConnect(port: WebExtension.Port) {
+            helper = port
+            port.setDelegate(object : WebExtension.PortDelegate {
+                override fun onDisconnect(port: WebExtension.Port) {
+                    if (helper === port) helper = null
+                }
+            })
+        }
+        // <-- KANSHO
+
         override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
             val json = message as? JSONObject ?: return null
             when (json.optString("type")) {
                 // KANSHO -->
                 "subtitle" -> {
                     val item = captured(json)
-                    _subtitles.value = (_subtitles.value.filterNot { it.url == item.url } + item).takeLast(50)
+                    val named = _subtitles.value.firstOrNull { it.url == item.url }?.label.orEmpty()
+                    _subtitles.value = (_subtitles.value.filterNot { it.url == item.url } + item.copy(label = item.label.ifBlank { named })).takeLast(50)
                 }
                 // <-- KANSHO
                 "media" -> {

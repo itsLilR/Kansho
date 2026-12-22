@@ -116,6 +116,7 @@ internal fun MediaChip(tab: BrowserTab, modifier: Modifier = Modifier) {
     val find: (suspend () -> Unit) -> Unit = { action ->
         if (!finding) {
             finding = true
+            KanshoBrowser.pauseMedia()
             scope.launch {
                 try {
                     action()

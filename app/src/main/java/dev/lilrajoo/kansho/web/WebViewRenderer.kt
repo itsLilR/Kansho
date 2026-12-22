@@ -30,12 +30,12 @@ object WebViewRenderer : PageRenderer {
     private const val CACHE_MS = 2 * 60 * 1000L
     private const val TIMEOUT_MS = 25_000L
     private const val POLLS = 30
-    private const val LATE_POLLS = 6
+    private const val LATE_POLLS = 10
 
-    override suspend fun render(url: String, waitFor: String?): String? = lock.withLock {
-        val key = "$url|$waitFor"
+    override suspend fun render(url: String, waitFor: String?, links: Int): String? = lock.withLock {
+        val key = "$url|$waitFor|$links"
         cache[key]?.let { (at, html) -> if (System.currentTimeMillis() - at < CACHE_MS) return@withLock html }
-        val html = withTimeoutOrNull(TIMEOUT_MS) { withContext(Dispatchers.Main) { renderOnMain(url, waitFor) } }
+        val html = withTimeoutOrNull(TIMEOUT_MS) { withContext(Dispatchers.Main) { renderOnMain(url, waitFor, links) } }
         if (html != null) {
             cache[key] = System.currentTimeMillis() to html
             while (cache.size > 12) cache.remove(cache.keys.first())
@@ -44,7 +44,7 @@ object WebViewRenderer : PageRenderer {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun renderOnMain(url: String, waitFor: String?): String? = suspendCancellableCoroutine { cont ->
+    private suspend fun renderOnMain(url: String, waitFor: String?, wanted: Int): String? = suspendCancellableCoroutine { cont ->
         val view = WebView(Injekt.get<Application>())
         val handler = Handler(Looper.getMainLooper())
         var done = false
@@ -66,7 +66,12 @@ object WebViewRenderer : PageRenderer {
               try {
                 var links = document.querySelectorAll('a[href]').length >= 8;
                 // A taught selector the page no longer has: settle for a page with real content after a few seconds.
-                ok = s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links;
+                if ($wanted > 0) {
+                  // A list that grows while scrolling: enough links, or no new ones for a while.
+                  var n = document.querySelectorAll('a[href]').length, k = window.__kansho || { n: 0, same: 0 };
+                  k.same = n === k.n ? k.same + 1 : 0; k.n = n; window.__kansho = k;
+                  ok = n >= $wanted || (links && k.same >= 5);
+                } else ok = s ? (document.querySelectorAll(s).length > 0 || (late && links)) : links;
               } catch (e) {}
               window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
               return ok ? document.documentElement.outerHTML : null;

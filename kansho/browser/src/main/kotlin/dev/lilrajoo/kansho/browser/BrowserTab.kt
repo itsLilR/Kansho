@@ -11,6 +11,7 @@ import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebResponse
 
 /** One browser tab: a [GeckoSession] and the state the UI shows for it. */
@@ -53,6 +54,14 @@ class BrowserTab(
 
     /** True after scrolling down the page; the top bar comes back on scrolling up. */
     var barsHidden by mutableStateOf(false)
+
+    /** The page's playing media, when it has any. */
+    private var media: MediaSession? = null
+
+    fun pauseMedia() {
+        media?.takeIf { it.isActive }?.pause()
+    }
+
     private var lastScrollY = 0
 
     /** The element under a long-press, for the context menu. */
@@ -158,6 +167,17 @@ class BrowserTab(
                 download(response.uri, response.headers["Content-Disposition"], response.headers["Content-Type"])
             }
         }
+        // KANSHO -->
+        session.setMediaSessionDelegate(object : MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+                media = mediaSession
+            }
+
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                media = null
+            }
+        })
+        // <-- KANSHO
         session.open(runtime)
     }
 

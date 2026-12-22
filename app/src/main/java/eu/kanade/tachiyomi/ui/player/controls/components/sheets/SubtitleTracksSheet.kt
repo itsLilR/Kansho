@@ -54,6 +54,7 @@ fun SubtitlesSheet(
     tracks: ImmutableList<VideoTrack>,
     onSelect: (VideoTrack) -> Unit,
     onAddSubtitle: () -> Unit,
+    onFindSubtitles: () -> Unit, // KANSHO
     onOpenSubtitleSettings: () -> Unit,
     onOpenSubtitleDelay: () -> Unit,
     onDismissRequest: () -> Unit,
@@ -90,6 +91,12 @@ fun SubtitlesSheet(
                 title = stringResource(AYMR.strings.player_sheets_add_ext_sub),
                 onClick = onAddSubtitle,
             )
+            // KANSHO -->
+            AddTrackRow(
+                title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.subtitles_online),
+                onClick = onFindSubtitles,
+            )
+            // <-- KANSHO
         },
         track = { track ->
             SubtitleTrackRow(

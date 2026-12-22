@@ -716,6 +716,7 @@ private fun ProgressCard(tab: BrowserTab, modifier: Modifier) {
                     if (known.isEmpty()) {
                         tab.load(p.nextUrl)
                     } else {
+                        KanshoBrowser.pauseMedia()
                         playScope.launch { KanshoBrowser.host?.playMedia(PlayRequest(known, emptyList(), tab.title, p.nextUrl, private = tab.private)) }
                     }
                 }) { Text(p.continueLabel) }

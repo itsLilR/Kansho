@@ -32,10 +32,13 @@ import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.OnlineSubtitle
+import dev.lilrajoo.kansho.player.OnlineSubtitles
 import dev.lilrajoo.kansho.player.PlayerMemory
 import dev.lilrajoo.kansho.player.PlayerMemoryPreferences
 import dev.lilrajoo.kansho.player.StandalonePlay
 import dev.lilrajoo.kansho.player.StandalonePositions
+import dev.lilrajoo.kansho.player.SubtitleQuery
 import dev.lilrajoo.kansho.skipintro.IntroTimes
 import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
 import dev.lilrajoo.kansho.skipintro.SkipKind
@@ -57,6 +60,7 @@ import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Hoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.TimeStamp
+import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.database.models.Episode
 import eu.kanade.tachiyomi.data.database.models.toDomainEpisode
@@ -69,6 +73,7 @@ import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.isNsfw
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
@@ -685,6 +690,10 @@ class PlayerViewModel @JvmOverloads constructor(
         val embeddedSubs = tracks.filter { it.isSubtitle }
         val embeddedAudio = tracks.filter { it.isAudio }
         val externalSubs = currentVideo.value?.subtitleTracks.orEmpty().distinctBy { it.url }
+            // KANSHO -->
+            .plus(addedSubtitles())
+            .distinctBy { it.url }
+            // <-- KANSHO
             .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
         val externalAudio = currentVideo.value?.audioTracks.orEmpty().distinctBy { it.url }
             .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
@@ -699,7 +708,11 @@ class PlayerViewModel @JvmOverloads constructor(
         val memory = currentAnime.value?.id?.let { playerMemory.get(it) } ?: PlayerMemory()
         memory.speed?.let { mpv.setPropertyFloat("speed", it) }
         // <-- KANSHO
-        val preferredSubtitle = if (memory.subOff) {
+        // Another quality of the same video keeps the subtitle the user picked.
+        val pickedSubtitle = externalSubs.firstOrNull { it.data.url == pickedSubtitleUrl && subtitlesFor == playingKey() }
+        val preferredSubtitle = if (pickedSubtitle != null) {
+            pickedSubtitle
+        } else if (memory.subOff) {
             null
         } else {
             trackSelect.getPreferredTrackIndex(
@@ -764,8 +777,84 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     // KANSHO -->
+    val onlineSubtitles by lazy { OnlineSubtitles(Injekt.get<NetworkHelper>().nonCloudflareClient, context.cacheDir) }
+
+    private var subtitlesFor: Any? = null
+    private var addedTracks = emptyList<Track>()
+    private var pickedSubtitleUrl: String? = null
+
+    /** The video being played, whichever of its streams is used. */
+    private fun playingKey(): Any? = _standalone.value ?: currentEpisode.value?.id
+
+    private fun addedSubtitles() = addedTracks.takeIf { subtitlesFor == playingKey() }.orEmpty()
+
+    private fun rememberPicked(url: String?) {
+        val key = playingKey()
+        if (subtitlesFor != key) addedTracks = emptyList()
+        subtitlesFor = key
+        pickedSubtitleUrl = url
+    }
+
+    /** The show and episode being played, as far as they can be told, to look subtitles up. */
+    fun subtitleQuery(): SubtitleQuery {
+        _standalone.value?.let { return SubtitleQuery.guess(it.pageTitle, it.pageUrl, it.title) }
+        val show = currentAnime.value?.title.orEmpty()
+        val episode = currentEpisode.value ?: return SubtitleQuery(show)
+        val named = SubtitleQuery.guess(episode.name, episode.url)
+        val inShow = SubtitleQuery.guess(show)
+        // Added sites fold the season into the number.
+        val number = episode.episode_number
+        val season = if (number >= 10_000f) (number / 10_000f).toInt() else named.season?.takeIf { it > 1 } ?: seasonInTitle.find(show)?.groupValues?.get(1)?.toIntOrNull()
+        val inSeason = (if (number >= 10_000f) number % 10_000f else number).toInt().takeIf { it > 0 }
+        val movie = currentPlaylist.value.size == 1 && named.episode == null
+        return SubtitleQuery(
+            show.replace(seasonInTitle, "").replace(Regex("\\s*\\((19|20)\\d{2}\\)\\s*$"), "").trim(' ', '-', ':'),
+            inShow.year,
+            if (movie) null else season ?: 1,
+            if (movie) null else named.episode ?: inSeason,
+        )
+    }
+
+    /** Loads a subtitle found online and shows it instead of the current one. */
+    fun addOnlineSubtitle(subtitle: OnlineSubtitle) {
+        val track = Track(subtitle.url, listOf(subtitle.language, subtitle.name).filter { it.isNotBlank() }.joinToString(" · "))
+        rememberPicked(track.url)
+        val shown = externalSubtitleTracks.value
+        val existing = shown.firstOrNull { it.data.url == track.url }
+        if (existing != null && existing.mainSelection != -1) return
+        mpv.setPropertyBoolean("secondary-sid", false)
+        mpv.setPropertyBoolean("sid", false)
+        if (existing == null) {
+            addedTracks = addedTracks + track
+            val new = VideoTrack.External(track, shown.size)
+            _externalSubtitleTracks.update { it + new }
+            selectSub(new)
+        } else {
+            selectSub(existing)
+        }
+    }
+
+    /** Subtitles saved to a file before the player opens them, by address; see [OnlineSubtitles.download]. */
+    private val subtitleFiles = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private suspend fun openableSubtitle(url: String): String? {
+        val headers = _standalone.value?.subtitleHeaders?.get(url)
+        if (headers == null && addedSubtitles().none { it.url == url }) return url
+        return try {
+            onlineSubtitles.download(url, headers.orEmpty()).absolutePath.also { subtitleFiles[url] = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Subtitle could not be downloaded" }
+            onTrackLoadedFailure(url)
+            if (!isLoadingEpisode.value) eventChannel.trySend(Event.ShowToast(KSR.strings.subtitles_load_failed))
+            null
+        }
+    }
+
     /** A subtitle pick made by the user from the track sheet: also remembered for this series. */
     fun userSelectSub(track: VideoTrack) {
+        rememberPicked((track as? VideoTrack.External)?.takeIf { it.mainSelection == -1 }?.data?.url)
         selectSub(track)
         val animeId = currentAnime.value?.id ?: return
         val loaded = track is VideoTrack.Internal || (track is VideoTrack.External && track.id != null)
@@ -805,9 +894,14 @@ class PlayerViewModel @JvmOverloads constructor(
                         it.copy(state = TrackState.Loading)
                     }
                     viewModelScope.launchIO {
+                        // KANSHO -->
+                        val path = openableSubtitle(track.data.url) ?: return@launchIO
+                        // The list may have moved on to another video while it downloaded.
+                        if (externalSubtitleTracks.value.getOrNull(track.index)?.data?.url != track.data.url) return@launchIO
+                        // <-- KANSHO
                         mpv.command(
                             "sub-add",
-                            track.data.url,
+                            path, // KANSHO
                             "auto",
                             "${VideoTrack.TRACK_TITLE_TAG}=${track.index}",
                         )
@@ -867,7 +961,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun onTrackLoadedFailure(url: String) {
         val subtitleIdx = externalSubtitleTracks.value.indexOfFirst {
-            it.data.url == url
+            it.data.url == url || subtitleFiles[it.data.url] == url // KANSHO
         }
         if (subtitleIdx != -1) {
             updateSubtitleTrackAt(subtitleIdx) {
@@ -2120,6 +2214,7 @@ class PlayerViewModel @JvmOverloads constructor(
     var standalonePosition = 0L
         private set
 
+    private val seasonInTitle = Regex("""(?i)\bseason\s*(\d{1,2})\b""")
     private var resumeChecked = false
     private val _resumeOffer = MutableStateFlow<Int?>(null)
 

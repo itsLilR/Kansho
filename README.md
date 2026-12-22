@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.7.7-test3 (pre-release):** The page goes silent when Play in Kanshō opens; pick any quality inside a stream; find free subtitles online; full TV show and movie lists, search and episodes on more added sites; player settings are back under Settings
 - **1.7.7-test2 (pre-release):** Play in Kanshō picks the right video, starts at 00:00 and offers to resume; one Sort button in Discover and working genre filters; Extensions tab with your sites below; full TV show and movie lists on added sites
 - **1.7.6:** Global search and migration now include your added sites; TV shows / Movies chips beside Popular on added sites; Continue watching folds away as you scroll the library
 - **1.7.5:** Trending this month and this year; a Migrate tab beside My sources for moving many shows at once; web sites keep their name in Migrate; sync and backup fixes from upstream (restores keep the date added, library changes sync both ways)
