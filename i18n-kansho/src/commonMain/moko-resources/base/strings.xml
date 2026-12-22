@@ -266,4 +266,5 @@
     <string name="subtitles_online_no_title">No show or movie with that name. Correct it and search again.</string>
     <string name="subtitles_online_none">No subtitles for this one yet.</string>
     <string name="subtitles_load_failed">That subtitle could not be loaded. Try another one.</string>
+    <string name="player_screenshot">Screenshot</string>
 </resources>

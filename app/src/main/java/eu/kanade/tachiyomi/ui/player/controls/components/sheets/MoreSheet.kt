@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardAlt
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +94,7 @@ fun MoreSheet(
     modifier: Modifier = Modifier,
     // KANSHO -->
     extra: @Composable () -> Unit = {},
+    onScreenshot: () -> Unit = {},
     // <-- KANSHO
 ) {
     PlayerSheet(
@@ -159,6 +161,17 @@ fun MoreSheet(
                             }
                         }
                     }
+                    // KANSHO -->
+                    TextButton(onClick = onScreenshot) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        ) {
+                            Icon(imageVector = Icons.Outlined.PhotoCamera, contentDescription = null)
+                            Text(text = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.player_screenshot))
+                        }
+                    }
+                    // <-- KANSHO
                     TextButton(onClick = onEnterFiltersPanel) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

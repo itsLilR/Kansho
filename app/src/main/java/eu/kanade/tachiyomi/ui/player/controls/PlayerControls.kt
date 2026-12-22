@@ -59,6 +59,7 @@ import androidx.constraintlayout.compose.Dimension
 import androidx.core.graphics.toColorInt
 import dev.lilrajoo.kansho.skipintro.IntroTimesSection
 import eu.kanade.presentation.theme.playerRippleConfiguration
+import eu.kanade.presentation.util.parseCommaSeparatedList
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.DebandSettings
 import eu.kanade.tachiyomi.ui.player.Debanding
@@ -84,6 +85,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.panels.SubtitlesBorderS
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.resetColors
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.resetTypography
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.toColorHexString
+import eu.kanade.tachiyomi.ui.player.controls.components.sheets.sortedSubtitles
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
@@ -104,6 +106,7 @@ import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.core.common.preference.minusAssign
 import tachiyomi.core.common.preference.plusAssign
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -326,7 +329,7 @@ fun PlayerControls(
                 val currentPlayerUpdate by viewModel.playerUpdate.collectAsState()
                 val aspectRatio by playerPreferences.aspectState().collectAsState()
                 LaunchedEffect(currentPlayerUpdate, aspectRatio) {
-                    if (currentPlayerUpdate is PlayerUpdates.DoubleSpeed || currentPlayerUpdate is PlayerUpdates.None) {
+                    if (currentPlayerUpdate is PlayerUpdates.HoldSpeed || currentPlayerUpdate is PlayerUpdates.None) {
                         return@LaunchedEffect
                     }
                     delay(2000)
@@ -342,7 +345,11 @@ fun PlayerControls(
                     },
                 ) {
                     when (currentPlayerUpdate) {
-                        // is PlayerUpdates.DoubleSpeed -> DoubleSpeedPlayerUpdate()
+                        // KANSHO -->
+                        is PlayerUpdates.HoldSpeed -> TextPlayerUpdate(
+                            stringResource(AYMR.strings.player_speed, (currentPlayerUpdate as PlayerUpdates.HoldSpeed).speed),
+                        )
+                        // <-- KANSHO
                         is PlayerUpdates.AspectRatio -> TextPlayerUpdate(stringResource(aspectRatio.titleRes))
                         is PlayerUpdates.ShowText -> TextPlayerUpdate(
                             (currentPlayerUpdate as PlayerUpdates.ShowText).value,
@@ -645,7 +652,7 @@ fun PlayerControls(
         val internalSubtitles by viewModel.subtitleTracks.collectAsState(persistentListOf())
         val externalSubtitles by viewModel.externalSubtitleTracks.collectAsState()
         val subtitles = remember(internalSubtitles, externalSubtitles) {
-            internalSubtitles.map { VideoTrack.Internal(it) } + externalSubtitles
+            sortedSubtitles(internalSubtitles.map { VideoTrack.Internal(it) } + externalSubtitles) // KANSHO
         }
 
         val audioChannels by audioPreferences.audioChannels().collectAsState()
@@ -664,6 +671,7 @@ fun PlayerControls(
         findSubtitles?.let { guess ->
             dev.lilrajoo.kansho.player.OnlineSubtitlesDialog(
                 guess = guess,
+                preferred = remember { subtitlePreferences.preferredSubLanguages().get().parseCommaSeparatedList() },
                 find = viewModel.onlineSubtitles::find,
                 onPick = {
                     findSubtitles = null
@@ -678,6 +686,10 @@ fun PlayerControls(
             sheetShown = sheetShown,
             // KANSHO -->
             moreExtra = { IntroTimesSection(viewModel) },
+            onOpenScreenshot = {
+                viewModel.pause()
+                viewModel.showSheet(Sheets.Screenshot)
+            },
             // <-- KANSHO
             subtitles = subtitles.toImmutableList(),
             onAddSubtitle = viewModel::addSubtitle,

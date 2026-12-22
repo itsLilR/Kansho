@@ -74,16 +74,29 @@ data class OnlineSubtitle(val url: String, val lang: String, val name: String) {
     companion object {
         private val SPECIAL = mapOf("pob" to "pt-BR", "zht" to "zh-Hant", "zhe" to "zh-Hans", "spn" to "es", "spl" to "es-419")
 
+        /** Codes that name the language in English ("ger") rather than in itself ("deu"). */
+        private val ENGLISH_CODES = mapOf(
+            "alb" to "sq", "arm" to "hy", "baq" to "eu", "bur" to "my", "chi" to "zh", "cze" to "cs", "dut" to "nl",
+            "fre" to "fr", "geo" to "ka", "ger" to "de", "gre" to "el", "ice" to "is", "mac" to "mk", "may" to "ms",
+            "per" to "fa", "rum" to "ro", "slo" to "sk", "tib" to "bo", "wel" to "cy",
+        )
+        private val SHORT_CODES by lazy {
+            Locale.getISOLanguages().mapNotNull { two ->
+                runCatching { Locale.forLanguageTag(two).isO3Language }.getOrNull()?.let { it to two }
+            }.toMap()
+        }
+
+        /** The two-letter form of a language code, where there is one. */
+        fun shortCode(code: String): String = code.lowercase().let { ENGLISH_CODES[it] ?: SHORT_CODES[it] ?: it }
+
         fun languageName(code: String): String {
-            val locale = Locale.forLanguageTag(SPECIAL[code] ?: code)
+            val locale = Locale.forLanguageTag(SPECIAL[code] ?: shortCode(code))
             return (if (code in SPECIAL) locale.displayName else locale.displayLanguage).ifBlank { code }
                 .takeUnless { it.equals(code, true) } ?: code.uppercase()
         }
 
-        /** True when [code] (three letters) is the language [tag] (two letters). */
-        fun isLanguage(code: String, tag: String): Boolean = runCatching {
-            Locale.forLanguageTag(tag).isO3Language == Locale.forLanguageTag(code).isO3Language
-        }.getOrDefault(false)
+        /** True when both codes, of two or three letters, are the same language. */
+        fun isLanguage(code: String, tag: String): Boolean = shortCode(code) == shortCode(tag)
     }
 }
 

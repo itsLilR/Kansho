@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,7 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import dev.lilrajoo.kansho.i18n.KSR
 import kotlinx.coroutines.CancellationException
 import tachiyomi.presentation.core.i18n.stringResource
-import java.util.Locale
+import java.text.Collator
 
 // KANSHO -->
 private sealed interface Found {
@@ -53,6 +54,7 @@ private sealed interface Found {
 @Composable
 fun OnlineSubtitlesDialog(
     guess: SubtitleQuery,
+    preferred: List<String>,
     find: suspend (SubtitleQuery) -> SubtitleResults?,
     onPick: (OnlineSubtitle) -> Unit,
     onDismissRequest: () -> Unit,
@@ -139,14 +141,19 @@ fun OnlineSubtitlesDialog(
                             Text(stringResource(KSR.strings.subtitles_online_none), Modifier.padding(vertical = 16.dp))
                         } else {
                             val languages = remember(f) { languageOrder(subtitles.map { it.lang }) }
-                            val selected = language?.takeIf { it in languages } ?: languages.first()
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val selected = language?.takeIf { it in languages } ?: startLanguage(languages, preferred)
+                            val shown = remember(f, selected) {
+                                subtitles.filter { it.lang == selected }.sortedWith(compareBy(Collator.getInstance()) { it.name })
+                            }
+                            // Starts at the chosen language, which can be far down the alphabet.
+                            val chips = remember(f) { LazyListState(languages.indexOf(selected)) }
+                            LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(languages) { code ->
                                     FilterChip(code == selected, { language = code }, { Text(OnlineSubtitle.languageName(code)) })
                                 }
                             }
                             LazyColumn(Modifier.weight(1f)) {
-                                items(subtitles.filter { it.lang == selected }) { s ->
+                                items(shown) { s ->
                                     Text(
                                         s.name.ifBlank { s.language },
                                         Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 12.dp),
@@ -164,19 +171,11 @@ fun OnlineSubtitlesDialog(
     }
 }
 
-/** The phone's language, then English, then the rest by name. */
-internal fun languageOrder(codes: List<String>): List<String> = codes.distinct().sortedWith(
-    compareBy(
-        {
-            if (OnlineSubtitle.isLanguage(it, Locale.getDefault().language)) {
-                0
-            } else if (it == "eng") {
-                1
-            } else {
-                2
-            }
-        },
-        { OnlineSubtitle.languageName(it) },
-    ),
-)
+/** A to Z by name. */
+internal fun languageOrder(codes: List<String>): List<String> =
+    codes.distinct().sortedWith(compareBy(Collator.getInstance()) { OnlineSubtitle.languageName(it) })
+
+/** The first of the [preferred] languages there is, then English, then whatever comes first. */
+internal fun startLanguage(codes: List<String>, preferred: List<String>): String =
+    (preferred + "eng").firstNotNullOfOrNull { want -> codes.firstOrNull { OnlineSubtitle.isLanguage(it, want) } } ?: codes.first()
 // <-- KANSHO

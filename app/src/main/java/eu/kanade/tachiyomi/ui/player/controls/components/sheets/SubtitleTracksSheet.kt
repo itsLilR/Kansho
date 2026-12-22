@@ -42,12 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.lilrajoo.kansho.player.OnlineSubtitle
 import eu.kanade.tachiyomi.ui.player.TrackState
 import eu.kanade.tachiyomi.ui.player.VideoTrack
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import java.text.Collator
 
 @Composable
 fun SubtitlesSheet(
@@ -121,6 +123,29 @@ fun SubtitlesSheet(
     )
 }
 
+// KANSHO -->
+/** What a subtitle is called in the list, without the track number; null when nothing names it. */
+internal fun subtitleLabel(track: VideoTrack): String? {
+    val title = track.title.trim()
+    if (track is VideoTrack.External) return title.ifEmpty { null }
+    val lang = track.lang.trim()
+    return when {
+        title.isNotEmpty() && lang.isNotEmpty() -> "$title ($lang)"
+        title.isNotEmpty() -> title
+        lang.isNotEmpty() -> OnlineSubtitle.languageName(lang)
+        else -> null
+    }
+}
+
+/** A to Z by what is shown, the nameless ones last. */
+internal fun sortedSubtitles(tracks: List<VideoTrack>): List<VideoTrack> {
+    val order = Collator.getInstance()
+    return tracks.map { it to subtitleLabel(it) }
+        .sortedWith { (_, a), (_, b) -> if (a == null || b == null) compareValues(a == null, b == null) else order.compare(a, b) }
+        .map { it.first }
+}
+// <-- KANSHO
+
 @Composable
 fun SubtitleTrackRow(
     track: VideoTrack,
@@ -140,7 +165,7 @@ fun SubtitleTrackRow(
             onCheckedChange = { _ -> onClick() },
         )
         Text(
-            text = getTrackTitle(track),
+            text = subtitleLabel(track) ?: getTrackTitle(track), // KANSHO
             fontStyle = if (selected > -1) FontStyle.Italic else FontStyle.Normal,
             fontWeight = if (selected > -1) FontWeight.ExtraBold else FontWeight.Normal,
         )

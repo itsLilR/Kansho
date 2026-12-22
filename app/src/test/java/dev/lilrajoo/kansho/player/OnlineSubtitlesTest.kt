@@ -55,7 +55,11 @@ class OnlineSubtitlesTest {
     fun `languages are named`() {
         assertEquals("English", OnlineSubtitle.languageName("eng"))
         assertTrue(OnlineSubtitle.isLanguage("jpn", "ja"))
-        assertEquals("eng", languageOrder(listOf("ara", "eng", "deu")).first())
+        val languages = languageOrder(listOf("spa", "eng", "ara", "ger"))
+        assertEquals(listOf("ara", "eng", "ger", "spa"), languages)
+        assertEquals("eng", startLanguage(languages, emptyList()))
+        assertEquals("spa", startLanguage(languages, listOf("es")))
+        assertEquals("ara", startLanguage(listOf("ara", "deu"), listOf("eng")))
     }
 
     @Test

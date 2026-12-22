@@ -46,6 +46,7 @@ fun PlayerSheets(
     sheetShown: Sheets,
     // KANSHO -->
     moreExtra: @Composable () -> Unit = {},
+    onOpenScreenshot: () -> Unit = {},
     // <-- KANSHO
 
     // subtitles sheet
@@ -197,6 +198,7 @@ fun PlayerSheets(
                 customButtons = buttons,
                 // KANSHO -->
                 extra = moreExtra,
+                onScreenshot = onOpenScreenshot,
                 // <-- KANSHO
             )
         }

@@ -935,6 +935,7 @@ private fun TracksSelectionDialog(
         text = {
             LazyColumn {
                 val subtitleTracks = tracks.filter { it.type == MediaTrack.TYPE_TEXT }
+                    .sortedBy { it.name.orEmpty().lowercase() } // KANSHO
                 val audioTracks = tracks.filter { it.type == MediaTrack.TYPE_AUDIO }
 
                 if (subtitleTracks.isNotEmpty()) {

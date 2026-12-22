@@ -705,7 +705,8 @@ class PlayerViewModel @JvmOverloads constructor(
         val seriesLang = currentAnime.value?.id?.let { id ->
             runBlocking { runCatching { getSeriesLanguage.await(id) }.getOrNull() }
         }
-        val memory = currentAnime.value?.id?.let { playerMemory.get(it) } ?: PlayerMemory()
+        val memory = currentAnime.value?.id?.let { playerMemory.get(it) }
+            ?: pageMemory.takeIf { pageMemoryFor == playingKey() } ?: PlayerMemory()
         memory.speed?.let { mpv.setPropertyFloat("speed", it) }
         // <-- KANSHO
         // Another quality of the same video keeps the subtitle the user picked.
@@ -786,6 +787,18 @@ class PlayerViewModel @JvmOverloads constructor(
     /** The video being played, whichever of its streams is used. */
     private fun playingKey(): Any? = _standalone.value ?: currentEpisode.value?.id
 
+    /** Subtitle choice for a browser video, kept while it plays so another quality doesn't undo it. */
+    private var pageMemory = PlayerMemory()
+    private var pageMemoryFor: Any? = null
+
+    private fun updateMemory(change: (PlayerMemory) -> PlayerMemory) {
+        val animeId = currentAnime.value?.id
+        if (animeId != null) return playerMemory.update(animeId, change)
+        val key = playingKey()
+        pageMemory = change(if (pageMemoryFor == key) pageMemory else PlayerMemory())
+        pageMemoryFor = key
+    }
+
     private fun addedSubtitles() = addedTracks.takeIf { subtitlesFor == playingKey() }.orEmpty()
 
     private fun rememberPicked(url: String?) {
@@ -856,17 +869,17 @@ class PlayerViewModel @JvmOverloads constructor(
     fun userSelectSub(track: VideoTrack) {
         rememberPicked((track as? VideoTrack.External)?.takeIf { it.mainSelection == -1 }?.data?.url)
         selectSub(track)
-        val animeId = currentAnime.value?.id ?: return
         val loaded = track is VideoTrack.Internal || (track is VideoTrack.External && track.id != null)
         if (loaded) {
             val off = mpv.getPropertyInt("sid") == null
-            playerMemory.update(animeId) { it.copy(subOff = off) }
+            updateMemory { it.copy(subOff = off) }
             if (off) return
         } else {
-            playerMemory.update(animeId) { it.copy(subOff = false) }
+            updateMemory { it.copy(subOff = false) }
         }
         val lang = rememberableLanguage(track.lang) ?: return
-        playerMemory.update(animeId) { it.copy(sub = lang) }
+        updateMemory { it.copy(sub = lang) }
+        val animeId = currentAnime.value?.id ?: return
         viewModelScope.launchIO { setSeriesLanguage.sub(animeId, lang) }
     }
 

@@ -59,7 +59,6 @@ import eu.kanade.presentation.theme.playerRippleConfiguration
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
-import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.controls.components.DoubleTapSeekTriangles
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -120,7 +119,7 @@ fun GestureHandler(
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeGestures)
             .pointerInput(Unit) {
-                val originalSpeed = viewModel.mpv.getPropertyFloat("speed") ?: 1f
+                var originalSpeed = 1f // KANSHO: read when the hold starts, it can have changed since
                 detectTapGestures(
                     onTap = {
                         if (controlsShown) viewModel.hideControls() else viewModel.showControls()
@@ -160,22 +159,31 @@ fun GestureHandler(
                             isDoubleTapSeeking = false
                         }
                         interactionSource.emit(press)
-                        tryAwaitRelease()
-                        if (isLongPressing) {
-                            isLongPressing = false
-                            viewModel.mpv.setPropertyFloat("speed", originalSpeed)
-                            viewModel.playerUpdate.update { PlayerUpdates.None }
+                        // KANSHO --> finally: the speed must not stick when the player goes away mid-hold
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            if (isLongPressing) {
+                                isLongPressing = false
+                                viewModel.mpv.setPropertyFloat("speed", originalSpeed)
+                                viewModel.playerUpdate.update { PlayerUpdates.None }
+                            }
                         }
+                        // <-- KANSHO
                         interactionSource.emit(PressInteraction.Release(press))
                     },
                     onLongPress = {
                         if (areControlsLocked) return@detectTapGestures
-                        if (!isLongPressing) {
+                        // KANSHO --> hold to speed up; screenshots moved to the More sheet
+                        if (!isLongPressing && viewModel.paused != true) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            originalSpeed = viewModel.mpv.getPropertyFloat("speed") ?: 1f
                             isLongPressing = true
-                            viewModel.pause()
-                            viewModel.sheetShown.update { Sheets.Screenshot }
+                            val speed = holdSpeed(originalSpeed)
+                            viewModel.mpv.setPropertyFloat("speed", speed)
+                            viewModel.playerUpdate.update { PlayerUpdates.HoldSpeed(speed) }
                         }
+                        // <-- KANSHO
                     },
                 )
             }
@@ -184,19 +192,26 @@ fun GestureHandler(
                 var startingPosition = position ?: 0
                 var startingX = 0f
                 var wasPlayerAlreadyPause = false
+                var ignored = false // KANSHO: a finger that slides while holding for speed doesn't seek
                 detectHorizontalDragGestures(
                     onDragStart = {
+                        // KANSHO -->
+                        ignored = isLongPressing
+                        if (ignored) return@detectHorizontalDragGestures
+                        // <-- KANSHO
                         startingPosition = position ?: 0
                         startingX = it.x
                         wasPlayerAlreadyPause = paused ?: false
                         viewModel.pause()
                     },
                     onDragEnd = {
+                        if (ignored) return@detectHorizontalDragGestures // KANSHO
                         viewModel.gestureSeekAmount.update { null }
                         viewModel.hideSeekBar()
                         if (!wasPlayerAlreadyPause) viewModel.unpause()
                     },
                 ) { change, dragAmount ->
+                    if (ignored) return@detectHorizontalDragGestures // KANSHO
                     if ((position ?: 0) <= 0f && dragAmount < 0) return@detectHorizontalDragGestures
                     if ((position ?: 0) >= (duration ?: 0) && dragAmount > 0) return@detectHorizontalDragGestures
                     calculateNewHorizontalGestureValue(startingPosition, startingX, change.position.x, 0.15f).let {
@@ -220,6 +235,7 @@ fun GestureHandler(
                 var originalVolume = currentVolume
                 var originalMPVVolume = currentMPVVolume
                 var originalBrightness = currentBrightness
+                var ignored = false // KANSHO
                 val brightnessGestureSens = 0.001f
                 val volumeGestureSens = 0.001f * viewModel.maxVolume
                 val mpvVolumeGestureSens = 0.001f * volumeBoostingCap
@@ -238,6 +254,7 @@ fun GestureHandler(
                 detectVerticalDragGestures(
                     onDragEnd = { startingY = 0f },
                     onDragStart = {
+                        ignored = isLongPressing // KANSHO
                         startingY = 0f
                         mpvVolumeStartingY = 0f
                         originalVolume = currentVolume
@@ -245,6 +262,7 @@ fun GestureHandler(
                         originalBrightness = currentBrightness
                     },
                 ) { change, amount ->
+                    if (ignored) return@detectVerticalDragGestures // KANSHO
                     val changeVolume: () -> Unit = {
                         if (isIncreasingVolumeBoost(amount) || isDecreasingVolumeBoost(amount)) {
                             if (mpvVolumeStartingY == 0f) {
@@ -343,6 +361,11 @@ fun DoubleTapToSeekOvals(
         }
     }
 }
+
+// KANSHO -->
+/** Speed while the screen is held: 1.5x, or a step up for who already watches that fast. */
+internal fun holdSpeed(current: Float): Float = if (current < 1.5f) 1.5f else current + 0.5f
+// <-- KANSHO
 
 fun calculateNewVerticalGestureValue(originalValue: Int, startingY: Float, newY: Float, sensitivity: Float): Int {
     return originalValue + ((startingY - newY) * sensitivity).toInt()
