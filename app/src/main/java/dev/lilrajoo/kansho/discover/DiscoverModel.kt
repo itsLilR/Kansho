@@ -101,6 +101,9 @@ class DiscoverModel(
 
     private val queryFlow = MutableStateFlow("")
 
+    // Above init: with a saved genre the rows that load there need it right away.
+    private val genreLock = kotlinx.coroutines.sync.Mutex()
+
     init {
         mutableState.update { it.copy(filters = DiscoverFilters.decode(tmdbPrefs.discoverFilters().get())) }
         loadRows()
@@ -142,8 +145,6 @@ class DiscoverModel(
         mutableState.update { it.copy(filters = next, rows = emptyMap()) }
         loadRows()
     }
-
-    private val genreLock = kotlinx.coroutines.sync.Mutex()
 
     /** Called when the genre picker opens: the lists have to be there before anything can be picked. */
     fun loadGenres() {

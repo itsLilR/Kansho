@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.network.NetworkHelper
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -51,7 +52,7 @@ class RememberedListsTest {
     ).build()
 
     private fun body(path: String, page: Int): String = when {
-        path == "/shell" || path.startsWith("/movies") || path.startsWith("/tv") -> "<html><div id=app></div></html>"
+        path == "/" || path == "/shell" || path.startsWith("/movies") || path.startsWith("/tv") -> "<html><div id=app></div></html>"
         else -> cards("show-$version-$page", "tv") + """<a rel="next" href="$base/list?page=${page + 1}">Next</a>"""
     }
 
@@ -66,8 +67,6 @@ class RememberedListsTest {
         listingUrl = home,
         listing = ListingSelectors("div.card"),
         kindsVersion = 99,
-        tvUrl = "$base/tv",
-        movieUrl = "$base/movies",
     )
 
     private fun source(config: SiteConfig = config(), renderer: PageRenderer? = null) =
@@ -145,6 +144,44 @@ class RememberedListsTest {
     }
 
     @Test
+    fun `a site with full lists opens with them instead of the page that was added`() = runBlocking {
+        val catalog = mockk<ListFallback> {
+            every { available } returns true
+            coEvery { catalog(any(), any(), any(), any()) } answers {
+                val kind = firstArg<ShowKind>()
+                CatalogPage(listOf(CatalogTitle(7, kind, "Some $kind", null, null)), true)
+            }
+        }
+        val config = config().copy(tvUrl = "$base/tv", movieUrl = "$base/movies", tvAddress = "$base/tv/{id}", movieAddress = "$base/movie/{id}")
+        fun popular(config: SiteConfig) = runBlocking {
+            WebSource(config, client, fallback = catalog).getPopularAnime(1).animes.map { it.url }
+        }
+        popular(config).shouldContainExactly("$base/tv/7", "$base/movie/7")
+        popular(config.copy(listingUrl = "$base/tv/")).shouldContainExactly("$base/tv/7")
+    }
+
+    @Test
+    fun `a site added while a video was playing finds its lists on the front page`() = runBlocking {
+        var known: SiteConfig? = null
+        val renderer = object : PageRenderer {
+            override suspend fun render(url: String, waitFor: String?, links: Int) = when {
+                url == base -> """<a href="$base/tv">TV Shows</a><a href="$base/movies">Movies</a>"""
+                url.endsWith("/tv") -> cards("one", "tv")
+                url.endsWith("/movies") -> cards("two", "movie")
+                else -> "<html><video></video></html>"
+            }
+        }
+        val added = config(home = "$base/shell").copy(kindsVersion = 2, tvUrl = null, movieUrl = null)
+        val source = WebSource(added, client, renderer = renderer, onConfigUpdated = { known = it }, saved = ListCache(dir) { time })
+        source.getPopularAnime(1).animes.take(2).map { it.url }.shouldContainExactly("$base/tv/one-1", "$base/movie/two-1")
+
+        // What was learned is saved, which makes a new source: it still has the lists.
+        requests.clear()
+        source(known!!.copy(kindsVersion = 99)).getPopularAnime(1).animes.first().url shouldBe "$base/tv/one-1"
+        requests.size shouldBe 0
+    }
+
+    @Test
     fun `shows and movies of a JavaScript site are read side by side`() = runBlocking {
         // Each page is only done once the other one was asked for too.
         val asked = mapOf("$base/tv" to CompletableDeferred<Unit>(), "$base/movies" to CompletableDeferred())
@@ -155,7 +192,7 @@ class RememberedListsTest {
                 return if (url.endsWith("/tv")) cards("one", "tv") else cards("two", "movie")
             }
         }
-        val page = withTimeout(5_000) { source(config(home = "$base/"), renderer).getPopularAnime(1) }
+        val page = withTimeout(5_000) { source(config(home = "$base/").copy(tvUrl = "$base/tv", movieUrl = "$base/movies"), renderer).getPopularAnime(1) }
         page.animes.take(2).map { it.url }.shouldContainExactly("$base/tv/one-1", "$base/movie/two-1")
     }
 }

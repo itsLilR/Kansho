@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -28,6 +31,7 @@ import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.ByteArrayInputStream
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
@@ -57,6 +61,10 @@ object WebViewRenderer : PageRenderer {
     private const val FILL_MS = 15_000L
     private const val LATE_MS = 5_000L
     private const val SETTLE_MS = 800L
+
+    private const val STATE =
+        "document.readyState + ', ' + document.querySelectorAll('a[href]').length + ' links, ' + " +
+            "(document.body ? document.body.innerText.length : 0) + ' characters, ' + innerWidth + 'x' + innerHeight"
 
     private val adHosts by lazy {
         runCatching {
@@ -125,6 +133,17 @@ object WebViewRenderer : PageRenderer {
               return ok ? document.documentElement.outerHTML : null;
             })()
         """.trimIndent()
+        // What went wrong inside the page, for the log.
+        val problems = Collections.synchronizedList(mutableListOf<String>())
+        fun note(problem: String) {
+            if (problems.size < 8) problems += problem.take(160)
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) note(message.message())
+                return true
+            }
+        }
         val began = SystemClock.uptimeMillis()
         var loadedAt = 0L
         fun poll() {
@@ -138,6 +157,9 @@ object WebViewRenderer : PageRenderer {
                     html != null -> finish(html)
                     since >= FILL_MS -> {
                         wantsAds.add(host)
+                        view.evaluateJavascript(STATE) { state ->
+                            logcat(LogPriority.WARN) { "Page stayed empty: $state, problems: $problems" }
+                        }
                         view.evaluateJavascript("document.documentElement.outerHTML") { finish(decode(it)) }
                     }
                     else -> handler.postDelayed({ poll() }, POLL_MS)
@@ -152,6 +174,12 @@ object WebViewRenderer : PageRenderer {
             override fun onPageFinished(v: WebView, u: String) {
                 if (loadedAt == 0L) loadedAt = SystemClock.uptimeMillis()
             }
+
+            override fun onReceivedError(v: WebView, request: WebResourceRequest, error: WebResourceError) =
+                note("${error.description} ${request.url.path}")
+
+            override fun onReceivedHttpError(v: WebView, request: WebResourceRequest, response: WebResourceResponse) =
+                note("HTTP ${response.statusCode} ${request.url.path}")
 
             // Called off the main thread.
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {

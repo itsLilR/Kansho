@@ -127,8 +127,20 @@ class WebSource(
         raw to if (early != null) early.await() else renderer?.let { render(it) }
     }
 
-    /** What makes a saved list of this site still fit: how it is read, and where its posters come from. */
-    private val savedId by lazy { "$LISTS_VERSION|" + Json.encodeToString(SiteConfig.serializer(), config) }
+    /** What makes a saved list of this site still fit: how it is read. Not what was found out about the site since. */
+    private val savedId by lazy {
+        val read = config.copy(
+            report = DetectionReport(),
+            searchTemplate = null,
+            kindsChecked = false,
+            kindsVersion = 0,
+            tvUrl = null,
+            movieUrl = null,
+            tvAddress = null,
+            movieAddress = null,
+        )
+        "$LISTS_VERSION|" + Json.encodeToString(SiteConfig.serializer(), read)
+    }
 
     private val refreshing = ConcurrentHashMap.newKeySet<String>()
 
@@ -214,8 +226,11 @@ class WebSource(
     }
 
     private suspend fun findLists(): Lists {
-        val home = loadRendered(config.listingUrl, config.taught?.show)
-        val nav = SectionFinder.findKinds(home, baseUrl)
+        var nav = SectionFinder.findKinds(loadRendered(config.listingUrl, config.taught?.show), baseUrl)
+        // Added from a page without a menu, such as a playing video: the site's front page has one.
+        if (nav.tv == null && nav.movie == null && config.listingUrl.trimEnd('/') != baseUrl.trimEnd('/')) {
+            suspendCatching { SectionFinder.findKinds(loadRendered(baseUrl, null), baseUrl) }.onSuccess { nav = it }
+        }
         val catalogue = fallback?.takeIf { it.available }
         suspend fun look(url: String?, kind: ShowKind): Pair<String?, String?> {
             if (url == null) return null to null
@@ -267,11 +282,11 @@ class WebSource(
             if (found != null) return AnimesPage(found.titles.map { it.toAnime(address) }, found.hasNext)
         }
         val first = l.url(kind) ?: return null
-        return remembered("kindlist:$kind", page, givenKey = "$first#$page") { siteKindPage(first, kind, page) }
+        return remembered("kindlist:$first", page, givenKey = "$first#$page") { siteKindPage(first, kind, page) }
     }
 
     private suspend fun siteKindPage(first: String, kind: ShowKind, page: Int): AnimesPage {
-        val key = "kindlist:$kind"
+        val key = "kindlist:$first"
         val url = if (page <= 1) first else nextPages["$key#$page"] ?: first
         val list = kindCards(url, kind, if (url == first) page else 1)
         val next = PageAnalyzer.nextPageUrl(list.doc) ?: ListPaging.nextUrl(list.doc, url, page)
@@ -397,11 +412,22 @@ class WebSource(
     }
 
     // KANSHO -->
-    /** The user added the site itself rather than one of its lists. */
-    private val addedHome = config.listingUrl.substringAfter("://").matches(Regex("[^/]+/?|[^/]+/(home|index[^/]*)/?"))
+    /**
+     * What the site opens with: its shows and movies when it has lists of them, as the added page can be a page of
+     * categories just as well. A site added by its TV or movie list opens with that one.
+     */
+    private suspend fun openingPage(page: Int): AnimesPage? {
+        val l = lists()
+        val added = config.listingUrl.trimEnd('/')
+        return when (added) {
+            l.tv?.trimEnd('/') -> kindPage(ShowKind.Tv, page)
+            l.movie?.trimEnd('/') -> kindPage(ShowKind.Movie, page)
+            else -> mixedPage(page)
+        }?.takeIf { it.animes.isNotEmpty() || page > 1 }
+    }
 
     override suspend fun getPopularAnime(page: Int): AnimesPage =
-        (if (addedHome) suspendCatching { mixedPage(page) }.getOrNull() else null)
+        suspendCatching { openingPage(page) }.getOrNull()
             ?: listingPage("popular", page, config.popularUrl ?: config.listingUrl)
     // <-- KANSHO
 
@@ -473,7 +499,7 @@ class WebSource(
         val choices = buildList {
             add(BrowseChoice.DEFAULT)
             if (config.trendingUrl != null || fallback?.available == true) add(BrowseChoice.TRENDING)
-            if (addedHome && lists?.tv != null && lists?.movie != null) {
+            if (lists?.tv != null && lists?.movie != null) {
                 if (config.popularUrl != null) add(BrowseChoice.SITE_POPULAR)
                 add(BrowseChoice.HOME)
             }
@@ -650,7 +676,7 @@ class WebSource(
 
         // KANSHO -->
         /** Raise when the list finder gets better, so saved sites are looked at again. */
-        private const val KINDS_VERSION = 2
+        private const val KINDS_VERSION = 3
         private const val LINKS_PER_PAGE = 50
 
         /** Raise when lists are read differently, so saved ones are loaded again. */
