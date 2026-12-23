@@ -17,6 +17,9 @@ object Constants {
     const val SHORTCUT_HISTORY = "eu.kanade.tachiyomi.SHOW_RECENTLY_WATCH"
     const val SHORTCUT_SOURCES = "eu.kanade.tachiyomi.SHOW_CATALOGUES"
     const val SHORTCUT_EXTENSIONS = "eu.kanade.tachiyomi.EXTENSIONS"
+    // KANSHO -->
+    const val SHORTCUT_BROWSER = "dev.lilrajoo.kansho.SHOW_BROWSER"
+    // <-- KANSHO
     const val SHORTCUT_DOWNLOADS = "eu.kanade.tachiyomi.SHOW_DOWNLOADS"
 
     // KMK -->

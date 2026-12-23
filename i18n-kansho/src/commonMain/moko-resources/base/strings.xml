@@ -147,6 +147,7 @@
     <string name="browser_this_site_is_showing_a_cloudflare_check">This site is showing a Cloudflare check. Complete it in the page below; Kanshō will reuse the result.</string>
     <string name="browser_finding_video">Finding the video…</string>
     <string name="player_page_subtitle">Subtitle %1$d</string>
+    <string name="player_opened_in_browser">This site plays the video on its own page. Press play there.</string>
     <string name="player_resume_from">Resume from %1$s</string>
     <string name="browser_other_player">Other player</string>
     <string name="browser_clear">Clear</string>

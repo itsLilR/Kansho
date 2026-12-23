@@ -616,6 +616,12 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
             Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
+            // KANSHO -->
+            Constants.SHORTCUT_BROWSER -> {
+                navigator.popUntilRoot()
+                HomeScreen.Tab.Browser
+            }
+            // <-- KANSHO
             Constants.SHORTCUT_DOWNLOADS -> {
                 navigator.popUntilRoot()
                 HomeScreen.Tab.More(toDownloads = true)

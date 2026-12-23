@@ -2646,6 +2646,13 @@ class PlayerViewModel @JvmOverloads constructor(
                 this@PlayerViewModel.episodeId = currentEpisode.id!!
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { e.message ?: "Error getting links" }
+                // KANSHO -->
+                if (e is dev.lilrajoo.kansho.websource.BrowserOnlyVideoException) {
+                    // Without this the previous episode's video would start again under the new name.
+                    currentHosterList = null
+                    eventChannel.send(Event.SetVideoLoadError(e))
+                }
+                // <-- KANSHO
             }
 
             EpisodeLoadResult(

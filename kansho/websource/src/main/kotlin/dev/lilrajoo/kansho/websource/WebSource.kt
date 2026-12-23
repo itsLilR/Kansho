@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.Hoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -853,22 +854,27 @@ class WebSource(
 
     override suspend fun getSeasonList(anime: SAnime): List<SAnime> = emptyList()
 
+    // KANSHO -->
+    // The player asks for servers first. The default would request the episode behind the site's address once more.
+    override suspend fun getHosterList(episode: SEpisode): List<Hoster> = getVideoList(episode).toHosterList()
+    // <-- KANSHO
+
     override suspend fun getVideoList(episode: SEpisode): List<Video> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         // KANSHO
-        val url = episode.url
+        val url = whole(episode.url)
         client.newCall(requestFor(url)).execute().use { resp ->
             val body = resp.body.string()
             if (PageAnalyzer.looksBlocked(resp.code, body)) {
-                throw WebSourceException("${config.name} shows a bot check. Open it in the browser and pass it yourself.")
+                throw BrowserOnlyVideoException("${config.name} shows a bot check. Open it in the browser and pass it yourself.", url)
             }
             if (PageAnalyzer.looksDrmProtected(body)) {
-                throw WebSourceException("This video is DRM-protected. Kanshō can't play it; use the site's own player in the browser.")
+                throw BrowserOnlyVideoException("This video is DRM-protected. Kanshō can't play it; use the site's own player in the browser.", url)
             }
             val doc = Jsoup.parse(body, resp.request.url.toString())
             val playHeaders = Headers.Builder().addAll(headers).add("Referer", url).build()
             val direct = PageAnalyzer.detectVideos(doc, body, config.taught?.video).filter { it.kind != VideoKind.EMBED }
             if (direct.isEmpty()) {
-                throw WebSourceException("No directly playable video found on this page. Open it in the browser to watch it there.")
+                throw BrowserOnlyVideoException("No directly playable video found on this page. Open it in the browser to watch it there.", url)
             }
             direct.mapIndexed { i, v ->
                 Video(
@@ -929,7 +935,10 @@ class WebSource(
     }
 }
 
-class WebSourceException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class WebSourceException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The episode can only be watched on its own page, [url]. */
+class BrowserOnlyVideoException(message: String, val url: String) : WebSourceException(message)
 // <-- KANSHO
 
 // KANSHO -->
