@@ -32,6 +32,7 @@ import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.LocalSubtitles
 import dev.lilrajoo.kansho.player.OnlineSubtitle
 import dev.lilrajoo.kansho.player.OnlineSubtitles
 import dev.lilrajoo.kansho.player.PlayerMemory
@@ -779,6 +780,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val path = (if (isContentUri) uri.openContentFd(context.applicationContext) else url)
             ?: return
         val name = if (isContentUri) uri.getFileName(context.applicationContext) else null
+        addedFiles[path] = uri // KANSHO
         if (name == null) {
             mpv.command("sub-add", path, "cached")
         } else {
@@ -859,8 +861,9 @@ class PlayerViewModel @JvmOverloads constructor(
             try {
                 isLoadingEpisode.first { !it }
                 delay(2000) // the video goes first
-                // A title that isn't exactly the one found would bring up the wrong show.
-                val found = onlineSubtitles.find(subtitleQuery())?.takeIf { it.exact }?.subtitles.orEmpty()
+                // A title that isn't the very show (and season) looked for would bring up the wrong one.
+                val result = onlineSubtitles.find(subtitleQuery().copy(alternatives = alternativeTitles()), lenient = true)?.takeIf { it.exact }
+                val found = result?.subtitles.orEmpty()
                 val language = wanted.firstOrNull { want -> found.any { OnlineSubtitle.isLanguage(it.lang, want) } } ?: return@launchIO
                 val files = coroutineScope {
                     found.filter { OnlineSubtitle.isLanguage(it.lang, language) }.take(5).map { s ->
@@ -872,7 +875,10 @@ class PlayerViewModel @JvmOverloads constructor(
                 coroutineScope {
                     val fitting = async { matcher?.best(files.map { it.second }, pos?.toDouble() ?: 0.0) }
                     // Slow sound must not keep the subtitles away: they are corrected afterwards then.
-                    val best = kotlinx.coroutines.withTimeoutOrNull(20_000L) { fitting.await() }
+                    // Subtitles that are only probably the right ones are used only when the sound confirms them.
+                    val unconfirmed = result?.unconfirmed == true
+                    val best = if (unconfirmed) fitting.await() else kotlinx.coroutines.withTimeoutOrNull(20_000L) { fitting.await() }
+                    if (unconfirmed && best == null) return@coroutineScope
                     // The user may have picked something, or moved on, in the meantime.
                     if (playingKey() != key || subtitlesFor == key || mpv.getPropertyInt("sid") != null) {
                         fitting.cancel()
@@ -905,6 +911,13 @@ class PlayerViewModel @JvmOverloads constructor(
                 logcat(LogPriority.WARN, e) { "No subtitles could be found online" }
             }
         }
+    }
+
+    /** Other names of the show the app already has, from its trackers and its own entry. Only read, nothing is fetched. */
+    private suspend fun alternativeTitles(): List<String> {
+        val anime = currentAnime.value ?: return emptyList()
+        val tracked = runCatching { getTracks.await(anime.id).map { it.title } }.getOrDefault(emptyList())
+        return (listOf(anime.title) + tracked).filter { it.isNotBlank() }.distinct().take(4)
     }
 
     /** Null when the sound can't be read cheaply enough. */
@@ -962,6 +975,74 @@ class PlayerViewModel @JvmOverloads constructor(
                 logcat(LogPriority.WARN, e) { "Subtitle timing could not be checked" }
             }
         }
+    }
+
+    /** Subtitle files the user added, by the address given to the player, to read them again. */
+    private val addedFiles = java.util.concurrent.ConcurrentHashMap<String, Uri>()
+
+    /** Only a subtitle that is a file of its own can be matched; those inside the video can't be read apart from it. */
+    fun canMatchTiming(track: VideoTrack): Boolean = when (track) {
+        is VideoTrack.External -> track.mainSelection != -1
+        is VideoTrack.Internal -> track.data.mainSelection != null && LocalSubtitles.readable(track.data.external, track.data.externalFilename, addedFiles.keys)
+    }
+
+    /** Lines the chosen subtitle up with the sound of the video, when the user asks for it. Leaves it alone when that isn't clear. */
+    fun matchTiming(track: VideoTrack) {
+        if (!canMatchTiming(track)) return
+        val key = playingKey()
+        subtitleJob?.cancel()
+        subtitleJobFor = key
+        subtitleJob = viewModelScope.launchIO {
+            try {
+                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_checking))
+                val file = when (track) {
+                    is VideoTrack.External -> onlineSubtitles.download(track.data.url, _standalone.value?.subtitleHeaders?.get(track.data.url).orEmpty())
+                    is VideoTrack.Internal -> localCopy(track.data.externalFilename.orEmpty())
+                }
+                val matcher = subtitleMatcher()
+                if (matcher == null) {
+                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_no_sound))
+                    return@launchIO
+                }
+                val fit = matcher.best(listOf(file), pos?.toDouble() ?: 0.0)?.second
+                if (playingKey() != key) return@launchIO
+                if (fit == null) {
+                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_unclear))
+                    return@launchIO
+                }
+                val fits = if (LocalSubtitles.changes(fit)) listOf(fit) + matcher.rest(file, fit).drop(1) else emptyList()
+                if (fits.isEmpty() || fits.none { LocalSubtitles.changes(it) }) {
+                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_ok))
+                    return@launchIO
+                }
+                val corrected = SubtitleMatcher.corrected(file, fits)
+                when (track) {
+                    is VideoTrack.External -> showTimed(track.data.url, corrected)
+                    is VideoTrack.Internal -> {
+                        val wasMain = track.data.mainSelection != null
+                        mpv.command("sub-remove", track.data.id.toString())
+                        if (wasMain) mpv.command("sub-add", corrected.absolutePath, "select", track.data.title ?: corrected.name)
+                    }
+                }
+                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timed))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Subtitle timing could not be matched" }
+                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_unclear))
+            }
+        }
+    }
+
+    /** A copy in the cache of a subtitle file the user added, so the original is never written to. */
+    private suspend fun localCopy(address: String): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val dir = File(context.cacheDir, "subtitles").apply { mkdirs() }
+        val source = addedFiles[address]
+        val extension = File(address).extension.takeIf { it.length in 2..4 } ?: "srt"
+        val target = File(dir, "local-${eu.kanade.tachiyomi.util.lang.Hash.md5(address)}.$extension")
+        val input = if (source != null) context.contentResolver.openInputStream(source) else File(address).inputStream()
+        (input ?: throw java.io.IOException("Subtitle can't be read")).use { i -> target.outputStream().use { i.copyTo(it) } }
+        target
     }
 
     /** Loads a subtitle found online and shows it instead of the current one. */

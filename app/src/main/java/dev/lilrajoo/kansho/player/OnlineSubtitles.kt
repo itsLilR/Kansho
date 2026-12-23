@@ -21,7 +21,14 @@ import java.util.Locale
 
 // KANSHO -->
 /** What to look for. No [episode] means a movie. */
-data class SubtitleQuery(val title: String, val year: Int? = null, val season: Int? = null, val episode: Int? = null) {
+data class SubtitleQuery(
+    val title: String,
+    val year: Int? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    /** Other names of the same show the app already knows (tracker titles and the like), only tried when [title] finds nothing. */
+    val alternatives: List<String> = emptyList(),
+) {
     companion object {
         private val IN_TEXT = listOf(
             Regex("""(?i)\bs(\d{1,2})\s*[:.\-·]?\s*e(?:p\.?)?\s*(\d{1,4})\b"""),
@@ -101,7 +108,13 @@ data class OnlineSubtitle(val url: String, val lang: String, val name: String) {
 }
 
 /** What was found, for which title, so a wrong guess is visible. [exact] when that title is the very one looked for. */
-data class SubtitleResults(val matched: String, val subtitles: List<OnlineSubtitle>, val exact: Boolean = false)
+data class SubtitleResults(
+    val matched: String,
+    val subtitles: List<OnlineSubtitle>,
+    val exact: Boolean = false,
+    /** True when the show or its episode numbering is only probably right, so the sound must confirm it before use. */
+    val unconfirmed: Boolean = false,
+)
 
 /**
  * Finds subtitles in the free OpenSubtitles catalogue through the public Stremio add-on, which needs no account or key.
@@ -122,39 +135,62 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
     @Serializable
     internal data class Sub(val url: String, val lang: String = "", val subtitleFileName: String? = null, val movieReleaseName: String? = null)
 
-    /** Null when no show or movie has that title. */
-    suspend fun find(q: SubtitleQuery): SubtitleResults? {
+    /**
+     * Null when no show or movie has that title. With [lenient] false only the title, season and episode asked for are used;
+     * otherwise other names of the show and a season-less numbering are tried too, and the result says it is [SubtitleResults.unconfirmed].
+     */
+    suspend fun find(q: SubtitleQuery, lenient: Boolean = false): SubtitleResults? {
         val type = if (q.episode == null) "movie" else "series"
         // Page titles often end in the name of the site.
-        val names = listOf(q.title, q.title.split(SEPARATOR).first().trim()).filter { it.isNotEmpty() }.distinct()
+        val names = listOf(q.title, q.title.split(SEPARATOR).first().trim())
+            .plus(if (lenient) q.alternatives else emptyList())
+            .filter { it.isNotBlank() }.distinctBy { TitleMatch.parse(it).key }
         var meta: Meta? = null
         var exact = false
+        var doubtful = false
         for (name in names) {
-            val search = "$TITLES/catalog/$type/top".toHttpUrl().newBuilder().addPathSegment("search=$name.json").build()
-            val found = pick(json.decodeFromString<Metas>(get(search.toString())).metas, q.copy(title = name)) ?: continue
-            exact = norm(found.name) == norm(name) && norm(name).isNotEmpty()
+            val term = TitleMatch.parse(name).display.ifBlank { name }
+            val search = "$TITLES/catalog/$type/top".toHttpUrl().newBuilder().addPathSegment("search=$term.json").build()
+            val metas = json.decodeFromString<Metas>(get(search.toString())).metas
+            val sure = exactMatch(metas, q, name)
+            val found = sure ?: pick(metas, q.copy(title = name)) ?: continue
+            exact = sure != null
             if (exact || meta == null) meta = found
-            if (exact) break
+            if (exact) {
+                doubtful = TitleMatch.parse(name).part != null
+                break
+            }
         }
         if (meta == null) return null
-        val id = if (q.episode == null) meta.id else "${meta.id}:${q.season ?: 1}:${q.episode}"
-        val found = parse(get("$SUBTITLES/subtitles/$type/$id.json"))
-        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found, exact)
+        // A show with its own entry for a later season starts again at season 1.
+        val season = if (TitleMatch.parse(meta.name).season != null) 1 else q.season ?: 1
+        fun id(season: Int, episode: Int) = "${meta.id}:$season:$episode"
+        val path = if (q.episode == null) meta.id else id(season, q.episode)
+        var found = parse(get("$SUBTITLES/subtitles/$type/$path.json"))
+        var unconfirmed = doubtful
+        // Sites often count episodes through all the seasons; the sound has to confirm that reading.
+        if (lenient && exact && found.isEmpty() && q.episode != null && season > 1) {
+            found = parse(get("$SUBTITLES/subtitles/$type/${id(1, q.episode)}.json"))
+            unconfirmed = true
+        }
+        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found, exact, unconfirmed)
     }
 
     internal fun parse(body: String): List<OnlineSubtitle> = json.decodeFromString<Subs>(body).subtitles
         .map { OnlineSubtitle(it.url, it.lang, it.subtitleFileName ?: it.movieReleaseName.orEmpty()) }
         .distinctBy { it.url }
 
-    internal fun pick(metas: List<Meta>, q: SubtitleQuery): Meta? {
-        val usable = metas.filter { it.id.startsWith("tt") }
-        val exact = usable.filter { norm(it.name) == norm(q.title) }
+    internal fun pick(metas: List<Meta>, q: SubtitleQuery): Meta? =
+        exactMatch(metas, q, q.title) ?: metas.firstOrNull { it.id.startsWith("tt") }
+
+    /** The entry that is the very show or movie named [name] (of the season looked for), preferring the year asked for. */
+    internal fun exactMatch(metas: List<Meta>, q: SubtitleQuery, name: String): Meta? {
+        // An entry made for that very season is the more specific one.
+        val exact = metas.filter { it.id.startsWith("tt") && TitleMatch.same(name, it.name, if (q.episode == null) null else q.season ?: 1) }
+            .sortedByDescending { TitleMatch.parse(it.name).season != null }
         return exact.firstOrNull { q.year != null && it.releaseInfo.orEmpty().startsWith(q.year.toString()) }
             ?: exact.firstOrNull()
-            ?: usable.firstOrNull()
     }
-
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "")
 
     /**
      * Saves a subtitle to a file the player can open. Done here rather than by the player, which would send the video's

@@ -57,6 +57,8 @@ fun SubtitlesSheet(
     onSelect: (VideoTrack) -> Unit,
     onAddSubtitle: () -> Unit,
     onFindSubtitles: () -> Unit, // KANSHO
+    matchable: (VideoTrack) -> Boolean = { false }, // KANSHO
+    onMatchTiming: (VideoTrack) -> Unit = {}, // KANSHO
     onOpenSubtitleSettings: () -> Unit,
     onOpenSubtitleDelay: () -> Unit,
     onDismissRequest: () -> Unit,
@@ -98,6 +100,13 @@ fun SubtitlesSheet(
                 title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.subtitles_online),
                 onClick = onFindSubtitles,
             )
+            // The main subtitle, when it is a file of its own, can be lined up with the sound on request.
+            tracks.firstOrNull { it.selection == 0 && matchable(it) }?.let { chosen ->
+                AddTrackRow(
+                    title = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.subtitles_match_timing),
+                    onClick = { onMatchTiming(chosen) },
+                )
+            }
             // <-- KANSHO
         },
         track = { track ->
