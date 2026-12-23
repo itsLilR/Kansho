@@ -9,7 +9,7 @@ data class CatalogTitle(val id: Long, val kind: ShowKind, val title: String, val
 
 data class CatalogPage(val titles: List<CatalogTitle>, val hasNext: Boolean)
 
-data class CatalogEpisode(val season: Int, val number: Int, val name: String?)
+data class CatalogEpisode(val season: Int, val number: Int, val name: String?, val seasonId: Long? = null, val id: Long? = null)
 
 enum class CatalogSort(val label: String) { Popular("Popular"), TopRated("Top rated"), Newest("Newest") }
 
@@ -38,7 +38,7 @@ object CatalogGenres {
 object TitleAddress {
     /** Selects links to the title's own episodes or player: "/watch/tv/456/1/1" on "/series/456-some-show". */
     fun ownLinks(url: String): String? =
-        parts(url)?.id?.let { id -> """a[href*="/$id/"], a[href$="/$id"]""" }
+        parts(url)?.id?.let { id -> """a[href*="/$id/"], a[href*="/$id?"], a[href$="/$id"]""" }
             // Behind a '#' the front page is there first, with links enough to be taken for the title's page.
             ?: PageAddress.ownName(url)?.takeIf { PageAddress.isRoute(url) }?.let { name ->
                 listOf("watch", "play", "episode").joinToString { """a[href*="$name"][href*="$it"]""" }
@@ -107,7 +107,10 @@ object KindPage {
     }
 
     /** Search results: shows and movies together, often few, and next to people or lists that match too. */
-    fun results(doc: Document, saved: ListingSelectors?): List<Card> {
+    fun results(page: Document, saved: ListingSelectors?): List<Card> {
+        // Banners and menus around the page's main part show the same titles whatever was searched for.
+        val main = page.select("main, [role=main]").takeIf { it.isNotEmpty() && PageAddress.isRoute(page.location()) }
+        val doc = if (main == null) page else page.clone().also { it.body().html(main.outerHtml()) }
         val titles = PageAnalyzer.parseListing(doc, ListingSelectors("a[href]:has(img)")).filter { ShowKind.of(it.url) != null || neutral.containsMatchIn(PageAddress.path(it.url).orEmpty()) }
         // "/list/abc-best-movie" is someone's list and "/watch/movie/1" a banner, unless that's all there is.
         if (titles.isNotEmpty()) return titles.filterNot { notTitle.containsMatchIn(it.url) }.ifEmpty { titles }

@@ -20,9 +20,9 @@ data class TmdbHit(
     val originalLanguage: String? = null,
 )
 
-data class TmdbEpisode(val number: Int, val name: String?, val airDate: String?)
+data class TmdbEpisode(val number: Int, val name: String?, val airDate: String?, val id: Long? = null)
 
-data class TmdbSeason(val number: Int, val name: String?, val airDate: String?, val episodes: List<TmdbEpisode>)
+data class TmdbSeason(val number: Int, val name: String?, val airDate: String?, val episodes: List<TmdbEpisode>, val id: Long? = null)
 
 data class TmdbCast(val name: String, val character: String?)
 
@@ -85,6 +85,7 @@ internal data class Credits(val cast: List<CastItem> = emptyList())
 
 @Serializable
 internal data class SeasonItem(
+    val id: Long? = null,
     @SerialName("season_number") val seasonNumber: Int,
     val name: String? = null,
     @SerialName("air_date") val airDate: String? = null,
@@ -93,6 +94,7 @@ internal data class SeasonItem(
 
 @Serializable
 internal data class EpisodeItem(
+    val id: Long? = null,
     @SerialName("episode_number") val episodeNumber: Int,
     val name: String? = null,
     @SerialName("air_date") val airDate: String? = null,

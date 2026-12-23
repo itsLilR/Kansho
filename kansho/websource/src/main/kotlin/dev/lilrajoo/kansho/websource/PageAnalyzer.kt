@@ -329,15 +329,24 @@ object PageAnalyzer {
     private val idSeasonEpisode = Regex("""/(\d+)/(\d{1,2})/(\d{1,4})/?(?:[?#].*)?$""")
 
     /** Where the site plays an episode, with {season} and {episode} left open, read from an episode link of title [id]. */
-    fun episodeAddress(doc: Document, id: Long): String? = doc.select("a[href]").firstNotNullOfOrNull { a ->
-        val url = a.absUrl("href")
-        idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
-            ?.let { url.substring(0, it.range.first) + "/$id/{season}/{episode}" }
-    }
+    fun episodeAddress(doc: Document, id: Long): String? =
+        doc.select("a[href]").firstNotNullOfOrNull { episodeTemplate(it.absUrl("href"), id) }
 
     /** The same, read from where an episode's button led: {id} is left open too, as every title follows it. */
-    fun episodeTemplate(url: String, id: Long): String? = idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
-        ?.let { url.substring(0, it.range.first) + "/{id}/{season}/{episode}" }
+    fun episodeTemplate(url: String, id: Long): String? {
+        idSeasonEpisode.find(url)?.takeIf { it.groupValues[1] == id.toString() }
+            ?.let { return url.substring(0, it.range.first) + "/{id}/{season}/{episode}" }
+        // ".../5920?season=1&episode=3"
+        val query = queryEpisode.find(url) ?: return null
+        val page = url.substring(0, query.range.first).takeIf { it.endsWith("/$id") } ?: return null
+        return page.removeSuffix("$id") + "{id}" + query.groupValues[1] + "{season}" + query.groupValues[3] + "{episode}"
+    }
+
+    /** The same for sites that put TMDB's own numbers of the season and the episode behind the title: ".../5920/3624/63056". */
+    fun episodeTemplate(url: String, title: String, episodes: List<CatalogEpisode>): String? {
+        val (season, episode) = Regex("""^/(\d+)/(\d+)/?$""").find(url.removePrefix(title.trimEnd('/')).substringBefore('?'))?.destructured ?: return null
+        return "{url}/{seasonId}/{episodeId}".takeIf { episodes.any { it.seasonId?.toString() == season && it.id?.toString() == episode } }
+    }
 
     /** Where a title's own page plays an episode, with {season} and {episode} left open, and the ones it links to. */
     class OwnEpisodes(val address: String, val linked: Set<Pair<Int, Int>>)
@@ -406,6 +415,23 @@ object PageAnalyzer {
     }
 
     /** Anchors that look like episode links, with their season where the page shows one, newest first. */
+    private val episodeFact = Regex(
+        """(?i)\d+\s*(h|hr|m|min|mins|minutes)\b.{0,8}|\d{1,2}:\d{2}(:\d{2})?|\d\.\d|\d{1,3}%|\d{1,2}\s+\p{L}{3,9}\.?,?\s+\d{4}|\p{L}{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2}""",
+    )
+    private val onlyNumber = Regex("""(?i)(?:episode|ep\.?|e|#)?\s*\d{1,4}\s*[.:]?""")
+
+    /** An episode card's texts, without its length and date and not run together: "Episode 6" and "30m" read "Episode 630m". */
+    internal fun apart(a: Element): String {
+        val texts = a.nodeStream(org.jsoup.nodes.TextNode::class.java).map { it.text().trim() }.filter { it.isNotEmpty() }.toList()
+        if (texts.size < 3) return a.text().trim()
+        val said = texts.filterNot { episodeFact.matches(it) }
+        val first = said.indexOfFirst { onlyNumber.matches(it) }
+        if (first < 0) return said.joinToString(" ").ifEmpty { a.text().trim() }
+        val name = said.drop(first + 1).firstOrNull { t -> t.count(Char::isLetter) > 1 }
+        val number = "Episode " + said[first].filter(Char::isDigit).toInt()
+        return if (name == null || name.equals(number, true)) number else "$number · $name"
+    }
+
     fun detectEpisodes(doc: Document, selector: String? = null): List<EpisodeLink> {
         val panels = tabPanelSeasons(doc)
         val taughtAnchors: Set<Element>? = selector?.let { sel ->
@@ -425,7 +451,7 @@ object PageAnalyzer {
             } else if (insideChrome(el)) {
                 continue
             }
-            val text = el.text().trim()
+            val text = PageAnalyzer.apart(el)
             val href = el.attr("href")
             // KANSHO -->
             val byId = idSeasonEpisode.find(href)?.takeIf { m ->

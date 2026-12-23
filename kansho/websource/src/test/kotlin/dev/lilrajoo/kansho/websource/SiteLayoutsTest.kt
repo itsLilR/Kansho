@@ -306,6 +306,75 @@ class SiteLayoutsTest {
     }
 
     @Test
+    fun `titles in a banner on every page aren't search results`(): Unit = runBlocking {
+        val banner = """<div><a href="#/movie/title-1-x"><img src="/1.jpg" alt="Title 1"></a><a href="#/tv/late-x"><img src="/2.jpg" alt="Late"></a></div>"""
+        fun page(vararg names: String) = banner + names.joinToString("", "<main><a href='#/home'>Home</a>", "</main>") {
+            """<a href="#/movie/${it.lowercase().replace(' ', '-')}-x"><img src="/$it.jpg" alt="$it"></a>"""
+        }
+        val site = Site(
+            mapOf(
+                "$base/#/movies" to page("Title 1", "Heat", "Alien", "Jaws", "Rocky"),
+                "$base/#/search?q=Title+1" to page("Title 1"),
+                "$base/#/search?q=zqxjkvw" to page(),
+                "$base/#/search?q=jaws" to page("Jaws"),
+            ),
+        )
+        val config = SiteConfig(id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99, tvUrl = "$base/#/series", movieUrl = "$base/#/movies")
+        WebSource(config, client, renderer = site).getSearchAnime(1, "jaws", AnimeFilterList()).animes.map { it.title }.shouldContainExactly("Jaws")
+    }
+
+    private val byId = object : ListFallback {
+        override val available = true
+        override suspend fun titles(kind: FallbackKind, page: Int) = emptyList<String>()
+        override suspend fun episodes(id: Long) = (1..2).flatMap { s -> (1..3).map { CatalogEpisode(s, it, null, id * 10 + s, id * 100 + s * 10 + it) } }
+    }
+
+    private suspend fun episodes(source: WebSource, address: String) = source.getEpisodeList(
+        SAnime.create().apply {
+            url = address
+            title = "Some Show"
+        },
+    ).map { it.url }
+
+    private fun tmdbConfig(prefix: String) = SiteConfig(
+        id = 1, name = "Shows", baseUrl = base, listingUrl = base, kindsVersion = 99,
+        tvUrl = "$base/tv", movieUrl = "$base/movies", tvAddress = "$base$prefix{id}", movieAddress = "$base/movie/{id}",
+    )
+
+    @Test
+    fun `the first show teaches where the others play`(): Unit = runBlocking {
+        val site = Site(mapOf("$base/tv/1399" to "<a href='/watch/tv/1399?season=1&episode=1'>Pilot</a>"))
+        val source = WebSource(tmdbConfig("/tv/"), client, byId, site)
+        episodes(source, "$base/tv/1399").let {
+            it.size shouldBe 6
+            it.first() shouldBe "$base/watch/tv/1399?season=2&episode=3"
+        }
+        // Not one of the pages the site has here: it isn't opened.
+        episodes(source, "$base/tv/77").first() shouldBe "$base/watch/tv/77?season=2&episode=3"
+    }
+
+    @Test
+    fun `episode addresses made of TMDB's own numbers`(): Unit = runBlocking {
+        val site = object : PageRenderer {
+            override suspend fun render(url: String, waitFor: String?, links: Int): String? = "<html><body><a href='/'>Home</a></body></html>"
+            override suspend fun follow(url: String, label: String) = "$url/13991/139911"
+        }
+        val source = WebSource(tmdbConfig("/media/tmdb-tv-"), client, byId, site)
+        episodes(source, "$base/media/tmdb-tv-1399-some-show").first() shouldBe "$base/media/tmdb-tv-1399-some-show/13992/139923"
+        episodes(source, "$base/media/tmdb-tv-77").first() shouldBe "$base/media/tmdb-tv-77/772/7723"
+        PageAnalyzer.episodeTemplate("$base/media/tmdb-tv-1399/5/6", "$base/media/tmdb-tv-1399", byId.episodes(1399)) shouldBe null
+    }
+
+    @Test
+    fun `an episode's length isn't part of its number`() {
+        val list = (1..3).joinToString("") {
+            "<a href='/watch/a-show?season=1&episode=$it'><span>Episode $it</span><span>30m</span><span>21 Aug 2009</span><b>Guest $it</b></a>"
+        }
+        PageAnalyzer.detectEpisodes(Jsoup.parse(list, "$base/tv/a-show")).map { it.number to it.name } shouldBe
+            (3 downTo 1).map { it.toFloat() to "Episode $it · Guest $it" }
+    }
+
+    @Test
     fun `a site's slogan isn't a title`() {
         TitleCleaner.related("Movies, TV shows and anime", "Eshref Tek") shouldBe false
         TitleCleaner.related("Eshref Tek (2026)", "Eshref Tek") shouldBe true

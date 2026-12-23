@@ -133,7 +133,7 @@ class TmdbListFallback : ListFallback {
         }
         return seasons.flatMap { s ->
             s.episodes.filter { e -> !e.airDate.isNullOrBlank() && e.airDate.orEmpty() <= today }
-                .map { CatalogEpisode(s.number, it.number, it.name) }
+                .map { CatalogEpisode(s.number, it.number, it.name, s.id, it.id) }
         }
     }
 

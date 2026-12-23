@@ -69,7 +69,7 @@ class TitleCatalogTest {
     @Test fun `episodes addressed by id, season and number`() {
         val html = (1..3).joinToString("") { """<a href="/watch/tv/5920/2/$it">E$it 44m <h3>Name $it</h3> What happens</a>""" } + """<a href="/watch/movie/1003596">Watch</a>"""
         val doc = Jsoup.parse(html, "$base/series/5920-the-mentalist-2008")
-        PageAnalyzer.episodeAddress(doc, 5920) shouldBe "$base/watch/tv/5920/{season}/{episode}"
+        PageAnalyzer.episodeAddress(doc, 5920) shouldBe "$base/watch/tv/{id}/{season}/{episode}"
         PageAnalyzer.episodeAddress(doc, 1) shouldBe null
         PageAnalyzer.detectEpisodes(doc).map { it.number to it.name } shouldBe (3 downTo 1).map { it.toFloat() to "Episode $it · Name $it" }
     }

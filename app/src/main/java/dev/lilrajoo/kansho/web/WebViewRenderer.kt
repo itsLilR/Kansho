@@ -17,6 +17,7 @@ import android.webkit.WebViewClient
 import androidx.core.content.getSystemService
 import dev.lilrajoo.kansho.websource.PageAddress
 import dev.lilrajoo.kansho.websource.PageRenderer
+import dev.lilrajoo.kansho.websource.ShowKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -65,6 +66,7 @@ object WebViewRenderer : PageRenderer {
     /** Behind a '#' the front page shows until the site's JavaScript has opened the one asked for. */
     private const val ROUTE_MS = 3_000L
     private const val ROUTE_LATE_MS = 9_000L
+    private const val EPISODES_LATE_MS = 12_000L
     private const val PRESS_MS = 10_000L
 
     /** The page without the screens a site keeps around hidden while it shows another one. */
@@ -169,10 +171,18 @@ object WebViewRenderer : PageRenderer {
         val began = SystemClock.uptimeMillis()
         var loadedAt = 0L
         val settle = if (PageAddress.isRoute(url)) ROUTE_MS else SETTLE_MS
-        val lateAfter = if (PageAddress.isRoute(url)) ROUTE_LATE_MS else LATE_MS
+        // A show's episodes can come long after the rest of its page.
+        val lateAfter = when {
+            waitFor != null && ShowKind.of(url) == ShowKind.Tv -> EPISODES_LATE_MS
+            PageAddress.isRoute(url) -> ROUTE_LATE_MS
+            else -> LATE_MS
+        }
         // Presses the button once it is there, then answers with the address as soon as that changes.
         val button = """
             (function(){
+              // Some title pages open their first episode by themselves.
+              var asked = ${JSONObject.quote(Uri.parse(url).path.orEmpty().trimEnd('/'))};
+              if (!window.__from && asked.length > 1 && location.pathname.indexOf(asked + '/') === 0) return location.href;
               if (window.__from) return location.href !== window.__from ? location.href : null;
               var rx = new RegExp(${press?.let { JSONObject.quote(it) } ?: "''"}, 'i');
               var b = Array.from(document.querySelectorAll('button, [role=button], [role=link], [role=tab], [role=menuitem]'))

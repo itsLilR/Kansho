@@ -61,7 +61,7 @@ object TmdbParser {
 
     fun parseSeason(body: String): TmdbSeason {
         val s = json.decodeFromString<SeasonItem>(body)
-        return TmdbSeason(s.seasonNumber, s.name, s.airDate, s.episodes.map { TmdbEpisode(it.episodeNumber, it.name, it.airDate) })
+        return TmdbSeason(s.seasonNumber, s.name, s.airDate, s.episodes.map { TmdbEpisode(it.episodeNumber, it.name, it.airDate, it.id) }, s.id)
     }
 }
 // <-- KANSHO

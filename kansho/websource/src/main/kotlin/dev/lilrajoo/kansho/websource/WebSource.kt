@@ -718,42 +718,64 @@ class WebSource(
 
     /** Tries where sites usually play an episode. Only counts when the site also says that nonsense isn't there. */
     private suspend fun usualEpisode(url: String, id: Long): String? {
-        if (PageAddress.isRoute(url)) return null
-        if (episodeTemplate == null) {
-            val own = TitleAddress.parts(url)?.prefix?.let { "$it{id}" }
-            val found = listOfNotNull(own, "$baseUrl/watch/tv/{id}", "$baseUrl/watch/{id}").firstOrNull { start ->
-                suspend fun exists(rest: String) = try {
-                    request(start.replace("{id}", id.toString()) + rest)
-                    true
-                } catch (_: IOException) {
-                    null
-                } catch (_: WebSourceException) {
-                    false
-                }
-                exists("/1/1") == true && exists("/x9/x9") == false
-            } ?: return null
-            episodeTemplate = "$found/{season}/{episode}"
+        if (PageAddress.isRoute(url) || episodeTemplate != null || usualTried) return null
+        val own = TitleAddress.parts(url)?.prefix?.let { "$it{id}" }
+        var offline = false
+        val found = listOfNotNull(own, "$baseUrl/watch/tv/{id}", "$baseUrl/watch/{id}").firstOrNull { start ->
+            suspend fun exists(rest: String) = try {
+                request(start.replace("{id}", id.toString()) + rest)
+                true
+            } catch (_: IOException) {
+                offline = true
+                null
+            } catch (_: WebSourceException) {
+                false
+            }
+            exists("/1/1") == true && exists("/x9/x9") == false
         }
-        return episodeTemplate?.ifEmpty { null }?.replace("{id}", id.toString())
+        usualTried = !offline
+        return found?.let { "$it/{season}/{episode}" }
     }
 
-    private suspend fun episodeButton(url: String, id: Long, doc: org.jsoup.nodes.Document): String? {
-        val template = episodeTemplate ?: run {
-            if (renderer == null || PageAnalyzer.detectEpisodes(doc, config.taught?.episode).isNotEmpty()) return null
-            val led = suspendCatching { renderer.follow(url, EPISODE_LABEL) }.getOrNull()?.takeIf { PageAddress.sameSite(it, baseUrl) }
-            led?.let { PageAnalyzer.episodeTemplate(it, id) }.orEmpty().also { episodeTemplate = it }
-        }
-        return template.ifEmpty { null }?.replace("{id}", id.toString())
+    @Volatile private var usualTried = false
+
+    private suspend fun episodeButton(url: String, id: Long, doc: org.jsoup.nodes.Document, episodes: List<CatalogEpisode>): String? {
+        if (episodeTemplate != null) return null
+        if (renderer == null || PageAnalyzer.detectEpisodes(doc, config.taught?.episode).isNotEmpty()) return null
+        val led = suspendCatching { renderer.follow(url, EPISODE_LABEL) }.getOrNull()?.takeIf { PageAddress.sameSite(it, baseUrl) }
+        return led?.let { PageAnalyzer.episodeTemplate(it, id) ?: PageAnalyzer.episodeTemplate(it, url, episodes) }
+    }
+
+    /** The show's number on TMDB, when the site's addresses hold it. */
+    private suspend fun catalogueId(url: String): Long? {
+        val prefix = lists().tvAddress?.substringBefore("{id}") ?: return null
+        return TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id
+    }
+
+    private fun fill(template: String, url: String, id: Long) = template.replace("{url}", url.trimEnd('/')).replace("{id}", id.toString())
+
+    /** Every season without opening the page, once another show has taught where the site plays its episodes. */
+    private suspend fun knownEpisodes(url: String): List<EpisodeLink>? {
+        val template = episodeTemplate?.ifEmpty { null } ?: return null
+        val catalogue = fallback?.takeIf { it.available } ?: return null
+        val id = catalogueId(url) ?: return null
+        val episodes = suspendCatching { catalogue.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
+        return episodeLinks(episodes, fill(template, url, id))
     }
 
     /** Every season of a title addressed by TMDB id; the page itself usually lists only the season that is open. */
     private suspend fun allEpisodes(url: String, title: String, doc: org.jsoup.nodes.Document): List<EpisodeLink>? {
         val catalogue = fallback?.takeIf { it.available } ?: return null
-        val prefix = lists?.tvAddress?.substringBefore("{id}")
-        val id = TitleAddress.parts(url)?.takeIf { it.prefix == prefix }?.id ?: return ownEpisodes(url, title, doc, catalogue)
+        val id = catalogueId(url) ?: return ownEpisodes(url, title, doc, catalogue)
         val episodes = suspendCatching { catalogue.episodes(id) }.getOrNull().orEmpty().ifEmpty { return null }
-        val address = PageAnalyzer.episodeAddress(doc, id) ?: usualEpisode(url, id) ?: episodeButton(url, id, doc) ?: return null
-        return episodeLinks(episodes, address)
+        val template = PageAnalyzer.episodeAddress(doc, id) ?: usualEpisode(url, id) ?: episodeButton(url, id, doc, episodes)
+        if (template == null) {
+            episodeTemplate = ""
+            return null
+        }
+        // Only an address without this show's name in it fits the others.
+        if (TitleAddress.slug(title).let { it.isEmpty() || it !in template }) episodeTemplate = template
+        return episodeLinks(episodes, fill(template, url, id))
     }
 
     /** The same for a title with an address of the site's own: the page shows where its episodes are, the name which show it is. */
@@ -772,10 +794,13 @@ class WebSource(
 
     private fun episodeLinks(episodes: List<CatalogEpisode>, address: String): List<EpisodeLink> {
         val several = episodes.map { it.season }.toSet().size > 1
-        return episodes.map { e ->
+        // Without TMDB's numbers an address made of them would lead nowhere.
+        val listed = if ("{episodeId}" in address) episodes.filter { it.id != null && it.seasonId != null } else episodes
+        return listed.map { e ->
             val plain = "Episode ${e.number}"
             EpisodeLink(
-                url = address.replace("{season}", e.season.toString()).replace("{episode}", e.number.toString()),
+                url = address.replace("{season}", e.season.toString()).replace("{episode}", e.number.toString())
+                    .replace("{seasonId}", e.seasonId.toString()).replace("{episodeId}", e.id.toString()),
                 name = if (e.name.isNullOrBlank() || e.name.equals(plain, true)) plain else "$plain · ${e.name}",
                 number = e.number.toFloat(),
                 season = e.season.takeIf { several },
@@ -785,8 +810,9 @@ class WebSource(
     // <-- KANSHO
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val doc = titlePage(anime.url) // KANSHO
-        val eps = allEpisodes(anime.url, anime.title, doc) ?: PageAnalyzer.detectEpisodes(doc, config.taught?.episode) // KANSHO
+        val known = knownEpisodes(anime.url) // KANSHO
+        val doc = if (known.isNullOrEmpty()) titlePage(anime.url) else org.jsoup.nodes.Document(anime.url) // KANSHO
+        val eps = known?.ifEmpty { null } ?: allEpisodes(anime.url, anime.title, doc) ?: PageAnalyzer.detectEpisodes(doc, config.taught?.episode) // KANSHO
         if (eps.isEmpty()) {
             // A movie or single video: the page itself is the one episode.
             return listOf(
