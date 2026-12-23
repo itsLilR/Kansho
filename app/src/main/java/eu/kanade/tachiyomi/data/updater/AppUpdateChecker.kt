@@ -97,7 +97,7 @@ val GITHUB_REPO: String by lazy { getGithubRepo() }
 
 // KANSHO --> release notes ("What's new" / "What's coming") come from Kanshō's own releases
 @Suppress("UNUSED_PARAMETER")
-fun getGithubRepo(peekIntoPreview: Boolean = false): String = "lilrajoo/Kansho"
+fun getGithubRepo(peekIntoPreview: Boolean = false): String = "itsLilR/Kansho"
 // <-- KANSHO
 
 val RELEASE_TAG: String by lazy { getReleaseTag() }

@@ -246,7 +246,7 @@ class AboutScreen : Screen() {
                             label = "GitHub",
                             icon = CustomIcons.Github,
                             // KANSHO -->
-                            url = "https://github.com/lilrajoo/Kansho",
+                            url = "https://github.com/itsLilR/Kansho",
                             // <-- KANSHO
                         )
                     }

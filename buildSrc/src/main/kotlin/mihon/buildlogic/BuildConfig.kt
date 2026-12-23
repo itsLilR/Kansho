@@ -11,7 +11,7 @@ interface BuildConfig {
 
 val Project.Config: BuildConfig get() = object : BuildConfig {
     override val includeTelemetry: Boolean = false // KANSHO: Firebase removed
-    override val enableUpdater: Boolean = true // KANSHO: "Check for updates" in About reads lilrajoo/Kansho releases
+    override val enableUpdater: Boolean = true // KANSHO: "Check for updates" in About reads itsLilR/Kansho releases
     override val enableCodeShrink: Boolean = !project.hasProperty("disable-code-shrink")
     override val includeDependencyInfo: Boolean = project.hasProperty("include-dependency-info")
 }
