@@ -75,6 +75,9 @@
     <string name="episode_progress">Ep %1$s of %2$s watched</string>
     <string name="episode_progress_none">%1$s episodes · none watched yet</string>
     <string name="episode_continue">Continue Ep %1$s</string>
+    <string name="episode_continue_season">Continue S%1$s E%2$s</string>
+    <string name="episode_start">Start Ep %1$s</string>
+    <string name="episode_start_season">Start S%1$s E%2$s</string>
     <string name="episode_all_watched">All %1$s episodes watched</string>
     <string name="tmdb_always_use">Always use TMDB info when matched</string>
     <string name="tmdb_always_use_summary">Title, poster, description and genres come from TMDB. Unlink restores the website\'s.</string>

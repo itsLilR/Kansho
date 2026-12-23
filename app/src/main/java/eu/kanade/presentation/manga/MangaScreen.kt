@@ -101,6 +101,7 @@ import eu.kanade.tachiyomi.ui.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaScreenModel
 import eu.kanade.tachiyomi.ui.manga.MergedMangaData
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.delay
@@ -613,16 +614,13 @@ private fun MangaScreenSmallImpl(
                 val isFABVisible = remember(chapters) {
                     chapters.fastAny { !it.chapter.read } && !isAnySelected
                 }
-                val isReading = remember(state.chapters) {
-                    state.chapters.fastAny { it.chapter.read }
+                // KANSHO --> says which episode it opens
+                val next = remember(state.chapters, state.manga) {
+                    dev.lilrajoo.kansho.library.NextEpisodeButton.of(state.chapters.map { it.chapter }, state.chapters.getNextUnread(state.manga))
                 }
-                val textRes = if (isReading) {
-                    MR.strings.action_resume
-                } else {
-                    MR.strings.action_start
-                }
+                // <-- KANSHO
                 SmallExtendedFloatingActionButton(
-                    text = { Text(text = stringResource(textRes)) },
+                    text = { Text(text = next.text()) },
                     icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                     onClick = onContinueReading,
                     expanded = chapterListState.shouldExpandFAB(),
@@ -1228,16 +1226,13 @@ private fun MangaScreenLargeImpl(
                 val isFABVisible = remember(chapters) {
                     chapters.fastAny { !it.chapter.read } && !isAnySelected
                 }
-                val isReading = remember(state.chapters) {
-                    state.chapters.fastAny { it.chapter.read }
+                // KANSHO --> says which episode it opens
+                val next = remember(state.chapters, state.manga) {
+                    dev.lilrajoo.kansho.library.NextEpisodeButton.of(state.chapters.map { it.chapter }, state.chapters.getNextUnread(state.manga))
                 }
-                val textRes = if (isReading) {
-                    MR.strings.action_resume
-                } else {
-                    MR.strings.action_start
-                }
+                // <-- KANSHO
                 SmallExtendedFloatingActionButton(
-                    text = { Text(text = stringResource(textRes)) },
+                    text = { Text(text = next.text()) },
                     icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                     onClick = onContinueReading,
                     expanded = chapterListState.shouldExpandFAB(),
