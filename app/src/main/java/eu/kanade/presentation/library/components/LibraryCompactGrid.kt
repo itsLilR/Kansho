@@ -31,6 +31,9 @@ fun LibraryCompactGrid(
 
         items(
             items = items,
+            // KANSHO
+            key = { it.id },
+            // <-- KANSHO
             contentType = { "library_compact_grid_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga

@@ -2620,7 +2620,14 @@ class PlayerViewModel @JvmOverloads constructor(
             currentEp.last_second_seen = seconds
 
             val progress = playerPreferences.progressPreference().get()
-            if (seconds >= totalSeconds * progress) {
+            // KANSHO -->
+            val epId = currentEp.id ?: -1L
+            var forceSave = false
+            // <-- KANSHO
+            if (seconds >= totalSeconds * progress && tickGate.takeCompletion(epId)) {
+                // KANSHO -->
+                forceSave = true
+                // <-- KANSHO
                 updateEpisodeProgressOnComplete(currentEp)
 
                 // SY -->
@@ -2632,7 +2639,12 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             // ANK <--
 
-            saveWatchingProgress(currentEp)
+            // KANSHO -->
+            if (forceSave || tickGate.shouldSave(epId, seconds)) {
+                tickGate.markSaved(epId, seconds)
+                saveWatchingProgress(currentEp)
+            }
+            // <-- KANSHO
 
             // SY -->
             // Check if syncing is enabled for episode open:
@@ -2643,10 +2655,16 @@ class PlayerViewModel @JvmOverloads constructor(
         }
 
         val inDownloadRange = seconds.toDouble() / totalSeconds > 0.35
-        if (inDownloadRange) {
+        // KANSHO -->
+        if (inDownloadRange && tickGate.takeDownloadAhead(currentEp.id ?: -1L)) {
+            // <-- KANSHO
             downloadNextEpisodes()
         }
     }
+
+    // KANSHO -->
+    private val tickGate = dev.lilrajoo.kansho.player.EpisodeTickGate()
+    // <-- KANSHO
 
     private fun updateEpisodeProgressOnComplete(currentEp: Episode) {
         currentEp.seen = true

@@ -33,6 +33,9 @@ internal fun LibraryComfortableGrid(
 
         items(
             items = items,
+            // KANSHO
+            key = { it.id },
+            // <-- KANSHO
             contentType = { "library_comfortable_grid_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
