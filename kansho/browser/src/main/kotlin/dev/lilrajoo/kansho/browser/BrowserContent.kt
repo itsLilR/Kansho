@@ -552,9 +552,9 @@ private fun BrowserTopBar(
     val domain = remember(tab.url) { tab.host.removePrefix("www.").ifBlank { tab.url } }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    // A blank page wants typing: focus the bar.
+    // A blank page wants typing: focus the bar. A page still on its way has no address yet either.
     LaunchedEffect(tab.id, tab.url.isEmpty()) {
-        if (tab.url.isEmpty()) runCatching { requester.requestFocus() }
+        if (tab.url.isEmpty() && tab.requested.isEmpty()) runCatching { requester.requestFocus() }
     }
     Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

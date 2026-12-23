@@ -1215,6 +1215,8 @@ class PlayerActivity : BaseActivity() {
      */
     private fun setInitialEpisodeError(error: Throwable) {
         // KANSHO -->
+        // Already closing because of the first error; what follows from it needs no message of its own.
+        if (isFinishing) return
         if (error is dev.lilrajoo.kansho.websource.BrowserOnlyVideoException) {
             // The site keeps its video in its own player: show the episode's page instead of only closing.
             toast(dev.lilrajoo.kansho.i18n.KSR.strings.player_opened_in_browser)
