@@ -119,8 +119,8 @@ class KanshoRoadmapScreen : Screen() {
 
     companion object {
         private const val BRANCH = "kansho"
-        private const val README_RAW = "https://raw.githubusercontent.com/lilrajoo/Kansho/$BRANCH/README.md"
-        private const val README_PAGE = "https://github.com/lilrajoo/Kansho/blob/$BRANCH/README.md#%EF%B8%8F-roadmap"
+        private const val README_RAW = "https://raw.githubusercontent.com/itsLilR/Kansho/$BRANCH/README.md"
+        private const val README_PAGE = "https://github.com/itsLilR/Kansho/blob/$BRANCH/README.md#%EF%B8%8F-roadmap"
 
         /** Unchecked `- [ ]` items of the README "Roadmap" section grouped under their `###` headings. */
         fun parseRoadmap(readme: String): List<RoadmapSection> {

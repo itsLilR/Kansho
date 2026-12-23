@@ -150,7 +150,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 Requirements: JDK 17+ and the Android SDK (compile SDK 36). Gradle is downloaded by the wrapper.
 
 ```
-git clone https://github.com/lilrajoo/kansho.git
+git clone https://github.com/itsLilR/kansho.git
 cd kansho
 ./gradlew assembleDebug        # use gradlew.bat on Windows
 ```
