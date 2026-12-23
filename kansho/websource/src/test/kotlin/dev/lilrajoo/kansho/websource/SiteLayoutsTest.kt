@@ -354,6 +354,20 @@ class SiteLayoutsTest {
     }
 
     @Test
+    fun `episodes added later to a page that came with its menu`(): Unit = runBlocking {
+        val menu = (1..12).joinToString("", "<html><body>", "</body></html>") { "<a href='/genre/$it'>Genre $it</a>" }
+        val sent = OkHttpClient.Builder().addInterceptor(
+            Interceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(menu.toResponseBody()).build()
+            },
+        ).build()
+        val site = Site(mapOf("$base/tv/1399" to (1..3).joinToString("") { "<a href='/watch/tv/1399?season=1&episode=$it'><b>E$it</b><i>49 min</i><p>Name $it</p></a>" }))
+        // Without TMDB there is the season the page shows, with it all of them.
+        episodes(WebSource(tmdbConfig("/tv/"), sent, null, site), "$base/tv/1399") shouldBe (3 downTo 1).map { "$base/watch/tv/1399?season=1&episode=$it" }
+        episodes(WebSource(tmdbConfig("/tv/"), sent, byId, site), "$base/tv/1399").size shouldBe 6
+    }
+
+    @Test
     fun `episode addresses made of TMDB's own numbers`(): Unit = runBlocking {
         val site = object : PageRenderer {
             override suspend fun render(url: String, waitFor: String?, links: Int): String? = "<html><body><a href='/'>Home</a></body></html>"

@@ -109,9 +109,14 @@ class WebSource(
     private fun looksLikeShell(doc: org.jsoup.nodes.Document) = doc.select("a[href]").size < 8
 
     /** The page as a browser would show it: raw HTML when that has content, else rendered with JavaScript. */
-    private suspend fun loadRendered(url: String, waitFor: String?, hint: String? = null): org.jsoup.nodes.Document {
+    private suspend fun loadRendered(
+        url: String,
+        waitFor: String?,
+        hint: String? = null,
+        complete: (org.jsoup.nodes.Document) -> Boolean = { true },
+    ): org.jsoup.nodes.Document {
         val (raw, html) = rawOrRendered(url, { it.render(url, waitFor ?: hint) }) { raw ->
-            if (waitFor != null) runCatching { raw.select(waitFor).isNotEmpty() }.getOrDefault(false) else !looksLikeShell(raw)
+            if (waitFor != null) runCatching { raw.select(waitFor).isNotEmpty() }.getOrDefault(false) else !looksLikeShell(raw) && complete(raw)
         }
         return html?.let { Jsoup.parse(it, url) } ?: raw
     }
@@ -713,6 +718,11 @@ class WebSource(
     /** The menu is there long before the episodes are, so wait for a link that belongs to this title. */
     private suspend fun titlePage(url: String) = loadRendered(url, config.taught?.episode, TitleAddress.ownLinks(url))
 
+    /** The same for a show's episodes, which sites often add by JavaScript to a page that otherwise came complete. */
+    private suspend fun episodePage(url: String) = loadRendered(url, config.taught?.episode, TitleAddress.ownLinks(url)) { raw ->
+        ShowKind.of(url) != ShowKind.Tv || PageAnalyzer.ownEpisodes(raw, url) != null || PageAnalyzer.detectEpisodes(raw).isNotEmpty()
+    }
+
     /** Where the site plays an episode, once one of its episode buttons was tried. Empty when that led nowhere. */
     @Volatile private var episodeTemplate: String? = null
 
@@ -811,7 +821,7 @@ class WebSource(
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         val known = knownEpisodes(anime.url) // KANSHO
-        val doc = if (known.isNullOrEmpty()) titlePage(anime.url) else org.jsoup.nodes.Document(anime.url) // KANSHO
+        val doc = if (known.isNullOrEmpty()) episodePage(anime.url) else org.jsoup.nodes.Document(anime.url) // KANSHO
         val eps = known?.ifEmpty { null } ?: allEpisodes(anime.url, anime.title, doc) ?: PageAnalyzer.detectEpisodes(doc, config.taught?.episode) // KANSHO
         if (eps.isEmpty()) {
             // A movie or single video: the page itself is the one episode.
