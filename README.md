@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test2 (pre-release):** Episodes from websites you added open again; when a site keeps its video in its own player, its page opens in the Browser tab
 - **1.8.1-test2 (pre-release):** Match a website's or your own subtitles to the sound; better subtitle matching for anime; search and episode lists work on more added sites; less work while scrolling the library and playing
 - **1.8.0:** Full TV show and movie lists, search and every season on many more added sites, in English and faster; missing subtitles found online and matched to the sound; quality list, hold for 1.5x speed and a better Play in Kanshō; six titles on a library screen; ad blocking works again. Includes everything from the 1.7.7 test versions
 - **1.7.7-test10 (pre-release):** Websites you added list English titles only (with a switch) and suggest what TMDB recommends; more website layouts work, with every season, and an empty list says why; six titles fit on a library screen, and lists close the gaps under shorter covers
