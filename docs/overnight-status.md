@@ -57,3 +57,8 @@
 - No linked sessions running; no origin/claude/* branch has unmerged commits. Nothing to merge.
 - Latest release is 1.8.0 (tip of `kansho`); nothing new to release.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-23 (third scheduled check)
+- No origin/claude/* branch has unmerged commits (only an upstream/ branch, not ours). Nothing to merge.
+- Latest full release is 1.8.0; `kansho` tip is the main session's 1.8.1-test2 pre-release. I did not cut a release in parallel.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
