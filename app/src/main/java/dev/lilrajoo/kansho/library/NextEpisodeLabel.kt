@@ -19,7 +19,9 @@ import java.time.LocalDate
 @Composable
 fun nextEpisodeLabel(animeId: Long, short: Boolean = false): String? {
     val repo = remember { Injekt.get<TmdbRepository>() }
-    val next by produceState<dev.lilrajoo.kansho.tmdb.NextEpisode?>(null, animeId) {
+    val next by produceState<dev.lilrajoo.kansho.tmdb.NextEpisode?>(repo.peekNextEpisode(animeId)?.value, animeId) {
+        // Known already (scrolled back into view): nothing to load.
+        if (repo.peekNextEpisode(animeId) != null) return@produceState
         value = runCatching { repo.nextEpisode(animeId) }.getOrNull()
     }
     val n = next ?: return null

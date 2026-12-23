@@ -42,6 +42,9 @@ internal fun LibraryList(
 
         items(
             items = items,
+            // KANSHO
+            key = { it.id },
+            // <-- KANSHO
             contentType = { "library_list_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga

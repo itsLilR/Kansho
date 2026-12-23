@@ -83,6 +83,7 @@ class TmdbRepository(
 
     suspend fun setLink(animeId: Long, hit: TmdbHit) {
         handler.await { tmdbQueries.upsertLink(animeId, hit.id, hit.type.path) }
+        nextMemo.remove(animeId)
     }
 
     // ---- next episode ----
@@ -95,6 +96,16 @@ class TmdbRepository(
      * nothing is cached.
      */
     suspend fun nextEpisode(animeId: Long): NextEpisode? {
+        nextMemo.peek(animeId)?.let { return it.value }
+        return loadNextEpisode(animeId).also { nextMemo.put(animeId, it) }
+    }
+
+    /** Already known this session (library covers read it while composing, without waiting). */
+    fun peekNextEpisode(animeId: Long): NextEpisodeMemo.Hit? = nextMemo.peek(animeId)
+
+    private val nextMemo = NextEpisodeMemo()
+
+    private suspend fun loadNextEpisode(animeId: Long): NextEpisode? {
         val link = link(animeId)?.takeIf { it.type == MediaType.Tv } ?: return null
         val key = "kansho_next/${link.tmdbId}"
         val row = handler.awaitOneOrNull { tmdbQueries.getCache(key) }
@@ -203,6 +214,7 @@ class TmdbRepository(
             tmdbQueries.deleteInfo(animeId)
             tmdbQueries.deleteLink(animeId)
         }
+        nextMemo.remove(animeId)
     }
 
     companion object {
