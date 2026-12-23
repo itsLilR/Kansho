@@ -148,14 +148,17 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
         var meta: Meta? = null
         var exact = false
         var doubtful = false
+        var matchedName = q.title
         for (name in names) {
-            val term = TitleMatch.parse(name).display.ifBlank { name }
+            // A movie keeps its number ("Cars 2"); a show is looked up without its season.
+            val term = if (q.episode == null) name else TitleMatch.parse(name).display.ifBlank { name }
             val search = "$TITLES/catalog/$type/top".toHttpUrl().newBuilder().addPathSegment("search=$term.json").build()
             val metas = json.decodeFromString<Metas>(get(search.toString())).metas
             val sure = exactMatch(metas, q, name)
             val found = sure ?: pick(metas, q.copy(title = name)) ?: continue
             exact = sure != null
             if (exact || meta == null) meta = found
+            if (exact) matchedName = name
             if (exact) {
                 doubtful = TitleMatch.parse(name).part != null
                 break
@@ -163,7 +166,8 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
         }
         if (meta == null) return null
         // A show with its own entry for a later season starts again at season 1.
-        val season = if (TitleMatch.parse(meta.name).season != null) 1 else q.season ?: 1
+        val marker = TitleMatch.parse(meta.name).season
+        val season = if (marker != null && marker == q.season && TitleMatch.parse(matchedName).season == null) 1 else q.season ?: 1
         fun id(season: Int, episode: Int) = "${meta.id}:$season:$episode"
         val path = if (q.episode == null) meta.id else id(season, q.episode)
         var found = parse(get("$SUBTITLES/subtitles/$type/$path.json"))

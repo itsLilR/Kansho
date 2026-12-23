@@ -43,6 +43,7 @@ import dev.lilrajoo.kansho.player.StandalonePositions
 import dev.lilrajoo.kansho.player.SubtitleMatcher
 import dev.lilrajoo.kansho.player.SubtitleQuery
 import dev.lilrajoo.kansho.player.SubtitleSync
+import dev.lilrajoo.kansho.player.TitleMatch
 import dev.lilrajoo.kansho.skipintro.IntroTimes
 import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
 import dev.lilrajoo.kansho.skipintro.SkipKind
@@ -829,11 +830,12 @@ class PlayerViewModel @JvmOverloads constructor(
         val inShow = SubtitleQuery.guess(show)
         // Added sites fold the season into the number.
         val number = episode.episode_number
-        val season = if (number >= 10_000f) (number / 10_000f).toInt() else named.season?.takeIf { it > 1 } ?: seasonInTitle.find(show)?.groupValues?.get(1)?.toIntOrNull()
+        val titleSeason = TitleMatch.explicitSeason(show)
+        val season = if (number >= 10_000f) (number / 10_000f).toInt() else named.season?.takeIf { it > 1 } ?: titleSeason?.first
         val inSeason = (if (number >= 10_000f) number % 10_000f else number).toInt().takeIf { it > 0 }
         val movie = currentPlaylist.value.size == 1 && named.episode == null
         return SubtitleQuery(
-            show.replace(seasonInTitle, "").replace(Regex("\\s*\\((19|20)\\d{2}\\)\\s*$"), "").trim(' ', '-', ':'),
+            (titleSeason?.second ?: show).replace(Regex("\\s*\\((19|20)\\d{2}\\)\\s*$"), "").trim(' ', '-', ':'),
             inShow.year,
             if (movie) null else season ?: 1,
             if (movie) null else named.episode ?: inSeason,
@@ -2446,7 +2448,6 @@ class PlayerViewModel @JvmOverloads constructor(
     var standalonePosition = 0L
         private set
 
-    private val seasonInTitle = Regex("""(?i)\bseason\s*(\d{1,2})\b""")
     private var resumeChecked = false
     private val _resumeOffer = MutableStateFlow<Int?>(null)
 

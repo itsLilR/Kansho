@@ -10,7 +10,7 @@ import java.text.Normalizer
  */
 object TitleMatch {
     /** [display] is the title without its season or part marker, [key] what titles are compared by. */
-    data class Parsed(val display: String, val key: String, val season: Int?, val part: Int?)
+    data class Parsed(val display: String, val key: String, val season: Int?, val part: Int?, val full: String = key)
 
     private val SEASON_WORDS = Regex("""\b(?:season|s)\s*(\d{1,2})\b""")
     private val ORDINAL_SEASON = Regex("""\b(\d{1,2})(?:st|nd|rd|th)\s+season\b""")
@@ -44,6 +44,7 @@ object TitleMatch {
         }
         text = text.replace(YEAR_END, "")
         text = text.replace(TV_END, "")
+        val full = key(text)
         take(ORDINAL_SEASON) { season = it }
         if (season == null) take(SPELLED_SEASON) { season = it }
         if (season == null) take(SEASON_WORDS) { season = it }
@@ -60,7 +61,23 @@ object TitleMatch {
         text = text.trim()
         // What is shown to search with is the original wording, minus the marker.
         val display = if (season == null && part == null) title.trim() else text
-        return Parsed(display, key(text), season, part)
+        return Parsed(display, key(text), season, part, full)
+    }
+
+    private val EXPLICIT = listOf(
+        Regex("""(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+season\b"""),
+        Regex("""(?i)\b(second|third|fourth|fifth|sixth)\s+season\b"""),
+        Regex("""(?i)\bseason\s*(\d{1,2})\b"""),
+    )
+
+    /** A season said in words ("Season 2", "2nd Season") and the title without it; a plain number at the end is not one. */
+    fun explicitSeason(title: String): Pair<Int, String>? {
+        for (regex in EXPLICIT) {
+            val m = regex.find(title) ?: continue
+            val number = m.groupValues[1].let { it.toIntOrNull() ?: SPELLED.getValue(it.lowercase()) }
+            return number to title.removeRange(m.range).replace(Regex("\\s+"), " ").trim(' ', '-', ':', '–')
+        }
+        return null
     }
 
     /** No spaces, no leading "the", and the long vowels of romaji written "ou", "oo" or "uu" as one. */
@@ -71,7 +88,10 @@ object TitleMatch {
     fun same(wanted: String, other: String, season: Int?): Boolean {
         val a = parse(wanted)
         val b = parse(other)
-        if (a.key.isEmpty() || a.key != b.key || a.part != b.part) return false
+        if (a.key.isEmpty()) return false
+        // Titles that end in a number of their own ("Babylon 5") are the same whatever season is looked for.
+        if (a.full == b.full && a.part == b.part) return true
+        if (a.key != b.key || a.part != b.part) return false
         if (season == null) return a.season == b.season
         return (a.season == null || a.season == season) && (b.season == null || b.season == season)
     }

@@ -58,8 +58,40 @@ class TitleMatchTest {
         assertEquals("tt2", online.exactMatch(metas, SubtitleQuery("Foo", null, 1, 3), "Foo")?.id)
         assertEquals("tt1", online.exactMatch(metas, SubtitleQuery("Foo", null, 2, 3), "Foo")?.id)
         assertEquals("tt1", online.exactMatch(metas, SubtitleQuery("Foo", null, 2, 3), "Foo 2nd Season")?.id)
-        assertNull(online.exactMatch(metas, SubtitleQuery("Foo", null, 3, 3), "Foo 2nd Season"))
+        assertNull(online.exactMatch(metas, SubtitleQuery("Foo", null, 2, 3), "Foo 3rd Season"))
         assertNull(online.exactMatch(metas, SubtitleQuery("Bar", null, 1, 3), "Bar"))
+    }
+
+    @Test
+    fun `a name that ends in a number of its own still matches itself`() {
+        assertTrue(TitleMatch.same("Babylon 5", "Babylon 5", 1))
+        assertTrue(TitleMatch.same("Babylon 5", "Babylon 5", 3))
+        assertTrue(TitleMatch.same("Blake's 7", "Blakes 7", 2))
+        assertFalse(TitleMatch.same("Babylon 5", "Babylon", 1))
+        assertFalse(TitleMatch.same("Babylon 5", "Babylon 4", 1))
+        assertFalse(TitleMatch.same("Foo Part 2", "Foo Part 3", 1))
+        val online = OnlineSubtitles(okhttp3.OkHttpClient(), dir)
+        val metas = listOf(OnlineSubtitles.Meta("tt5", "Babylon 5", "1994"))
+        assertEquals("tt5", online.exactMatch(metas, SubtitleQuery("Babylon 5", null, 3, 2), "Babylon 5")?.id)
+    }
+
+    @Test
+    fun `only a season said in words is read from a title`() {
+        assertEquals(2 to "Some Show", TitleMatch.explicitSeason("Some Show Season 2"))
+        assertEquals(2 to "Some Show", TitleMatch.explicitSeason("Some Show 2nd Season"))
+        assertEquals(3 to "Some Show", TitleMatch.explicitSeason("Some Show Third Season"))
+        assertNull(TitleMatch.explicitSeason("Babylon 5"))
+        assertNull(TitleMatch.explicitSeason("Blake's 7"))
+        assertNull(TitleMatch.explicitSeason("Some Show"))
+    }
+
+    @Test
+    fun `a movie with a number is found before the one without`() {
+        val online = OnlineSubtitles(okhttp3.OkHttpClient(), dir)
+        val metas = listOf(OnlineSubtitles.Meta("tt1", "Cars", "2006"), OnlineSubtitles.Meta("tt2", "Cars 2", "2011"))
+        assertEquals("tt2", online.pick(metas, SubtitleQuery("Cars 2"))?.id)
+        assertEquals("tt1", online.pick(metas, SubtitleQuery("Cars"))?.id)
+        assertEquals("tt2", online.pick(metas.reversed(), SubtitleQuery("Cars 2"))?.id)
     }
 
     @Test
