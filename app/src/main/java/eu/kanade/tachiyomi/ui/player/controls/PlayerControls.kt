@@ -698,6 +698,11 @@ fun PlayerControls(
                 viewModel.showSheet(Sheets.None)
                 findSubtitles = viewModel.subtitleQuery()
             },
+            matchableSubtitle = viewModel::canMatchTiming,
+            onMatchSubtitleTiming = {
+                viewModel.showSheet(Sheets.None)
+                viewModel.matchTiming(it)
+            },
             // <-- KANSHO
             onSelectSubtitle = viewModel::userSelectSub, // KANSHO
             audioTracks = audioTracks.toImmutableList(),

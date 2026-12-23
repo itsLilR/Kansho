@@ -53,6 +53,8 @@ fun PlayerSheets(
     subtitles: ImmutableList<VideoTrack>,
     onAddSubtitle: (Uri) -> Unit,
     onFindSubtitles: () -> Unit, // KANSHO
+    matchableSubtitle: (VideoTrack) -> Boolean = { false }, // KANSHO
+    onMatchSubtitleTiming: (VideoTrack) -> Unit = {}, // KANSHO
     onSelectSubtitle: (VideoTrack) -> Unit,
 
     // audio sheet
@@ -132,6 +134,8 @@ fun PlayerSheets(
                 onSelect = onSelectSubtitle,
                 onAddSubtitle = { subtitlesPicker.launch(arrayOf("*/*")) },
                 onFindSubtitles = onFindSubtitles, // KANSHO
+                matchable = matchableSubtitle, // KANSHO
+                onMatchTiming = onMatchSubtitleTiming, // KANSHO
                 onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
                 onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
                 onDismissRequest = onDismissRequest,

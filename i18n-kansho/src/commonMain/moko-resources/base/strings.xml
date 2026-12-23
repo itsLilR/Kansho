@@ -274,4 +274,9 @@
     <string name="subtitles_found_timed">Subtitles found online, timing matched</string>
     <string name="subtitles_found">Subtitles found online, timing not checked</string>
     <string name="subtitles_timed">Subtitle timing corrected</string>
+    <string name="subtitles_match_timing">Match timing to the sound</string>
+    <string name="subtitles_timing_checking">Matching timing to the sound…</string>
+    <string name="subtitles_timing_unclear">The timing isn\'t clear from the sound, so it was left as it is</string>
+    <string name="subtitles_timing_ok">Timing already matches the sound</string>
+    <string name="subtitles_timing_no_sound">The sound of this video could not be read</string>
 </resources>
