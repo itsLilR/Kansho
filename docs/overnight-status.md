@@ -52,3 +52,8 @@
 - No linked sessions running; no origin/claude/* branch has unmerged commits. Nothing to merge.
 - Latest full release is 1.8.0 and matches the tip of `kansho` (c50e3679ff); working tree clean, so no new release was cut.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-23 (second scheduled check)
+- No linked sessions running; no origin/claude/* branch has unmerged commits. Nothing to merge.
+- Latest release is 1.8.0 (tip of `kansho`); nothing new to release.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
