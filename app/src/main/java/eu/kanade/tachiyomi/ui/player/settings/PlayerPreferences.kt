@@ -98,5 +98,9 @@ class PlayerPreferences(
 
     // Old
 
-    fun autoplayEnabled() = preferenceStore.getBoolean("pref_auto_play_enabled", false)
+    // KANSHO --> on unless turned off, with a card that announces it
+    fun autoplayEnabled() = preferenceStore.getBoolean("pref_auto_play_enabled", true)
+    fun upNextCard() = preferenceStore.getBoolean("kansho_up_next", true)
+    fun onlineIntroTimes() = preferenceStore.getBoolean("kansho_online_intro_times", true)
+    // <-- KANSHO
 }

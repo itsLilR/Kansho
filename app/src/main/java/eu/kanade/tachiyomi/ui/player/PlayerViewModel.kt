@@ -44,7 +44,10 @@ import dev.lilrajoo.kansho.player.SubtitleMatcher
 import dev.lilrajoo.kansho.player.SubtitleQuery
 import dev.lilrajoo.kansho.player.SubtitleSync
 import dev.lilrajoo.kansho.player.TitleMatch
+import dev.lilrajoo.kansho.player.UpNext
+import dev.lilrajoo.kansho.player.UpNextCard
 import dev.lilrajoo.kansho.skipintro.IntroTimes
+import dev.lilrajoo.kansho.skipintro.OnlineIntroTimes
 import dev.lilrajoo.kansho.skipintro.SkipIntroPreferences
 import dev.lilrajoo.kansho.skipintro.SkipKind
 import dev.lilrajoo.kansho.skipintro.SkipPicker
@@ -1280,6 +1283,8 @@ class PlayerViewModel @JvmOverloads constructor(
         if (timestamps.isEmpty()) return
         // KANSHO -->
         aniSkipApplied = true
+        stampedCredits = timestamps.lastOrNull { it.type == ChapterType.Ending }
+            ?.let { SkipWindow(SkipKind.Outro, it.start.toInt(), it.end.toInt()) }
         // <-- KANSHO
         val current = (
             mpv.getPropertyNode("chapter-list")
@@ -2519,6 +2524,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private fun onStandaloneSecond(play: StandalonePlay, position: Long) {
         if (isLoadingEpisode.value) return
         standalonePosition = position
+        checkManualSkip(position.toInt())
         val key = play.resumeKey ?: return
         // Wait for the offer to go before writing, so looking at the first minute doesn't lose the old position.
         if (position % 5 != 0L || position < 60 || _resumeOffer.value != null || incognitoMode) return
@@ -2686,6 +2692,7 @@ class PlayerViewModel @JvmOverloads constructor(
         if (dur == 0) return
         // KANSHO -->
         checkManualSkip(position.toInt())
+        checkUpNext(position.toInt(), dur, currentEp)
         // <-- KANSHO
 
         // Set netflix-style timeout
@@ -3186,11 +3193,34 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private val manualSkipWindow = MutableStateFlow<SkipWindow?>(null)
 
+    /** True for a few seconds: the skip button then shows without the controls. */
+    private val _manualSkipFresh = MutableStateFlow(false)
+    val manualSkipFresh = _manualSkipFresh.asStateFlow()
+
+    private val onlineIntroTimes by lazy { OnlineIntroTimes(Injekt.get<NetworkHelper>().nonCloudflareClient) }
+    private var onlineTimes: List<SkipWindow> = emptyList()
+    private var onlineTimesFor: Any? = null
+    private var onlineTimesJob: Job? = null
+
+    /** The credits as the source or AniSkip gives them. */
+    private var stampedCredits: SkipWindow? = null
+
+    private val upNext = UpNext()
+    private val _upNextCard = MutableStateFlow<UpNextCard?>(null)
+    val upNextCard = _upNextCard.asStateFlow()
+
+    /** The user closed the "Up next" card, so the episode's end must not start another one. */
+    val upNextCancelled: Boolean get() = upNext.cancelled
+
     /** The label of the manual skip button, or null when none is due. AniSkip's own button comes first. */
     val manualSkipText = manualSkipWindow.map { w ->
         w?.let {
             context.applicationContext.stringResource(
-                if (it.kind == SkipKind.Intro) KSR.strings.skip_button_intro else KSR.strings.skip_button_outro,
+                when (it.kind) {
+                    SkipKind.Recap -> KSR.strings.skip_button_recap
+                    SkipKind.Intro -> KSR.strings.skip_button_intro
+                    SkipKind.Outro -> KSR.strings.skip_button_outro
+                },
             )
         }
     }
@@ -3200,7 +3230,79 @@ class PlayerViewModel @JvmOverloads constructor(
         aniSkipApplied = false
         autoSkipped.clear()
         manualSkipWindow.value = null
-        _introTimes.value = anime?.let { skipIntroPrefs.get(it.id) } ?: IntroTimes()
+        stampedCredits = null
+        _upNextCard.value = null
+        upNext.begin(currentEpisode.value?.id)
+        _introTimes.value = anime?.takeIf { _standalone.value == null }?.let { skipIntroPrefs.get(it.id) } ?: IntroTimes()
+        findIntroTimes()
+    }
+
+    /** Asks online where the intro and credits are, unless that is turned off or browsing is private. */
+    private fun findIntroTimes() {
+        val key = playingKey() ?: return
+        if (onlineTimesFor == key) return
+        onlineTimesFor = key
+        onlineTimes = emptyList()
+        onlineTimesJob?.cancel()
+        val private = incognitoMode || _standalone.value?.let { it.resumeKey == null } == true
+        if (private || !introSkipEnabled || !playerPreferences.onlineIntroTimes().get()) return
+        onlineTimesJob = viewModelScope.launchIO {
+            try {
+                // The length can come a little after the file is opened.
+                val length = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                    while ((duration ?: 0) <= 0) delay(250)
+                    duration
+                } ?: return@launchIO
+                val query = subtitleQuery().copy(alternatives = alternativeTitles())
+                val episode = query.episode ?: return@launchIO
+                val (id, season) = onlineSubtitles.showId(query) ?: return@launchIO
+                val found = onlineIntroTimes.find(id, season, episode, length)
+                if (playingKey() == key) onlineTimes = found
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.DEBUG, e) { "No intro times found" }
+            }
+        }
+    }
+
+    private fun skipWindows() = SkipPicker.windows(_introTimes.value, onlineTimes)
+
+    private fun checkUpNext(position: Int, duration: Int, episode: Episode) {
+        val next = nextEpisodeName()
+        if (next == null || _sleepAtEnd.value || !playerPreferences.upNextCard().get()) {
+            _upNextCard.value = null
+            return
+        }
+        val credits = stampedCredits ?: skipWindows().firstOrNull { it.kind == SkipKind.Outro }
+        when (val step = upNext.tick(position, duration, credits, playerPreferences.autoplayEnabled().get())) {
+            UpNext.Step.Hidden -> _upNextCard.value = null
+            is UpNext.Step.Show -> _upNextCard.value = UpNextCard(next, step.seconds)
+            UpNext.Step.Play -> playUpNext(episode, autoPlay = true)
+        }
+    }
+
+    private fun nextEpisodeName(): String? =
+        if (_standalone.value != null) null else currentPlaylist.value.getOrNull(getCurrentEpisodeIndex() + 1)?.name
+
+    fun playUpNext() {
+        playUpNext(currentEpisode.value ?: return, autoPlay = false)
+    }
+
+    private fun playUpNext(episode: Episode, autoPlay: Boolean) {
+        upNext.play()
+        _upNextCard.value = null
+        // Only the credits were left, so the episode counts as watched whatever its share of the length is.
+        if (!incognitoMode && tickGate.takeCompletion(episode.id ?: -1L)) {
+            updateEpisodeProgressOnComplete(episode)
+            viewModelScope.launchNonCancellable { saveWatchingProgress(episode) }
+        }
+        changeEpisode(previous = false, autoPlay = autoPlay)
+    }
+
+    fun cancelUpNext() {
+        upNext.cancel()
+        _upNextCard.value = null
     }
 
     fun markIntro(kind: SkipKind, start: Boolean) {
@@ -3243,11 +3345,16 @@ class PlayerViewModel @JvmOverloads constructor(
             manualSkipWindow.value = null
             return
         }
-        val window = SkipPicker.pick(_introTimes.value, position)
-        if (window != null && _introTimes.value.auto) {
-            if (autoSkipped.add(window.kind)) seekTo(window.end)
+        if (!introSkipEnabled) return
+        // Credits that end the video are the "Up next" card's business; skipping them would only end the episode.
+        val window = SkipPicker.pick(skipWindows(), position)
+            ?.takeUnless { it.kind == SkipKind.Outro && UpNext.endsWithCredits(it, duration ?: 0) }
+        val auto = _introTimes.value.auto || (autoSkip && window in onlineTimes)
+        if (window != null && auto && window.isFresh(position) && autoSkipped.add(window.kind)) {
+            seekTo(window.end)
             manualSkipWindow.value = null
         } else {
+            _manualSkipFresh.value = window?.isFresh(position) == true
             manualSkipWindow.value = window
         }
     }

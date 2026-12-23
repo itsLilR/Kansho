@@ -1500,6 +1500,7 @@ class PlayerActivity : BaseActivity() {
         if (eofReached && viewModel.consumeSleepAtEnd()) return
         // A browser video has no next episode to look for.
         if (viewModel.standalone.value != null) return
+        if (viewModel.upNextCancelled) return
         // <-- KANSHO
         if (eofReached && playerPreferences.autoplayEnabled().get()) {
             viewModel.changeEpisode(previous = false, autoPlay = true)

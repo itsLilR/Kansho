@@ -221,6 +221,10 @@ fun PlayerControls(
                     bottomRightControls, bottomLeftControls,
                     centerControls, seekbar, playerUpdates,
                 ) = createRefs()
+                // KANSHO -->
+                val upNextRef = createRef()
+                val upNextGap = MaterialTheme.padding.small
+                // <-- KANSHO
 
                 val hasPreviousEpisode by viewModel.hasPreviousEpisode.collectAsState()
                 val hasNextEpisode by viewModel.hasNextEpisode.collectAsState()
@@ -528,13 +532,31 @@ fun PlayerControls(
                 val aniSkipButton by viewModel.skipIntroText.collectAsState()
                 val manualSkipButton by viewModel.manualSkipText.collectAsState(null)
                 val resumeOffer by viewModel.resumeOffer.collectAsState()
-                val skipIntroButton = aniSkipButton ?: manualSkipButton ?: resumeOffer?.let {
+                val manualSkipFresh by viewModel.manualSkipFresh.collectAsState()
+                val upNextCard by viewModel.upNextCard.collectAsState()
+                val skipIntroButton = aniSkipButton ?: manualSkipButton?.takeIf { manualSkipFresh || controlsShown } ?: resumeOffer?.let {
                     stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.player_resume_from, android.text.format.DateUtils.formatElapsedTime(it.toLong()))
                 }
                 // Skip and resume are only useful for a moment, so they show without tapping the screen first. Not in the
                 // tiny picture-in-picture window; the configuration changes when entering it, which re-reads this.
                 androidx.compose.ui.platform.LocalConfiguration.current
                 val inPip = LocalActivity.current?.isInPictureInPictureMode == true
+                // <-- KANSHO
+                // KANSHO -->
+                AnimatedVisibility(
+                    visible = upNextCard != null && !inPip && !areControlsLocked,
+                    enter = fadeIn(playerControlsEnterAnimationSpec()),
+                    exit = fadeOut(playerControlsExitAnimationSpec()),
+                    modifier = Modifier.constrainAs(upNextRef) {
+                        bottom.linkTo(bottomRightControls.top, upNextGap)
+                        end.linkTo(seekbar.end)
+                    },
+                ) {
+                    // Kept while it fades out.
+                    val last = remember { androidx.compose.runtime.mutableStateOf(upNextCard) }
+                    upNextCard?.let { last.value = it }
+                    last.value?.let { UpNextOverlay(it, onPlay = viewModel::playUpNext, onCancel = viewModel::cancelUpNext) }
+                }
                 // <-- KANSHO
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
@@ -566,7 +588,7 @@ fun PlayerControls(
                         // KANSHO -->
                         onPressSkipIntroButton = when {
                             aniSkipButton != null -> viewModel::onSkipIntro
-                            manualSkipButton != null -> viewModel::onManualSkip
+                            manualSkipButton != null && (manualSkipFresh || controlsShown) -> viewModel::onManualSkip
                             else -> viewModel::onResumeOffer
                         },
                         onlySkipButton = !controlsShown,

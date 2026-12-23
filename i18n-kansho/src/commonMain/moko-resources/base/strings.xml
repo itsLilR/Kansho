@@ -200,6 +200,16 @@
     <string name="skip_auto">Skip automatically</string>
     <string name="skip_button_intro">Skip intro</string>
     <string name="skip_button_outro">Skip outro</string>
+    <string name="skip_button_recap">Skip recap</string>
+    <string name="up_next">Up next</string>
+    <string name="up_next_play">Play now</string>
+    <string name="up_next_play_in">Play in %1$d</string>
+    <string name="up_next_cancel">Cancel</string>
+    <string name="pref_autoplay_next">Play the next episode automatically</string>
+    <string name="pref_up_next">Show Up next</string>
+    <string name="pref_up_next_summary">A card near the end of an episode. With automatic play on, it counts down 10 seconds when the credits start; where the credits are not known, the episode plays to its end.</string>
+    <string name="pref_online_intro_times">Find intro and credits times online</string>
+    <string name="pref_online_intro_times_summary">Sends the show\'s title, season and episode to free public services (Cinemeta and TheIntroDB). Off in private tabs and incognito.</string>
     <string name="skip_clear">Clear intro times</string>
     <string name="skip_cleared">Intro times cleared</string>
     <string name="skip_end_before_start">The end has to come after the start</string>

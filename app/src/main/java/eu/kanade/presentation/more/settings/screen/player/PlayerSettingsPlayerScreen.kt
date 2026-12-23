@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import dev.lilrajoo.kansho.i18n.KSR
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
@@ -80,6 +81,17 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                 preference = playerPreferences.switchOnFailure(),
                 title = stringResource(AMMR.strings.player_pref_switch_on_failure),
             ),
+            // KANSHO -->
+            Preference.PreferenceItem.SwitchPreference(
+                preference = playerPreferences.autoplayEnabled(),
+                title = stringResource(KSR.strings.pref_autoplay_next),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = playerPreferences.upNextCard(),
+                title = stringResource(KSR.strings.pref_up_next),
+                subtitle = stringResource(KSR.strings.pref_up_next_summary),
+            ),
+            // <-- KANSHO
             getCastGroup(playerPreferences = playerPreferences),
             Preference.PreferenceItem.ListPreference(
                 preference = playerPreferences.defaultPlayerOrientationType(),
@@ -253,6 +265,14 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                     preference = enableSkipIntro,
                     title = stringResource(AYMR.strings.pref_enable_intro_skip),
                 ),
+                // KANSHO -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = playerPreferences.onlineIntroTimes(),
+                    title = stringResource(KSR.strings.pref_online_intro_times),
+                    subtitle = stringResource(KSR.strings.pref_online_intro_times_summary),
+                    enabled = isIntroSkipEnabled,
+                ),
+                // <-- KANSHO
                 Preference.PreferenceItem.SwitchPreference(
                     preference = enableAutoAniSkip,
                     title = stringResource(AYMR.strings.pref_enable_auto_skip_ani_skip),

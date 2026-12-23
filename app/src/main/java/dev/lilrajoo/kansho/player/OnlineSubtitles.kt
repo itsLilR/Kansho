@@ -140,7 +140,32 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
      * otherwise other names of the show and a season-less numbering are tried too, and the result says it is [SubtitleResults.unconfirmed].
      */
     suspend fun find(q: SubtitleQuery, lenient: Boolean = false): SubtitleResults? {
-        val type = if (q.episode == null) "movie" else "series"
+        val show = identify(q, lenient) ?: return null
+        val meta = show.meta
+        val type = kindOf(q)
+        fun id(season: Int, episode: Int) = "${meta.id}:$season:$episode"
+        val path = if (q.episode == null) meta.id else id(show.season, q.episode)
+        var found = parse(get("$SUBTITLES/subtitles/$type/$path.json"))
+        var unconfirmed = show.doubtful
+        // Sites often count episodes through all the seasons; the sound has to confirm that reading.
+        if (lenient && show.exact && found.isEmpty() && q.episode != null && show.season > 1) {
+            found = parse(get("$SUBTITLES/subtitles/$type/${id(1, q.episode)}.json"))
+            unconfirmed = true
+        }
+        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found, show.exact, unconfirmed)
+    }
+
+    /** The catalogue's entry for what is playing. [doubtful] when only a part of a season has that name. */
+    internal data class Show(val meta: Meta, val season: Int, val exact: Boolean, val doubtful: Boolean)
+
+    /** The IMDb number and season of the show, only when it is the very one [q] names. */
+    suspend fun showId(q: SubtitleQuery): Pair<String, Int>? =
+        identify(q, lenient = true)?.takeIf { it.exact && !it.doubtful }?.let { it.meta.id to it.season }
+
+    private fun kindOf(q: SubtitleQuery) = if (q.episode == null) "movie" else "series"
+
+    private suspend fun identify(q: SubtitleQuery, lenient: Boolean): Show? {
+        val type = kindOf(q)
         // Page titles often end in the name of the site.
         val names = listOf(q.title, q.title.split(SEPARATOR).first().trim())
             .plus(if (lenient) q.alternatives else emptyList())
@@ -168,16 +193,7 @@ class OnlineSubtitles(private val client: OkHttpClient, private val cacheDir: Fi
         // A show with its own entry for a later season starts again at season 1.
         val marker = TitleMatch.parse(meta.name).season
         val season = if (marker != null && marker == q.season && TitleMatch.parse(matchedName).season == null) 1 else q.season ?: 1
-        fun id(season: Int, episode: Int) = "${meta.id}:$season:$episode"
-        val path = if (q.episode == null) meta.id else id(season, q.episode)
-        var found = parse(get("$SUBTITLES/subtitles/$type/$path.json"))
-        var unconfirmed = doubtful
-        // Sites often count episodes through all the seasons; the sound has to confirm that reading.
-        if (lenient && exact && found.isEmpty() && q.episode != null && season > 1) {
-            found = parse(get("$SUBTITLES/subtitles/$type/${id(1, q.episode)}.json"))
-            unconfirmed = true
-        }
-        return SubtitleResults(listOfNotNull(meta.name, meta.releaseInfo).joinToString(" · "), found, exact, unconfirmed)
+        return Show(meta, season, exact, doubtful)
     }
 
     internal fun parse(body: String): List<OnlineSubtitle> = json.decodeFromString<Subs>(body).subtitles
