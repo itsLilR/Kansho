@@ -1480,7 +1480,8 @@ class LibraryScreenModel(
                 val tagGroups = mutableMapOf<String, MutableList<Long>>()
 
                 fastForEach { item ->
-                    val genres = item.libraryManga.manga.genre.orEmpty()
+                    // KANSHO: a genre named twice would list the show twice, and the grid needs each one once
+                    val genres = item.libraryManga.manga.genre.orEmpty().distinct()
                     if (genres.isEmpty()) {
                         tagGroups.getOrPut(defaultTag) { mutableListOf() }.add(item.id)
                     } else {
