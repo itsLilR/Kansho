@@ -62,3 +62,8 @@
 - No origin/claude/* branch has unmerged commits (only an upstream/ branch, not ours). Nothing to merge.
 - Latest full release is 1.8.0; `kansho` tip is the main session's 1.8.1-test2 pre-release. I did not cut a release in parallel.
 - Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
+
+## Run 2026-12-23 (evening scheduled check)
+- No linked sessions running. Only `origin/claude/project-thread-gr1sp4` has 1 commit not in `kansho`; it isn't one of our work-list branches, so I left it unmerged.
+- Latest full release is 1.8.0; `kansho` tip is the main session's 1.8.1-test2 pre-release. No release cut in parallel.
+- Remaining roadmap items need the user's phone test pass (2.0.1 waits on that).
