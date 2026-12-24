@@ -1404,11 +1404,13 @@ class PlayerActivity : BaseActivity() {
         setMpvOptions()
         setMpvMediaTitle()
         setupPlayerOrientation()
+        // KANSHO -->
+        viewModel.loadIntroTimes()
+        // <-- KANSHO
         setupChapters()
         viewModel.checkFileLoaded()
 
         // KANSHO -->
-        viewModel.loadIntroTimes()
         viewModel.offerResume()
         // <-- KANSHO
         // aniSkip stuff

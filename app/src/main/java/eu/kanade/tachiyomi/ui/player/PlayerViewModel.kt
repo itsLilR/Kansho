@@ -1282,7 +1282,14 @@ class PlayerViewModel @JvmOverloads constructor(
     fun addTimestamps(timestamps: List<TimeStamp>) {
         if (timestamps.isEmpty()) return
         // KANSHO -->
-        aniSkipApplied = true
+        stampedKinds = timestamps.mapNotNull {
+            when (it.type) {
+                ChapterType.Opening, ChapterType.MixedOp -> SkipKind.Intro
+                ChapterType.Recap -> SkipKind.Recap
+                ChapterType.Ending -> SkipKind.Outro
+                ChapterType.Other -> null
+            }
+        }.toSet()
         stampedCredits = timestamps.lastOrNull { it.type == ChapterType.Ending }
             ?.let { SkipWindow(SkipKind.Outro, it.start.toInt(), it.end.toInt()) }
         // <-- KANSHO
@@ -1312,7 +1319,17 @@ class PlayerViewModel @JvmOverloads constructor(
                 )
             }.toTypedArray(),
         )
+        // KANSHO -->
+        chapterHandled = false
+        // <-- KANSHO
         mpv.setPropertyNode("chapter-list", node)
+        // KANSHO -->
+        // An opening at 0:00 takes the place of the chapter that was already playing, so mpv reports no change.
+        viewModelScope.launch {
+            delay(500)
+            if (!chapterHandled) onChapterChanged(mpv.getPropertyInt("chapter"))
+        }
+        // <-- KANSHO
     }
 
     private fun updatePausedState() {
@@ -3185,7 +3202,10 @@ class PlayerViewModel @JvmOverloads constructor(
     // KANSHO -->
     private val skipIntroPrefs: SkipIntroPreferences = Injekt.get()
     private val playerMemory: PlayerMemoryPreferences = Injekt.get()
-    private var aniSkipApplied = false
+
+    /** The parts the source or AniSkip marked; those have a skip button of their own. */
+    private var stampedKinds: Set<SkipKind> = emptySet()
+    private var chapterHandled = false
     private val autoSkipped = mutableSetOf<SkipKind>()
 
     private val _introTimes = MutableStateFlow(IntroTimes())
@@ -3225,9 +3245,9 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
-    /** Called once per file load, before AniSkip is asked. */
+    /** Called once per file load, before the source's and AniSkip's marks are added. */
     fun loadIntroTimes() {
-        aniSkipApplied = false
+        stampedKinds = emptySet()
         autoSkipped.clear()
         manualSkipWindow.value = null
         stampedCredits = null
@@ -3243,6 +3263,10 @@ class PlayerViewModel @JvmOverloads constructor(
         if (onlineTimesFor == key) return
         onlineTimesFor = key
         onlineTimes = emptyList()
+        // A server that never got going, or a failed request, is no answer: the next file load asks again.
+        fun askAgain() {
+            if (onlineTimesFor == key) onlineTimesFor = null
+        }
         onlineTimesJob?.cancel()
         val private = incognitoMode || _standalone.value?.let { it.resumeKey == null } == true
         if (private || !introSkipEnabled || !playerPreferences.onlineIntroTimes().get()) return
@@ -3252,16 +3276,18 @@ class PlayerViewModel @JvmOverloads constructor(
                 val length = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
                     while ((duration ?: 0) <= 0) delay(250)
                     duration
-                } ?: return@launchIO
+                } ?: return@launchIO askAgain()
                 val query = subtitleQuery().copy(alternatives = alternativeTitles())
                 val episode = query.episode ?: return@launchIO
                 val (id, season) = onlineSubtitles.showId(query) ?: return@launchIO
                 val found = onlineIntroTimes.find(id, season, episode, length)
                 if (playingKey() == key) onlineTimes = found
+                logcat(LogPriority.INFO) { "Intro times for season $season episode $episode of $length s: ${found.joinToString { "${it.kind} ${it.start}-${it.end}" }}" }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logcat(LogPriority.DEBUG, e) { "No intro times found" }
+                askAgain()
+                logcat(LogPriority.INFO) { "No intro times: ${e.message}" }
             }
         }
     }
@@ -3340,14 +3366,9 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun checkManualSkip(position: Int) {
-        // AniSkip results win whenever they are present.
-        if (aniSkipApplied) {
-            manualSkipWindow.value = null
-            return
-        }
         if (!introSkipEnabled) return
         // Credits that end the video are the "Up next" card's business; skipping them would only end the episode.
-        val window = SkipPicker.pick(skipWindows(), position)
+        val window = SkipPicker.pick(skipWindows().filter { it.kind !in stampedKinds }, position)
             ?.takeUnless { it.kind == SkipKind.Outro && UpNext.endsWithCredits(it, duration ?: 0) }
         val auto = _introTimes.value.auto || (autoSkip && window in onlineTimes)
         if (window != null && auto && window.isFresh(position) && autoSkipped.add(window.kind)) {
@@ -3361,6 +3382,9 @@ class PlayerViewModel @JvmOverloads constructor(
     // <-- KANSHO
 
     fun onChapterChanged(chapterIndex: Int?) {
+        // KANSHO -->
+        chapterHandled = true
+        // <-- KANSHO
         if (chapterIndex == null) return
         if (!introSkipEnabled) return
 
