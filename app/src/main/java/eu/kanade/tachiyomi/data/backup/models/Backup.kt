@@ -65,4 +65,9 @@ data class Backup(
     // Global Popular/Latest feeds
     @ProtoNumber(610) var backupFeeds: List<BackupFeed> = emptyList(),
     // KMK <--
+
+    // KANSHO -->
+    // The websites the user added, one JSON text each
+    @ProtoNumber(700) var backupWebsites: List<String> = emptyList(),
+    // <-- KANSHO
 )

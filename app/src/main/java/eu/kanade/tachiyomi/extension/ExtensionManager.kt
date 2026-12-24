@@ -71,6 +71,11 @@ class ExtensionManager(
     private val installedExtensionMapFlow = MutableStateFlow(emptyMap<String, Extension.Installed>())
     val installedExtensionsFlow = installedExtensionMapFlow.mapExtensions(scope)
 
+    // KANSHO -->
+    /** Unlike the flow's value, complete from the start: a backup can run right after the app was started for it. */
+    val installedExtensions: List<Extension.Installed> get() = installedExtensionMapFlow.value.values.toList()
+    // <-- KANSHO
+
     private val availableExtensionMapFlow = MutableStateFlow(emptyMap<String, Extension.Available>())
 
     val availableExtensionsFlow = availableExtensionMapFlow.mapExtensions(scope)

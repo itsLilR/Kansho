@@ -224,7 +224,7 @@ private class RestoreBackupScreenModel(
     data class State(
         val error: Any? = null,
         val canRestore: Boolean = false,
-        val options: RestoreOptions = RestoreOptions(),
+        val options: RestoreOptions = RestoreOptions(extensions = true), // KANSHO
     )
 }
 

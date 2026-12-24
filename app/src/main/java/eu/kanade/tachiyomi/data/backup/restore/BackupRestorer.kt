@@ -31,6 +31,8 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.kmk.KMR
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -135,6 +137,9 @@ class BackupRestorer(
             }
             if (options.sourceSettings) {
                 restoreSourcePreferences(backup.backupSourcePreferences)
+                // KANSHO -->
+                Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().restore(backup.backupWebsites)
+                // <-- KANSHO
             }
             if (options.libraryEntries) {
                 restoreManga(backup.backupManga, if (options.categories) backup.backupCategories else emptyList())
@@ -145,12 +150,15 @@ class BackupRestorer(
             if (options.customButtons) {
                 restoreCustomButtons(backup.backupCustomButton)
             }
-            if (options.extensions) {
-                restoreExtensions(backup.backupExtensions)
-            }
-
             // TODO: optionally trigger online library + tracker update
         }
+
+        // KANSHO -->
+        // After the repos and settings: those say which extensions are trusted.
+        if (options.extensions) {
+            coroutineScope { restoreExtensions(backup.backupExtensions) }
+        }
+        // <-- KANSHO
     }
 
     context(scope: CoroutineScope)
@@ -320,7 +328,11 @@ class BackupRestorer(
 
     private fun CoroutineScope.restoreExtensions(extensions: List<BackupExtension>) = launch {
         ensureActive()
-        extensionsRestorer.restoreExtensions(extensions)
+        // KANSHO -->
+        extensionsRestorer.restoreExtensions(extensions).forEach {
+            errors.add(Date() to "Extension could not be installed: $it")
+        }
+        // <-- KANSHO
 
         restoreProgress += 1
         notifier.showRestoreProgress(

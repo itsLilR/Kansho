@@ -28,6 +28,18 @@ class WebsiteStore(context: Context) {
     @Synchronized
     fun remove(id: Long) = write(_sites.value.filterNot { it.id == id })
 
+    /** One JSON text per site, for backups. */
+    fun export(): List<String> = _sites.value.map { json.encodeToString(it) }
+
+    /** Adds the sites of a backup; one that is already here takes the backup's settings. Unreadable ones are left out. */
+    @Synchronized
+    fun restore(backup: List<String>) {
+        val restored = backup.mapNotNull { runCatching { json.decodeFromString<SiteConfig>(it) }.getOrNull() }.associateBy { it.id }
+        if (restored.isEmpty()) return
+        val here = _sites.value
+        write(here.map { restored[it.id] ?: it } + restored.values.filter { r -> here.none { it.id == r.id } })
+    }
+
     private fun write(list: List<SiteConfig>) {
         prefs.edit().putString(KEY, json.encodeToString(list)).apply()
         _sites.value = list

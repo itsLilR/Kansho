@@ -142,6 +142,6 @@ private class CreateBackupScreenModel : StateScreenModel<CreateBackupScreenModel
 
     @Immutable
     data class State(
-        val options: BackupOptions = BackupOptions(),
+        val options: BackupOptions = BackupOptions(extensions = true), // KANSHO
     )
 }

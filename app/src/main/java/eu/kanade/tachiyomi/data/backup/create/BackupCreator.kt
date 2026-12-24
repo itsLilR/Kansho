@@ -136,6 +136,10 @@ class BackupCreator(
                 // KMK -->
                 backupFeeds = backupFeeds(options),
                 // KMK <--
+
+                // KANSHO -->
+                backupWebsites = backupWebsites(options),
+                // <-- KANSHO
             )
 
             val byteArray = parser.encodeToByteArray(Backup.serializer(), backup)
@@ -226,6 +230,14 @@ class BackupCreator(
         return feedBackupCreator()
     }
     // KMK <--
+
+    // KANSHO -->
+    private fun backupWebsites(options: BackupOptions): List<String> {
+        if (!options.sourceSettings) return emptyList()
+
+        return Injekt.get<dev.lilrajoo.kansho.websource.WebsiteStore>().export()
+    }
+    // <-- KANSHO
 
     private fun backupExtensions(options: BackupOptions): List<BackupExtension> {
         if (!options.extensions) return emptyList()

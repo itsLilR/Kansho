@@ -49,7 +49,7 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
         setForegroundSafely()
 
         val options = inputData.getBooleanArray(OPTIONS_KEY)?.let { BackupOptions.fromBooleanArray(it) }
-            ?: BackupOptions()
+            ?: BackupOptions(extensions = true) // KANSHO
 
         return try {
             val location = BackupCreator(context, isAutoBackup).backup(uri, options)
