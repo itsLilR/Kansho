@@ -1149,7 +1149,7 @@ class PlayerActivity : BaseActivity() {
             setTorrentError(Exception(stringResource(KSR.strings.torrent_not_supported)))
         } else {
             // ANK -->
-            loadFile(parseVideoUrl(video.videoUrl)!!, video.mpvArgs)
+            loadFile(viewModel.piecesFor(video) ?: parseVideoUrl(video.videoUrl)!!, video.mpvArgs)
             // ANK <--
         }
 

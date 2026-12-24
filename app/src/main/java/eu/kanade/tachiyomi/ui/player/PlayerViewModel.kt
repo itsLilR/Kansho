@@ -2439,6 +2439,9 @@ class PlayerViewModel @JvmOverloads constructor(
             selectedHosterState.getChangedAt(videoIndex, resolvedVideo, Video.State.Ready),
         )
 
+        // KANSHO -->
+        preparePieces(resolvedVideo)
+        // <-- KANSHO
         _currentVideo.update { _ -> resolvedVideo }
         if (hasLoadedTracks.value) {
             clearTracks()
@@ -2512,6 +2515,29 @@ class PlayerViewModel @JvmOverloads constructor(
         updateIsLoadingHosters(false)
         updateIsLoadingEpisode(true)
         viewModelScope.launchIO { loadVideo(null, videos.first(), 0, 0) }
+    }
+
+    private var pieces: Pair<Video, String?>? = null
+
+    /** A list of pieces to play instead of the address, for browser streams the player can't jump around in. */
+    fun piecesFor(video: Video): String? = pieces?.takeIf { it.first === video }?.second
+
+    private suspend fun preparePieces(video: Video) {
+        // Only the browser's HLS streams carry this option, see StandalonePlay.videos().
+        if (_standalone.value == null || video.mpvArgs.none { it.first == "demuxer-lavf-o" }) return
+        val bitrate = video.mpvArgs.firstOrNull { it.first == "hls-bitrate" }?.second?.toLongOrNull()
+        val client = Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>().client.newBuilder()
+            .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        val list = withIOContext {
+            runCatching {
+                dev.lilrajoo.kansho.browser.PiecedHls.build(video.videoUrl, bitrate) { url ->
+                    val request = okhttp3.Request.Builder().url(url).apply { video.headers?.let(::headers) }.build()
+                    client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
+                }
+            }.getOrNull()
+        }
+        pieces = video to list
     }
 
     fun endStandalone() {
