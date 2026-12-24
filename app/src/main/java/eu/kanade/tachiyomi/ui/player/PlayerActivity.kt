@@ -1052,6 +1052,9 @@ class PlayerActivity : BaseActivity() {
     internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false) {
         viewModel.sheetShown.update { _ -> Sheets.None }
         viewModel.panelShown.update { _ -> Panels.None }
+        // KANSHO -->
+        viewModel.hideUpNext()
+        // <-- KANSHO
         viewModel.pause()
         viewModel.clearTracks()
         viewModel.isLoading.update { _ -> true }

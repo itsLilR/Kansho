@@ -3326,6 +3326,11 @@ class PlayerViewModel @JvmOverloads constructor(
         changeEpisode(previous = false, autoPlay = autoPlay)
     }
 
+    /** The next episode is on its way; its server can take a while, and the card would stay over the loading screen. */
+    fun hideUpNext() {
+        _upNextCard.value = null
+    }
+
     fun cancelUpNext() {
         upNext.cancel()
         _upNextCard.value = null
