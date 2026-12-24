@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test7 (pre-release):** Backups now include the websites you added and your extensions, and restoring installs the extensions without a pop-up for each
 - **1.9.0-test6 (pre-release):** Up next card with countdown, intro and credits times found online for more shows, the play button names the episode, and the skip and resume buttons stay on screen when the controls are hidden
 - **1.9.0-test2 (pre-release):** Episodes from websites you added open again; when a site keeps its video in its own player, its page opens in the Browser tab
 - **1.8.1-test2 (pre-release):** Match a website's or your own subtitles to the sound; better subtitle matching for anime; search and episode lists work on more added sites; less work while scrolling the library and playing
