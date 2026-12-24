@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.core.graphics.toColorInt
@@ -541,6 +542,11 @@ fun PlayerControls(
                 // tiny picture-in-picture window; the configuration changes when entering it, which re-reads this.
                 androidx.compose.ui.platform.LocalConfiguration.current
                 val inPip = LocalActivity.current?.isInPictureInPictureMode == true
+                val bottomRightShown = (controlsShown || (skipIntroButton != null && !inPip)) && !areControlsLocked
+                // Hidden parts leave the layout, and what is linked to them would end up off the screen. So without the
+                // seek bar these keep their place by its height.
+                val seekbarShown = (controlsShown || seekBarShown) && !areControlsLocked
+                val seekbarSpace = MaterialTheme.padding.medium + 48.dp
                 // <-- KANSHO
                 // KANSHO -->
                 AnimatedVisibility(
@@ -548,8 +554,12 @@ fun PlayerControls(
                     enter = fadeIn(playerControlsEnterAnimationSpec()),
                     exit = fadeOut(playerControlsExitAnimationSpec()),
                     modifier = Modifier.constrainAs(upNextRef) {
-                        bottom.linkTo(bottomRightControls.top, upNextGap)
-                        end.linkTo(seekbar.end)
+                        if (bottomRightShown) {
+                            bottom.linkTo(bottomRightControls.top, upNextGap)
+                        } else {
+                            bottom.linkTo(parent.bottom, seekbarSpace + 48.dp + upNextGap)
+                        }
+                        end.linkTo(parent.end)
                     },
                 ) {
                     // Kept while it fades out.
@@ -561,7 +571,7 @@ fun PlayerControls(
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
                     // KANSHO -->
-                    (controlsShown || (skipIntroButton != null && !inPip)) && !areControlsLocked,
+                    bottomRightShown,
                     // <-- KANSHO
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
@@ -576,8 +586,10 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(bottomRightControls) {
-                        bottom.linkTo(seekbar.top)
-                        end.linkTo(seekbar.end)
+                        // KANSHO -->
+                        if (seekbarShown) bottom.linkTo(seekbar.top) else bottom.linkTo(parent.bottom, seekbarSpace)
+                        end.linkTo(parent.end)
+                        // <-- KANSHO
                     },
                 ) {
                     val activity = LocalActivity.current as PlayerActivity
