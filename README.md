@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test8 (pre-release):** Videos from websites you added keep playing after you jump forwards or back, instead of spinning forever
 - **1.9.0-test7 (pre-release):** Backups now include the websites you added and your extensions, and restoring installs the extensions without a pop-up for each
 - **1.9.0-test6 (pre-release):** Up next card with countdown, intro and credits times found online for more shows, the play button names the episode, and the skip and resume buttons stay on screen when the controls are hidden
 - **1.9.0-test2 (pre-release):** Episodes from websites you added open again; when a site keeps its video in its own player, its page opens in the Browser tab

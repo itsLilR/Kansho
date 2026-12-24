@@ -2535,8 +2535,9 @@ class PlayerViewModel @JvmOverloads constructor(
                     val request = okhttp3.Request.Builder().url(url).apply { video.headers?.let(::headers) }.build()
                     client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
                 }
-            }.getOrNull()
+            }.onFailure { logcat(LogPriority.WARN, it) { "Piece list failed" } }.getOrNull()
         }
+        logcat(LogPriority.INFO) { if (list == null) "Piece list not used" else "Piece list: ${list.length} characters" }
         pieces = video to list
     }
 
