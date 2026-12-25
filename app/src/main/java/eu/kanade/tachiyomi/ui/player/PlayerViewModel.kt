@@ -32,6 +32,7 @@ import animiru.feature.mpvfiles.MpvConfig.Companion.MPV_DIR
 import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
 import dev.lilrajoo.kansho.i18n.KSR
+import dev.lilrajoo.kansho.player.BurnedInSubtitles
 import dev.lilrajoo.kansho.player.LocalSubtitles
 import dev.lilrajoo.kansho.player.OnlineSubtitle
 import dev.lilrajoo.kansho.player.OnlineSubtitles
@@ -738,7 +739,15 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         if (preferredSubtitle == null) {
             hasLoadedSubs.update { _ -> true }
-            if (!memory.subOff) findSubtitles(listOfNotNull(memory.sub ?: seriesLang?.sub)) // KANSHO
+            // KANSHO -->
+            if (!memory.subOff) {
+                findSubtitles(
+                    listOfNotNull(memory.sub ?: seriesLang?.sub),
+                    hasTracks = embeddedSubs.isNotEmpty() || externalSubs.isNotEmpty(),
+                    audioLanguages = embeddedAudio.mapNotNull { it.lang } + externalAudio.map { it.lang },
+                )
+            }
+            // <-- KANSHO
         } else {
             selectSub(preferredSubtitle)
         }
@@ -854,7 +863,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val timedFiles = java.util.concurrent.ConcurrentHashMap<String, File>()
 
     /** Finds subtitles online when the video has none in a wanted language, unless that is turned off or browsing is private. */
-    private fun findSubtitles(languages: List<String>) {
+    private fun findSubtitles(languages: List<String>, hasTracks: Boolean, audioLanguages: List<String>) {
         val key = playingKey() ?: return
         val private = incognitoMode || _standalone.value?.let { it.resumeKey == null } == true
         if (private || searchedFor == key || !subtitlePreferences.findSubtitles().get()) return
@@ -864,6 +873,10 @@ class PlayerViewModel @JvmOverloads constructor(
         subtitleJobFor = key
         subtitleJob = viewModelScope.launchIO {
             try {
+                if (subtitlesBurnedIn(hasTracks, languages.isNotEmpty(), audioLanguages)) {
+                    logcat(LogPriority.INFO) { "Subtitles not looked up: this anime likely has them in the picture" }
+                    return@launchIO
+                }
                 isLoadingEpisode.first { !it }
                 delay(2000) // the video goes first
                 // A title that isn't the very show (and season) looked for would bring up the wrong one.
@@ -916,6 +929,21 @@ class PlayerViewModel @JvmOverloads constructor(
                 logcat(LogPriority.WARN, e) { "No subtitles could be found online" }
             }
         }
+    }
+
+    private suspend fun subtitlesBurnedIn(hasTracks: Boolean, askedBefore: Boolean, audioLanguages: List<String>): Boolean {
+        val anime = currentAnime.value
+        val page = _standalone.value
+        val source = currentSource.value
+        return BurnedInSubtitles.likely(
+            hasSubtitleTracks = hasTracks,
+            askedBefore = askedBefore,
+            categories = anime?.let { a -> runCatching { getCategories.await(a.id).map { it.name } }.getOrNull() }.orEmpty(),
+            genres = anime?.genre.orEmpty(),
+            audioLanguages = audioLanguages,
+            fromExtension = page == null && source is HttpSource && source !is dev.lilrajoo.kansho.websource.WebSource,
+            page = page?.let { "${it.pageTitle} ${it.pageUrl}" }.orEmpty(),
+        )
     }
 
     /** Other names of the show the app already has, from its trackers and its own entry. Only read, nothing is fetched. */
