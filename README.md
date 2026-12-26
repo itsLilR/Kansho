@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test9 (pre-release):** Anime with no subtitle track no longer gets online subtitles added on top of the ones already in the picture
 - **1.9.0-test8 (pre-release):** Videos from websites you added keep playing after you jump forwards or back, instead of spinning forever
 - **1.9.0-test7 (pre-release):** Backups now include the websites you added and your extensions, and restoring installs the extensions without a pop-up for each
 - **1.9.0-test6 (pre-release):** Up next card with countdown, intro and credits times found online for more shows, the play button names the episode, and the skip and resume buttons stay on screen when the controls are hidden
