@@ -656,6 +656,13 @@ class PlayerViewModel @JvmOverloads constructor(
         // `clearTracks()`, which would leave that window wide open.
         if (value) clearLoadedTrackStates()
         // ANK <--
+        // KANSHO -->
+        // A Skip button from the outgoing file must not stay on over the next one.
+        if (value) {
+            _skipIntroText.value = null
+            netflixTimeout.value = null
+        }
+        // <-- KANSHO
         _isLoadingEpisode.update { _ -> value }
     }
 

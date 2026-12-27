@@ -8,7 +8,7 @@ import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
-import eu.kanade.tachiyomi.data.backup.models.withPrivateDiscordAccounts
+import eu.kanade.tachiyomi.data.backup.models.withPrivateKeys
 import eu.kanade.tachiyomi.data.backup.models.withPrivateTmdbKey
 import eu.kanade.tachiyomi.data.backup.models.withReadableTmdbKey
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -28,7 +28,7 @@ class PreferenceBackupCreator(
     fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
         return preferenceStore.getAll().toBackupPreferences()
             // ANK -->
-            .withPrivateDiscordAccounts()
+            .withPrivateKeys()
             // ANK <--
             // KANSHO -->
             .withPrivateTmdbKey()
