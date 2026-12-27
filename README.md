@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android%2014%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![Status](https://img.shields.io/badge/version-1.8.0-blue)
+![Status](https://img.shields.io/badge/version-1.10.0-blue)
 ![Based on](https://img.shields.io/badge/based%20on-Anikku-0877d2)
 ![Tested on](https://img.shields.io/badge/tested%20on-OPPO%20Find%20X9%20Pro-1BA784)
 
@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.10.0:** Up next card and intro and credits skipping for more shows; backups include your added websites and extensions; videos from added websites can be jumped through; subtitle, lock screen and Skip button fixes; simpler player top bar and loading placeholders; latest Anikku fixes. Includes everything from the 1.9.0 test versions
 - **1.9.0-test12 (pre-release):** The Skip button no longer stays on into the next episode, sync passwords are left out of backups (from Anikku), and the player code is tidied so Anikku updates are easier to take
 - **1.9.0-test10 (pre-release):** The lock screen shows the right play or pause button, the player top bar is simpler (autoplay moved to More), and loading screens show placeholders
 - **1.9.0-test9 (pre-release):** Anime with no subtitle track no longer gets online subtitles added on top of the ones already in the picture
