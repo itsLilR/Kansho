@@ -49,12 +49,30 @@ class PagePlayback(private val host: PlayerHost) {
 
     private var pieces: Pair<Video, String?>? = null
 
-    /** A list of pieces to play instead of the address, for browser streams the player can't jump around in. */
+    /** A list of pieces to play instead of the address, for streams the player can't jump around in. */
     fun piecesFor(video: Video): String? = pieces?.takeIf { it.first === video }?.second
 
+    /** The list for a library video that stalled, see [StallRescue]. */
+    private var rescued: Pair<String, String>? = null
+
+    private var reloadAt: Long? = null
+
+    /** [millis] is where the video stalled: the saved position can still be from before the jump. */
+    fun useList(url: String, list: String, millis: Long?) {
+        rescued = url to list
+        reloadAt = millis
+    }
+
+    /** Where to start the video being loaded, if it is one that stalled. */
+    fun takeReloadPosition(): Long? = reloadAt.also { reloadAt = null }
+
     suspend fun preparePieces(video: Video) {
+        if (standalone.value == null) {
+            pieces = video to rescued?.takeIf { it.first == video.videoUrl }?.second
+            return
+        }
         // Only the browser's HLS streams carry this option, see StandalonePlay.videos().
-        if (standalone.value == null || video.mpvArgs.none { it.first == "demuxer-lavf-o" }) return
+        if (video.mpvArgs.none { it.first == "demuxer-lavf-o" }) return
         val bitrate = video.mpvArgs.firstOrNull { it.first == "hls-bitrate" }?.second?.toLongOrNull()
         val client = Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>().client.newBuilder()
             .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)

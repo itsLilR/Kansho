@@ -323,7 +323,7 @@ class PlayerActivity : BaseActivity() {
                         changeEpisode(event.episodeId, event.autoPlay)
                     }
                     is PlayerViewModel.Event.SetVideo -> {
-                        setVideo(event.video)
+                        setVideo(event.video, viewModel.page.takeReloadPosition()) // KANSHO
                     }
                     is PlayerViewModel.Event.SetStatusBar -> {
                         if (event.show) {
