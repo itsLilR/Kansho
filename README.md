@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test12 (pre-release):** The Skip button no longer stays on into the next episode, sync passwords are left out of backups (from Anikku), and the player code is tidied so Anikku updates are easier to take
 - **1.9.0-test10 (pre-release):** The lock screen shows the right play or pause button, the player top bar is simpler (autoplay moved to More), and loading screens show placeholders
 - **1.9.0-test9 (pre-release):** Anime with no subtitle track no longer gets online subtitles added on top of the ones already in the picture
 - **1.9.0-test8 (pre-release):** Videos from websites you added keep playing after you jump forwards or back, instead of spinning forever
