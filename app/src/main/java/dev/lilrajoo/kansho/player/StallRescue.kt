@@ -50,12 +50,18 @@ class StallRescue(private val host: PlayerHost, private val page: PagePlayback) 
             val timer = StallTimer(CHECKS)
             while (true) {
                 delay(CHECK_MILLIS)
-                val waiting = !host.isLoadingEpisode.value &&
-                    (host.mpv.getPropertyBoolean("seeking") == true || host.mpv.getPropertyBoolean("paused-for-cache") == true)
-                if (timer.tick(waiting, host.pos)) break
+                if (timer.tick(isWaiting(), host.pos)) break
             }
             rescue(video)
         }
+    }
+
+    /** The same signs that put the spinner on screen, plus a jump that has not finished. */
+    private fun isWaiting(): Boolean {
+        if (host.isLoadingEpisode.value) return false
+        val idle = host.mpv.getPropertyBoolean("core-idle") == true && host.mpv.getPropertyBoolean("pause") == false
+        return idle || host.mpv.getPropertyBoolean("seeking") == true ||
+            host.mpv.getPropertyBoolean("paused-for-cache") == true
     }
 
     private suspend fun rescue(video: Video) {

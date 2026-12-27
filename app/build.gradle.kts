@@ -26,8 +26,8 @@ android {
         // <-- KANSHO
 
         // KANSHO -->
-        versionCode = 73
-        versionName = "1.10.0"
+        versionCode = 80
+        versionName = "1.10.2"
         // <-- KANSHO
 
         // KANSHO --> English-only
