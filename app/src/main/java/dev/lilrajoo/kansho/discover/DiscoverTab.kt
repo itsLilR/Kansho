@@ -47,6 +47,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
+import dev.lilrajoo.kansho.PosterRowPlaceholder
 import dev.lilrajoo.kansho.i18n.KSR
 import dev.lilrajoo.kansho.tmdb.DiscoverPlans
 import dev.lilrajoo.kansho.tmdb.DiscoverRow
@@ -134,7 +135,7 @@ private fun Rows(state: DiscoverState, model: DiscoverModel, openSettings: () ->
                     Text(stringResource(KSR.strings.discover_row_failed))
                     TextButton(onClick = model::retry) { Text(stringResource(KSR.strings.discover_retry)) }
                 }
-                else -> Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(5f))
+                else -> PosterRowPlaceholder()
             }
         }
     }
@@ -313,6 +314,8 @@ private fun SearchResults(state: DiscoverState, model: DiscoverModel, openManga:
                             }
                         }
                     }
+                } else if (section.loading) {
+                    PosterRowPlaceholder()
                 }
             }
         }
