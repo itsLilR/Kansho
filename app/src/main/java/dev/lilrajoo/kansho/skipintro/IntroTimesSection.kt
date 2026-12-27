@@ -22,16 +22,16 @@ import tachiyomi.presentation.core.i18n.stringResource
 /** The mark buttons and the auto-skip switch, shown in the player's More sheet. */
 @Composable
 fun IntroTimesSection(viewModel: PlayerViewModel) {
-    val times by viewModel.introTimes.collectAsState()
+    val times by viewModel.skip.introTimes.collectAsState()
     Text(text = stringResource(KSR.strings.skip_intro_title))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
-        Mark(KSR.strings.skip_mark_intro_start) { viewModel.markIntro(SkipKind.Intro, true) }
-        Mark(KSR.strings.skip_mark_intro_end) { viewModel.markIntro(SkipKind.Intro, false) }
-        Mark(KSR.strings.skip_mark_outro_start) { viewModel.markIntro(SkipKind.Outro, true) }
-        Mark(KSR.strings.skip_mark_outro_end) { viewModel.markIntro(SkipKind.Outro, false) }
+        Mark(KSR.strings.skip_mark_intro_start) { viewModel.skip.markIntro(SkipKind.Intro, true) }
+        Mark(KSR.strings.skip_mark_intro_end) { viewModel.skip.markIntro(SkipKind.Intro, false) }
+        Mark(KSR.strings.skip_mark_outro_start) { viewModel.skip.markIntro(SkipKind.Outro, true) }
+        Mark(KSR.strings.skip_mark_outro_end) { viewModel.skip.markIntro(SkipKind.Outro, false) }
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -39,7 +39,7 @@ fun IntroTimesSection(viewModel: PlayerViewModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = stringResource(KSR.strings.skip_auto))
-        Switch(checked = times.auto, onCheckedChange = viewModel::setAutoSkipIntro)
+        Switch(checked = times.auto, onCheckedChange = viewModel.skip::setAutoSkipIntro)
     }
 }
 

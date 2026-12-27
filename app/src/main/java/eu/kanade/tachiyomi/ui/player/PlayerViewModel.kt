@@ -36,8 +36,12 @@ import dev.lilrajoo.kansho.player.BurnedInSubtitles
 import dev.lilrajoo.kansho.player.LocalSubtitles
 import dev.lilrajoo.kansho.player.OnlineSubtitle
 import dev.lilrajoo.kansho.player.OnlineSubtitles
+import dev.lilrajoo.kansho.player.PagePlayback
+import dev.lilrajoo.kansho.player.PlayerHost
 import dev.lilrajoo.kansho.player.PlayerMemory
 import dev.lilrajoo.kansho.player.PlayerMemoryPreferences
+import dev.lilrajoo.kansho.player.PlayerSkip
+import dev.lilrajoo.kansho.player.PlayerSubtitles
 import dev.lilrajoo.kansho.player.SoundSampler
 import dev.lilrajoo.kansho.player.StandalonePlay
 import dev.lilrajoo.kansho.player.StandalonePositions
@@ -121,13 +125,16 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -411,6 +418,52 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
     // ANK <--
+
+    // KANSHO -->
+    // Kansho's own player features live in dev/lilrajoo/kansho/player. This is all they see of this class:
+    // if an Anikku update renames something here, fix it in this one place.
+    // Keep it above `init`: the player calls into these while this class is still being created.
+    private val host = object : PlayerHost {
+        override val context: Application get() = this@PlayerViewModel.context
+        override val mpv: MPV get() = this@PlayerViewModel.mpv
+        override val scope: CoroutineScope get() = viewModelScope
+        override val events: SendChannel<Event> get() = eventChannel
+        override val anime: Anime? get() = this@PlayerViewModel.anime
+        override val currentAnime: StateFlow<Anime?> get() = this@PlayerViewModel.currentAnime
+        override val currentEpisode: StateFlow<Episode?> get() = this@PlayerViewModel.currentEpisode
+        override val currentSource: StateFlow<AnimeSource?> get() = this@PlayerViewModel.currentSource
+        override val currentVideo: StateFlow<Video?> get() = this@PlayerViewModel.currentVideo
+        override val currentPlaylist: StateFlow<List<Episode>> get() = this@PlayerViewModel.currentPlaylist
+        override val standalone: StateFlow<StandalonePlay?> get() = this@PlayerViewModel.standalone
+        override val isLoadingEpisode: StateFlow<Boolean> get() = this@PlayerViewModel.isLoadingEpisode
+        override val externalSubtitleTracks: StateFlow<List<VideoTrack.External>> get() = this@PlayerViewModel.externalSubtitleTracks
+        override val pos: Int? get() = this@PlayerViewModel.pos
+        override val duration: Int? get() = this@PlayerViewModel.duration
+        override val incognitoMode: Boolean get() = this@PlayerViewModel.incognitoMode
+        override val introSkipEnabled: Boolean get() = this@PlayerViewModel.introSkipEnabled
+        override val sleepArmed: Boolean get() = _sleepAtEnd.value
+        override fun seekTo(seconds: Int) = this@PlayerViewModel.seekTo(seconds)
+        override fun selectSub(track: VideoTrack) = this@PlayerViewModel.selectSub(track)
+        override fun selectAudio(track: VideoTrack) = this@PlayerViewModel.selectAudio(track)
+        override fun addSubtitleTrack(track: VideoTrack.External) = _externalSubtitleTracks.update { it + track }
+        override fun updateSubtitleTrackAt(index: Int, transform: (VideoTrack.External) -> VideoTrack.External) =
+            this@PlayerViewModel.updateSubtitleTrackAt(index, transform)
+        override fun onTrackLoadedFailure(url: String) = this@PlayerViewModel.onTrackLoadedFailure(url)
+        override fun currentEpisodeIndex() = getCurrentEpisodeIndex()
+        override fun changeEpisode(previous: Boolean, autoPlay: Boolean) =
+            this@PlayerViewModel.changeEpisode(previous, autoPlay)
+        override fun completeEpisode(episode: Episode) {
+            if (incognitoMode || !tickGate.takeCompletion(episode.id ?: -1L)) return
+            updateEpisodeProgressOnComplete(episode)
+            viewModelScope.launchNonCancellable { saveWatchingProgress(episode) }
+        }
+        override fun onPageSecond(position: Int) = skip.checkManualSkip(position)
+    }
+
+    val subtitles: PlayerSubtitles by lazy { PlayerSubtitles(host) }
+    val skip: PlayerSkip by lazy { PlayerSkip(host, subtitles) }
+    val page: PagePlayback by lazy { PagePlayback(host) }
+    // <-- KANSHO
 
     init {
         viewModelScope.launchIO {
@@ -698,12 +751,11 @@ class PlayerViewModel @JvmOverloads constructor(
         mpv.setPropertyBoolean("secondary-sid", false)
         mpv.setPropertyBoolean("aid", false)
         // ANK <--
-        if (subtitleJobFor != playingKey()) subtitleJob?.cancel() // KANSHO: it was for the previous video
         val embeddedSubs = tracks.filter { it.isSubtitle }
         val embeddedAudio = tracks.filter { it.isAudio }
         val externalSubs = currentVideo.value?.subtitleTracks.orEmpty().distinctBy { it.url }
             // KANSHO -->
-            .plus(addedSubtitles())
+            .plus(subtitles.addedSubtitles())
             .distinctBy { it.url }
             // <-- KANSHO
             .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
@@ -713,36 +765,26 @@ class PlayerViewModel @JvmOverloads constructor(
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
 
-        // KANSHO -->
-        val seriesLang = currentAnime.value?.id?.let { id ->
-            runBlocking { runCatching { getSeriesLanguage.await(id) }.getOrNull() }
-        }
-        val memory = currentAnime.value?.id?.let { playerMemory.get(it) }
-            ?: pageMemory.takeIf { pageMemoryFor == playingKey() }
-            ?: PlayerMemory(subOff = _standalone.value?.resumeKey?.let(standalonePositions::subtitlesOff) == true)
-        memory.speed?.let { mpv.setPropertyFloat("speed", it) }
-        // <-- KANSHO
-        // Another quality of the same video keeps the subtitle the user picked.
-        val pickedSubtitle = externalSubs.firstOrNull { it.data.url == pickedSubtitleUrl && subtitlesFor == playingKey() }
-        val preferredSubtitle = if (pickedSubtitle != null) {
-            pickedSubtitle
-        } else if (memory.subOff) {
+        val choices = subtitles.onTracks(externalSubs) // KANSHO
+        val preferredSubtitle = if (choices.picked != null) {
+            choices.picked
+        } else if (choices.off) {
             null
         } else {
             trackSelect.getPreferredTrackIndex(
                 tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
                 subtitle = true,
                 // KANSHO -->
-                seriesLang = memory.sub ?: seriesLang?.sub,
+                seriesLang = choices.sub,
                 // <-- KANSHO
             )
         }
         if (preferredSubtitle == null) {
             hasLoadedSubs.update { _ -> true }
             // KANSHO -->
-            if (!memory.subOff) {
-                findSubtitles(
-                    listOfNotNull(memory.sub ?: seriesLang?.sub),
+            if (!choices.off) {
+                subtitles.findSubtitles(
+                    listOfNotNull(choices.sub),
                     hasTracks = embeddedSubs.isNotEmpty() || externalSubs.isNotEmpty(),
                     audioLanguages = embeddedAudio.mapNotNull { it.lang } + externalAudio.map { it.lang },
                 )
@@ -756,7 +798,7 @@ class PlayerViewModel @JvmOverloads constructor(
             tracks = embeddedAudio.map { VideoTrack.Internal(it) } + externalAudio,
             subtitle = false,
             // KANSHO -->
-            seriesLang = memory.audio ?: seriesLang?.audio,
+            seriesLang = choices.audio,
             // <-- KANSHO
         )
         if (preferredAudio == null) {
@@ -787,369 +829,19 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun addSubtitle(uri: Uri) {
-        updateMemory { it.copy(subOff = false) } // KANSHO
+        subtitles.updateMemory { it.copy(subOff = false) } // KANSHO
         val url = uri.toString()
         val isContentUri = url.startsWith("content://")
         val path = (if (isContentUri) uri.openContentFd(context.applicationContext) else url)
             ?: return
         val name = if (isContentUri) uri.getFileName(context.applicationContext) else null
-        addedFiles[path] = uri // KANSHO
+        subtitles.onSubtitleAdded(path, uri) // KANSHO
         if (name == null) {
             mpv.command("sub-add", path, "cached")
         } else {
             mpv.command("sub-add", path, "cached", name)
         }
     }
-
-    // KANSHO -->
-    val onlineSubtitles by lazy { OnlineSubtitles(Injekt.get<NetworkHelper>().nonCloudflareClient, context.cacheDir) }
-
-    private var subtitlesFor: Any? = null
-    private var addedTracks = emptyList<Track>()
-    private var pickedSubtitleUrl: String? = null
-
-    /** The video being played, whichever of its streams is used. */
-    private fun playingKey(): Any? = _standalone.value ?: currentEpisode.value?.id
-
-    /** Subtitle choice for a browser video, kept while it plays so another quality doesn't undo it. */
-    private var pageMemory = PlayerMemory()
-    private var pageMemoryFor: Any? = null
-
-    private fun updateMemory(change: (PlayerMemory) -> PlayerMemory) {
-        val animeId = currentAnime.value?.id
-        if (animeId != null) return playerMemory.update(animeId, change)
-        val key = playingKey()
-        pageMemory = change(if (pageMemoryFor == key) pageMemory else PlayerMemory())
-        pageMemoryFor = key
-        _standalone.value?.resumeKey?.let { standalonePositions.setSubtitlesOff(it, pageMemory.subOff) }
-    }
-
-    private fun addedSubtitles() = addedTracks.takeIf { subtitlesFor == playingKey() }.orEmpty()
-
-    private fun rememberPicked(url: String?) {
-        val key = playingKey()
-        if (subtitlesFor != key) addedTracks = emptyList()
-        subtitlesFor = key
-        pickedSubtitleUrl = url
-    }
-
-    /** The show and episode being played, as far as they can be told, to look subtitles up. */
-    fun subtitleQuery(): SubtitleQuery {
-        _standalone.value?.let { return SubtitleQuery.guess(it.pageTitle, it.pageUrl, it.title) }
-        val show = currentAnime.value?.title.orEmpty()
-        val episode = currentEpisode.value ?: return SubtitleQuery(show)
-        val named = SubtitleQuery.guess(episode.name, episode.url)
-        val inShow = SubtitleQuery.guess(show)
-        // Added sites fold the season into the number.
-        val number = episode.episode_number
-        val titleSeason = TitleMatch.explicitSeason(show)
-        val season = if (number >= 10_000f) (number / 10_000f).toInt() else named.season?.takeIf { it > 1 } ?: titleSeason?.first
-        val inSeason = (if (number >= 10_000f) number % 10_000f else number).toInt().takeIf { it > 0 }
-        val movie = currentPlaylist.value.size == 1 && named.episode == null
-        return SubtitleQuery(
-            (titleSeason?.second ?: show).replace(Regex("\\s*\\((19|20)\\d{2}\\)\\s*$"), "").trim(' ', '-', ':'),
-            inShow.year,
-            if (movie) null else season ?: 1,
-            if (movie) null else named.episode ?: inSeason,
-        )
-    }
-
-    /** The job that looks for subtitles or lines them up with the sound; only one video is played at a time. */
-    private var subtitleJob: Job? = null
-    private var subtitleJobFor: Any? = null
-    private var searchedFor: Any? = null
-
-    /** Subtitle files with corrected timing, by the address of the original. */
-    private val timedFiles = java.util.concurrent.ConcurrentHashMap<String, File>()
-
-    /** Finds subtitles online when the video has none in a wanted language, unless that is turned off or browsing is private. */
-    private fun findSubtitles(languages: List<String>, hasTracks: Boolean, audioLanguages: List<String>) {
-        val key = playingKey() ?: return
-        val private = incognitoMode || _standalone.value?.let { it.resumeKey == null } == true
-        if (private || searchedFor == key || !subtitlePreferences.findSubtitles().get()) return
-        searchedFor = key
-        val wanted = languages + subtitlePreferences.preferredSubLanguages().get().parseCommaSeparatedList().ifEmpty { listOf("eng") }
-        subtitleJob?.cancel()
-        subtitleJobFor = key
-        subtitleJob = viewModelScope.launchIO {
-            try {
-                if (subtitlesBurnedIn(hasTracks, languages.isNotEmpty(), audioLanguages)) {
-                    logcat(LogPriority.INFO) { "Subtitles not looked up: this anime likely has them in the picture" }
-                    return@launchIO
-                }
-                isLoadingEpisode.first { !it }
-                delay(2000) // the video goes first
-                // A title that isn't the very show (and season) looked for would bring up the wrong one.
-                val result = onlineSubtitles.find(subtitleQuery().copy(alternatives = alternativeTitles()), lenient = true)?.takeIf { it.exact }
-                val found = result?.subtitles.orEmpty()
-                val language = wanted.firstOrNull { want -> found.any { OnlineSubtitle.isLanguage(it.lang, want) } } ?: return@launchIO
-                val files = coroutineScope {
-                    found.filter { OnlineSubtitle.isLanguage(it.lang, language) }.take(5).map { s ->
-                        async { runCatching { s to onlineSubtitles.download(s.url) }.getOrNull() }
-                    }.awaitAll()
-                }.filterNotNull()
-                if (files.isEmpty()) return@launchIO
-                val matcher = subtitleMatcher()
-                coroutineScope {
-                    val fitting = async { matcher?.best(files.map { it.second }, pos?.toDouble() ?: 0.0) }
-                    // Slow sound must not keep the subtitles away: they are corrected afterwards then.
-                    // Subtitles that are only probably the right ones are used only when the sound confirms them.
-                    val unconfirmed = result?.unconfirmed == true
-                    val best = if (unconfirmed) fitting.await() else kotlinx.coroutines.withTimeoutOrNull(20_000L) { fitting.await() }
-                    if (unconfirmed && best == null) return@coroutineScope
-                    // The user may have picked something, or moved on, in the meantime.
-                    if (playingKey() != key || subtitlesFor == key || mpv.getPropertyInt("sid") != null) {
-                        fitting.cancel()
-                        return@coroutineScope
-                    }
-                    var (subtitle, file) = files.firstOrNull { it.second == best?.first } ?: files.first()
-                    if (best != null) timedFiles[subtitle.url] = SubtitleMatcher.corrected(file, listOf(best.second))
-                    showOnlineSubtitle(subtitle)
-                    eventChannel.send(Event.ShowToast(if (best != null) KSR.strings.subtitles_found_timed else KSR.strings.subtitles_found))
-                    val late = best ?: fitting.await() ?: return@coroutineScope
-                    if (best == null) {
-                        if (playingKey() != key) return@coroutineScope
-                        val better = files.first { it.second == late.first }
-                        val corrected = SubtitleMatcher.corrected(better.second, listOf(late.second))
-                        if (better.first == subtitle) {
-                            showTimed(subtitle.url, corrected)
-                        } else {
-                            timedFiles[better.first.url] = corrected
-                            showOnlineSubtitle(better.first)
-                        }
-                        subtitle = better.first
-                        file = better.second
-                        eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timed))
-                    }
-                    refine(matcher!!, subtitle.url, file, late.second)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "No subtitles could be found online" }
-            }
-        }
-    }
-
-    private suspend fun subtitlesBurnedIn(hasTracks: Boolean, askedBefore: Boolean, audioLanguages: List<String>): Boolean {
-        val anime = currentAnime.value
-        val page = _standalone.value
-        val source = currentSource.value
-        return BurnedInSubtitles.likely(
-            hasSubtitleTracks = hasTracks,
-            askedBefore = askedBefore,
-            categories = anime?.let { a -> runCatching { getCategories.await(a.id).map { it.name } }.getOrNull() }.orEmpty(),
-            genres = anime?.genre.orEmpty(),
-            audioLanguages = audioLanguages,
-            fromExtension = page == null && source is HttpSource && source !is dev.lilrajoo.kansho.websource.WebSource,
-            page = page?.let { "${it.pageTitle} ${it.pageUrl}" }.orEmpty(),
-        )
-    }
-
-    /** Other names of the show the app already has, from its trackers and its own entry. Only read, nothing is fetched. */
-    private suspend fun alternativeTitles(): List<String> {
-        val anime = currentAnime.value ?: return emptyList()
-        val tracked = runCatching { getTracks.await(anime.id).map { it.title } }.getOrDefault(emptyList())
-        return (listOf(anime.title) + tracked).filter { it.isNotBlank() }.distinct().take(4)
-    }
-
-    /** Null when the sound can't be read cheaply enough. */
-    private suspend fun subtitleMatcher(): SubtitleMatcher? {
-        val length = duration?.toDouble()?.takeIf { it > 60 } ?: return null
-        val video = currentVideo.value ?: return null
-        val headers = video.headers ?: (currentSource.value as? HttpSource)?.headers
-        val sampler = SoundSampler(context.applicationContext, Injekt.get<NetworkHelper>().client)
-        val source = sampler.source(video.videoUrl, headers, mpv.getPropertyDouble("file-size")?.toLong()?.takeIf { it > 0 }, length) ?: return null
-        return SubtitleMatcher(length) { sampler.loudness(source, it) }
-    }
-
-    /** Checks the rest of the video as well, and shows the subtitle anew if that changed its timing. */
-    private suspend fun refine(matcher: SubtitleMatcher, url: String, file: File, first: SubtitleSync.Fit) {
-        if (context.connectivityManager.isActiveNetworkMetered) return
-        val fits = matcher.rest(file, first)
-        if (fits.size > 1 && fits.any { kotlin.math.abs(it.shift - first.shift) > 0.2 }) {
-            showTimed(url, SubtitleMatcher.corrected(file, fits))
-        }
-    }
-
-    /** Swaps a subtitle for its corrected file, if it is still the one on screen. */
-    private fun showTimed(url: String, file: File) {
-        timedFiles[url] = file
-        val track = externalSubtitleTracks.value.firstOrNull { it.data.url == url } ?: return
-        if (track.id == null || mpv.getPropertyInt("sid") != track.id || mpv.getPropertyInt("secondary-sid") != null) return
-        mpv.command("sub-remove", track.id.toString())
-        val again = track.copy(id = null, mainSelection = -1, state = TrackState.Idle)
-        updateSubtitleTrackAt(track.index) { again }
-        selectSub(again)
-    }
-
-    /** Shows a subtitle the user picked at once, and corrects its timing as soon as that is known. */
-    fun addOnlineSubtitle(subtitle: OnlineSubtitle) {
-        updateMemory { it.copy(subOff = false) }
-        showOnlineSubtitle(subtitle)
-        subtitleJob?.cancel()
-        if (timedFiles.containsKey(subtitle.url)) return
-        val key = playingKey()
-        subtitleJobFor = key
-        subtitleJob = viewModelScope.launchIO {
-            try {
-                val file = onlineSubtitles.download(subtitle.url)
-                val matcher = subtitleMatcher() ?: return@launchIO
-                val (_, fit) = matcher.best(listOf(file), pos?.toDouble() ?: 0.0) ?: return@launchIO
-                if (playingKey() != key) return@launchIO
-                if (fit.ratio != 1.0 || kotlin.math.abs(fit.shift) > 0.2) {
-                    showTimed(subtitle.url, SubtitleMatcher.corrected(file, listOf(fit)))
-                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timed))
-                }
-                refine(matcher, subtitle.url, file, fit)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Subtitle timing could not be checked" }
-            }
-        }
-    }
-
-    /** Subtitle files the user added, by the address given to the player, to read them again. */
-    private val addedFiles = java.util.concurrent.ConcurrentHashMap<String, Uri>()
-
-    /** Only a subtitle that is a file of its own can be matched; those inside the video can't be read apart from it. */
-    fun canMatchTiming(track: VideoTrack): Boolean = when (track) {
-        is VideoTrack.External -> track.mainSelection != -1
-        is VideoTrack.Internal -> track.data.mainSelection != null && LocalSubtitles.readable(track.data.external, track.data.externalFilename, addedFiles.keys)
-    }
-
-    /** Lines the chosen subtitle up with the sound of the video, when the user asks for it. Leaves it alone when that isn't clear. */
-    fun matchTiming(track: VideoTrack) {
-        if (!canMatchTiming(track)) return
-        val key = playingKey()
-        subtitleJob?.cancel()
-        subtitleJobFor = key
-        subtitleJob = viewModelScope.launchIO {
-            try {
-                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_checking))
-                val file = when (track) {
-                    is VideoTrack.External -> onlineSubtitles.download(track.data.url, _standalone.value?.subtitleHeaders?.get(track.data.url).orEmpty())
-                    is VideoTrack.Internal -> localCopy(track.data.externalFilename.orEmpty())
-                }
-                val matcher = subtitleMatcher()
-                if (matcher == null) {
-                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_no_sound))
-                    return@launchIO
-                }
-                val fit = matcher.best(listOf(file), pos?.toDouble() ?: 0.0)?.second
-                if (playingKey() != key) return@launchIO
-                if (fit == null) {
-                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_unclear))
-                    return@launchIO
-                }
-                val fits = if (LocalSubtitles.changes(fit)) listOf(fit) + matcher.rest(file, fit).drop(1) else emptyList()
-                if (fits.isEmpty() || fits.none { LocalSubtitles.changes(it) }) {
-                    eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_ok))
-                    return@launchIO
-                }
-                val corrected = SubtitleMatcher.corrected(file, fits)
-                when (track) {
-                    is VideoTrack.External -> showTimed(track.data.url, corrected)
-                    is VideoTrack.Internal -> {
-                        val wasMain = track.data.mainSelection != null
-                        mpv.command("sub-remove", track.data.id.toString())
-                        if (wasMain) mpv.command("sub-add", corrected.absolutePath, "select", track.data.title ?: corrected.name)
-                    }
-                }
-                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timed))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Subtitle timing could not be matched" }
-                eventChannel.send(Event.ShowToast(KSR.strings.subtitles_timing_unclear))
-            }
-        }
-    }
-
-    /** A copy in the cache of a subtitle file the user added, so the original is never written to. */
-    private suspend fun localCopy(address: String): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val dir = File(context.cacheDir, "subtitles").apply { mkdirs() }
-        val source = addedFiles[address]
-        val extension = File(address).extension.takeIf { it.length in 2..4 } ?: "srt"
-        val target = File(dir, "local-${eu.kanade.tachiyomi.util.lang.Hash.md5(address)}.$extension")
-        val input = if (source != null) context.contentResolver.openInputStream(source) else File(address).inputStream()
-        (input ?: throw java.io.IOException("Subtitle can't be read")).use { i -> target.outputStream().use { i.copyTo(it) } }
-        target
-    }
-
-    /** Loads a subtitle found online and shows it instead of the current one. */
-    private fun showOnlineSubtitle(subtitle: OnlineSubtitle) {
-        val track = Track(subtitle.url, listOf(subtitle.language, subtitle.name).filter { it.isNotBlank() }.joinToString(" · "))
-        rememberPicked(track.url)
-        val shown = externalSubtitleTracks.value
-        val existing = shown.firstOrNull { it.data.url == track.url }
-        if (existing != null && existing.mainSelection != -1) return
-        mpv.setPropertyBoolean("secondary-sid", false)
-        mpv.setPropertyBoolean("sid", false)
-        if (existing == null) {
-            addedTracks = addedTracks + track
-            val new = VideoTrack.External(track, shown.size)
-            _externalSubtitleTracks.update { it + new }
-            selectSub(new)
-        } else {
-            selectSub(existing)
-        }
-    }
-
-    /** Subtitles saved to a file before the player opens them, by address; see [OnlineSubtitles.download]. */
-    private val subtitleFiles = java.util.concurrent.ConcurrentHashMap<String, String>()
-
-    private suspend fun openableSubtitle(url: String): String? {
-        timedFiles[url]?.takeIf { it.exists() }?.let { return it.absolutePath.also { path -> subtitleFiles[url] = path } }
-        val headers = _standalone.value?.subtitleHeaders?.get(url)
-        if (headers == null && addedSubtitles().none { it.url == url }) return url
-        return try {
-            onlineSubtitles.download(url, headers.orEmpty()).absolutePath.also { subtitleFiles[url] = it }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Subtitle could not be downloaded" }
-            onTrackLoadedFailure(url)
-            if (!isLoadingEpisode.value) eventChannel.trySend(Event.ShowToast(KSR.strings.subtitles_load_failed))
-            null
-        }
-    }
-
-    /** A subtitle pick made by the user from the track sheet: also remembered for this series. */
-    fun userSelectSub(track: VideoTrack) {
-        subtitleJob?.cancel() // the user chose, so nothing may be swapped in any more
-        rememberPicked((track as? VideoTrack.External)?.takeIf { it.mainSelection == -1 }?.data?.url)
-        selectSub(track)
-        val loaded = track is VideoTrack.Internal || (track is VideoTrack.External && track.id != null)
-        if (loaded) {
-            val off = mpv.getPropertyInt("sid") == null
-            updateMemory { it.copy(subOff = off) }
-            if (off) return
-        } else {
-            updateMemory { it.copy(subOff = false) }
-        }
-        val lang = rememberableLanguage(track.lang) ?: return
-        updateMemory { it.copy(sub = lang) }
-        val animeId = currentAnime.value?.id ?: return
-        viewModelScope.launchIO { setSeriesLanguage.sub(animeId, lang) }
-    }
-
-    /** An audio pick made by the user from the track sheet: also remembered for this series. */
-    fun userSelectAudio(track: VideoTrack) {
-        selectAudio(track)
-        val animeId = currentAnime.value?.id ?: return
-        val lang = rememberableLanguage(track.lang) ?: return
-        playerMemory.update(animeId) { it.copy(audio = lang) }
-        viewModelScope.launchIO { setSeriesLanguage.audio(animeId, lang) }
-    }
-
-    /** Remember this speed for the show (null forgets it). */
-    fun rememberSpeed(speed: Float?) {
-        val animeId = currentAnime.value?.id ?: return
-        playerMemory.update(animeId) { it.copy(speed = speed) }
-    }
-    // <-- KANSHO
 
     fun selectSub(track: VideoTrack) {
         when (track) {
@@ -1160,7 +852,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                     viewModelScope.launchIO {
                         // KANSHO -->
-                        val path = openableSubtitle(track.data.url) ?: return@launchIO
+                        val path = subtitles.openableSubtitle(track.data.url) ?: return@launchIO
                         // The list may have moved on to another video while it downloaded.
                         if (externalSubtitleTracks.value.getOrNull(track.index)?.data?.url != track.data.url) return@launchIO
                         // <-- KANSHO
@@ -1226,7 +918,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun onTrackLoadedFailure(url: String) {
         val subtitleIdx = externalSubtitleTracks.value.indexOfFirst {
-            it.data.url == url || subtitleFiles[it.data.url] == url // KANSHO
+            it.data.url == url || subtitles.isFileOf(it.data.url, url) // KANSHO
         }
         if (subtitleIdx != -1) {
             updateSubtitleTrackAt(subtitleIdx) {
@@ -1310,16 +1002,7 @@ class PlayerViewModel @JvmOverloads constructor(
     fun addTimestamps(timestamps: List<TimeStamp>) {
         if (timestamps.isEmpty()) return
         // KANSHO -->
-        stampedKinds = timestamps.mapNotNull {
-            when (it.type) {
-                ChapterType.Opening, ChapterType.MixedOp -> SkipKind.Intro
-                ChapterType.Recap -> SkipKind.Recap
-                ChapterType.Ending -> SkipKind.Outro
-                ChapterType.Other -> null
-            }
-        }.toSet()
-        stampedCredits = timestamps.lastOrNull { it.type == ChapterType.Ending }
-            ?.let { SkipWindow(SkipKind.Outro, it.start.toInt(), it.end.toInt()) }
+        skip.onTimestamps(timestamps)
         // <-- KANSHO
         val current = (
             mpv.getPropertyNode("chapter-list")
@@ -1348,14 +1031,14 @@ class PlayerViewModel @JvmOverloads constructor(
             }.toTypedArray(),
         )
         // KANSHO -->
-        chapterHandled = false
+        skip.chapterHandled = false
         // <-- KANSHO
         mpv.setPropertyNode("chapter-list", node)
         // KANSHO -->
         // An opening at 0:00 takes the place of the chapter that was already playing, so mpv reports no change.
         viewModelScope.launch {
             delay(500)
-            if (!chapterHandled) onChapterChanged(mpv.getPropertyInt("chapter"))
+            if (!skip.chapterHandled) onChapterChanged(mpv.getPropertyInt("chapter"))
         }
         // <-- KANSHO
     }
@@ -2468,7 +2151,7 @@ class PlayerViewModel @JvmOverloads constructor(
         )
 
         // KANSHO -->
-        preparePieces(resolvedVideo)
+        page.preparePieces(resolvedVideo)
         // <-- KANSHO
         _currentVideo.update { _ -> resolvedVideo }
         if (hasLoadedTracks.value) {
@@ -2490,22 +2173,15 @@ class PlayerViewModel @JvmOverloads constructor(
 
     // KANSHO -->
     private var serverWatchdog: kotlinx.coroutines.Job? = null
-    private val standalonePositions: StandalonePositions = Injekt.get()
     private val _standalone = MutableStateFlow<StandalonePlay?>(null)
 
     /** The browser video being played; null for library episodes. */
     val standalone = _standalone.asStateFlow()
 
-    /** Where the browser video is, in seconds. Zero until it has played, whatever was playing before. */
-    @Volatile
-    var standalonePosition = 0L
-        private set
-
-    private var resumeChecked = false
-    private val _resumeOffer = MutableStateFlow<Int?>(null)
-
-    /** Seconds the user can jump to because they watched this page's video before. */
-    val resumeOffer = _resumeOffer.asStateFlow()
+    fun endStandalone() {
+        _standalone.value = null
+        page.clearOffer()
+    }
 
     /** Plays a browser video. Its streams act as servers, so the quality list and switching on failure work for it too. */
     fun playStandalone(play: StandalonePlay) {
@@ -2525,9 +2201,7 @@ class PlayerViewModel @JvmOverloads constructor(
         dev.lilrajoo.kansho.servers.ServerPreferences.active = null
         dev.lilrajoo.kansho.servers.ServerPreferences.activeSource = 0L
 
-        standalonePosition = 0L
-        resumeChecked = false
-        _resumeOffer.value = null
+        page.reset()
         _standalone.value = play
         animeTitle.update { _ -> play.title }
         mediaTitle.update { _ -> play.site }
@@ -2543,64 +2217,6 @@ class PlayerViewModel @JvmOverloads constructor(
         updateIsLoadingHosters(false)
         updateIsLoadingEpisode(true)
         viewModelScope.launchIO { loadVideo(null, videos.first(), 0, 0) }
-    }
-
-    private var pieces: Pair<Video, String?>? = null
-
-    /** A list of pieces to play instead of the address, for browser streams the player can't jump around in. */
-    fun piecesFor(video: Video): String? = pieces?.takeIf { it.first === video }?.second
-
-    private suspend fun preparePieces(video: Video) {
-        // Only the browser's HLS streams carry this option, see StandalonePlay.videos().
-        if (_standalone.value == null || video.mpvArgs.none { it.first == "demuxer-lavf-o" }) return
-        val bitrate = video.mpvArgs.firstOrNull { it.first == "hls-bitrate" }?.second?.toLongOrNull()
-        val client = Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>().client.newBuilder()
-            .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-        val list = withIOContext {
-            runCatching {
-                dev.lilrajoo.kansho.browser.PiecedHls.build(video.videoUrl, bitrate) { url ->
-                    val request = okhttp3.Request.Builder().url(url).apply { video.headers?.let(::headers) }.build()
-                    client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
-                }
-            }.onFailure { logcat(LogPriority.WARN, it) { "Piece list failed" } }.getOrNull()
-        }
-        logcat(LogPriority.INFO) { if (list == null) "Piece list not used" else "Piece list: ${list.length} characters" }
-        pieces = video to list
-    }
-
-    fun endStandalone() {
-        _standalone.value = null
-        _resumeOffer.value = null
-    }
-
-    /** Called when a file has loaded: a page watched before starts at 00:00 but offers its old position for a while. */
-    fun offerResume() {
-        val key = _standalone.value?.resumeKey ?: return
-        if (resumeChecked) return
-        resumeChecked = true
-        val seconds = standalonePositions.get(key) ?: return
-        _resumeOffer.value = seconds
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(15_000L)
-            _resumeOffer.compareAndSet(seconds, null)
-        }
-    }
-
-    fun onResumeOffer() {
-        val seconds = _resumeOffer.value ?: return
-        _resumeOffer.value = null
-        seekTo(seconds)
-    }
-
-    private fun onStandaloneSecond(play: StandalonePlay, position: Long) {
-        if (isLoadingEpisode.value) return
-        standalonePosition = position
-        checkManualSkip(position.toInt())
-        val key = play.resumeKey ?: return
-        // Wait for the offer to go before writing, so looking at the first minute doesn't lose the old position.
-        if (position % 5 != 0L || position < 60 || _resumeOffer.value != null || incognitoMode) return
-        standalonePositions.set(key, position.toInt(), duration ?: return)
     }
 
     private val serverTimeoutMs = 25_000L
@@ -2748,7 +2364,7 @@ class PlayerViewModel @JvmOverloads constructor(
     fun onSecondReached(position: Long) {
         // KANSHO -->
         _standalone.value?.let {
-            onStandaloneSecond(it, position)
+            page.onSecond(it, position)
             return
         }
         // <-- KANSHO
@@ -2763,8 +2379,8 @@ class PlayerViewModel @JvmOverloads constructor(
         val dur = duration ?: return
         if (dur == 0) return
         // KANSHO -->
-        checkManualSkip(position.toInt())
-        checkUpNext(position.toInt(), dur, currentEp)
+        skip.checkManualSkip(position.toInt())
+        skip.checkUpNext(position.toInt(), dur, currentEp)
         // <-- KANSHO
 
         // Set netflix-style timeout
@@ -3254,196 +2870,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private val defaultWaitingTime = playerPreferences.waitingTimeIntroSkip().get()
 
-    // KANSHO -->
-    private val skipIntroPrefs: SkipIntroPreferences = Injekt.get()
-    private val playerMemory: PlayerMemoryPreferences = Injekt.get()
-
-    /** The parts the source or AniSkip marked; those have a skip button of their own. */
-    private var stampedKinds: Set<SkipKind> = emptySet()
-    private var chapterHandled = false
-    private val autoSkipped = mutableSetOf<SkipKind>()
-
-    private val _introTimes = MutableStateFlow(IntroTimes())
-    val introTimes = _introTimes.asStateFlow()
-
-    private val manualSkipWindow = MutableStateFlow<SkipWindow?>(null)
-
-    /** True for a few seconds: the skip button then shows without the controls. */
-    private val _manualSkipFresh = MutableStateFlow(false)
-    val manualSkipFresh = _manualSkipFresh.asStateFlow()
-
-    private val onlineIntroTimes by lazy { OnlineIntroTimes(Injekt.get<NetworkHelper>().nonCloudflareClient) }
-    private var onlineTimes: List<SkipWindow> = emptyList()
-    private var onlineTimesFor: Any? = null
-    private var onlineTimesJob: Job? = null
-
-    /** The credits as the source or AniSkip gives them. */
-    private var stampedCredits: SkipWindow? = null
-
-    private val upNext = UpNext()
-    private val _upNextCard = MutableStateFlow<UpNextCard?>(null)
-    val upNextCard = _upNextCard.asStateFlow()
-
-    /** The user closed the "Up next" card, so the episode's end must not start another one. */
-    val upNextCancelled: Boolean get() = upNext.cancelled
-
-    /** The label of the manual skip button, or null when none is due. AniSkip's own button comes first. */
-    val manualSkipText = manualSkipWindow.map { w ->
-        w?.let {
-            context.applicationContext.stringResource(
-                when (it.kind) {
-                    SkipKind.Recap -> KSR.strings.skip_button_recap
-                    SkipKind.Intro -> KSR.strings.skip_button_intro
-                    SkipKind.Outro -> KSR.strings.skip_button_outro
-                },
-            )
-        }
-    }
-
-    /** Called once per file load, before the source's and AniSkip's marks are added. */
-    fun loadIntroTimes() {
-        stampedKinds = emptySet()
-        autoSkipped.clear()
-        manualSkipWindow.value = null
-        stampedCredits = null
-        _upNextCard.value = null
-        upNext.begin(currentEpisode.value?.id)
-        _introTimes.value = anime?.takeIf { _standalone.value == null }?.let { skipIntroPrefs.get(it.id) } ?: IntroTimes()
-        findIntroTimes()
-    }
-
-    /** Asks online where the intro and credits are, unless that is turned off or browsing is private. */
-    private fun findIntroTimes() {
-        val key = playingKey() ?: return
-        if (onlineTimesFor == key) return
-        onlineTimesFor = key
-        onlineTimes = emptyList()
-        // A server that never got going, or a failed request, is no answer: the next file load asks again.
-        fun askAgain() {
-            if (onlineTimesFor == key) onlineTimesFor = null
-        }
-        onlineTimesJob?.cancel()
-        val private = incognitoMode || _standalone.value?.let { it.resumeKey == null } == true
-        if (private || !introSkipEnabled || !playerPreferences.onlineIntroTimes().get()) return
-        onlineTimesJob = viewModelScope.launchIO {
-            try {
-                // The length can come a little after the file is opened.
-                val length = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                    while ((duration ?: 0) <= 0) delay(250)
-                    duration
-                } ?: return@launchIO askAgain()
-                val query = subtitleQuery().copy(alternatives = alternativeTitles())
-                val episode = query.episode ?: return@launchIO
-                val (id, season) = onlineSubtitles.showId(query) ?: return@launchIO
-                val found = onlineIntroTimes.find(id, season, episode, length)
-                if (playingKey() == key) onlineTimes = found
-                logcat(LogPriority.INFO) { "Intro times for season $season episode $episode of $length s: ${found.joinToString { "${it.kind} ${it.start}-${it.end}" }}" }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                askAgain()
-                logcat(LogPriority.INFO) { "No intro times: ${e.message}" }
-            }
-        }
-    }
-
-    private fun skipWindows() = SkipPicker.windows(_introTimes.value, onlineTimes)
-
-    private fun checkUpNext(position: Int, duration: Int, episode: Episode) {
-        val next = nextEpisodeName()
-        if (next == null || _sleepAtEnd.value || !playerPreferences.upNextCard().get()) {
-            _upNextCard.value = null
-            return
-        }
-        val credits = stampedCredits ?: skipWindows().firstOrNull { it.kind == SkipKind.Outro }
-        when (val step = upNext.tick(position, duration, credits, playerPreferences.autoplayEnabled().get())) {
-            UpNext.Step.Hidden -> _upNextCard.value = null
-            is UpNext.Step.Show -> _upNextCard.value = UpNextCard(next, step.seconds)
-            UpNext.Step.Play -> playUpNext(episode, autoPlay = true)
-        }
-    }
-
-    private fun nextEpisodeName(): String? =
-        if (_standalone.value != null) null else currentPlaylist.value.getOrNull(getCurrentEpisodeIndex() + 1)?.name
-
-    fun playUpNext() {
-        playUpNext(currentEpisode.value ?: return, autoPlay = false)
-    }
-
-    private fun playUpNext(episode: Episode, autoPlay: Boolean) {
-        upNext.play()
-        _upNextCard.value = null
-        // Only the credits were left, so the episode counts as watched whatever its share of the length is.
-        if (!incognitoMode && tickGate.takeCompletion(episode.id ?: -1L)) {
-            updateEpisodeProgressOnComplete(episode)
-            viewModelScope.launchNonCancellable { saveWatchingProgress(episode) }
-        }
-        changeEpisode(previous = false, autoPlay = autoPlay)
-    }
-
-    /** The next episode is on its way; its server can take a while, and the card would stay over the loading screen. */
-    fun hideUpNext() {
-        _upNextCard.value = null
-    }
-
-    fun cancelUpNext() {
-        upNext.cancel()
-        _upNextCard.value = null
-    }
-
-    fun markIntro(kind: SkipKind, start: Boolean) {
-        val id = anime?.id ?: return
-        val now = pos ?: return
-        val cur = skipIntroPrefs.get(id)
-        val (s, e) = if (kind == SkipKind.Intro) cur.introStart to cur.introEnd else cur.outroStart to cur.outroEnd
-        val newStart = if (start) now else s
-        val newEnd = if (start) e else now
-        if (newStart != null && newEnd != null && newEnd <= newStart) {
-            eventChannel.trySend(
-                Event.ShowToastString(context.applicationContext.stringResource(KSR.strings.skip_end_before_start)),
-            )
-            return
-        }
-        _introTimes.value = skipIntroPrefs.update(id) {
-            if (kind == SkipKind.Intro) it.copy(introStart = newStart, introEnd = newEnd) else it.copy(outroStart = newStart, outroEnd = newEnd)
-        }
-        eventChannel.trySend(
-            Event.ShowToastString(
-                context.applicationContext.stringResource(KSR.strings.skip_marked, DateUtils.formatElapsedTime(now.toLong())),
-            ),
-        )
-    }
-
-    fun setAutoSkipIntro(enabled: Boolean) {
-        val id = anime?.id ?: return
-        _introTimes.value = skipIntroPrefs.update(id) { it.copy(auto = enabled) }
-    }
-
-    fun onManualSkip() {
-        val window = manualSkipWindow.value ?: return
-        manualSkipWindow.value = null
-        seekTo(window.end)
-    }
-
-    private fun checkManualSkip(position: Int) {
-        if (!introSkipEnabled) return
-        // Credits that end the video are the "Up next" card's business; skipping them would only end the episode.
-        val window = SkipPicker.pick(skipWindows().filter { it.kind !in stampedKinds }, position)
-            ?.takeUnless { it.kind == SkipKind.Outro && UpNext.endsWithCredits(it, duration ?: 0) }
-        val auto = _introTimes.value.auto || (autoSkip && window in onlineTimes)
-        if (window != null && auto && window.isFresh(position) && autoSkipped.add(window.kind)) {
-            seekTo(window.end)
-            manualSkipWindow.value = null
-        } else {
-            _manualSkipFresh.value = window?.isFresh(position) == true
-            manualSkipWindow.value = window
-        }
-    }
-    // <-- KANSHO
-
     fun onChapterChanged(chapterIndex: Int?) {
         // KANSHO -->
-        chapterHandled = true
+        skip.chapterHandled = true
         // <-- KANSHO
         if (chapterIndex == null) return
         if (!introSkipEnabled) return
