@@ -105,6 +105,7 @@ Everything stays on the phone. There are no accounts, no cloud and no tracking; 
 
 ## 📝 Changelog
 
+- **1.9.0-test10 (pre-release):** The lock screen shows the right play or pause button, the player top bar is simpler (autoplay moved to More), and loading screens show placeholders
 - **1.9.0-test9 (pre-release):** Anime with no subtitle track no longer gets online subtitles added on top of the ones already in the picture
 - **1.9.0-test8 (pre-release):** Videos from websites you added keep playing after you jump forwards or back, instead of spinning forever
 - **1.9.0-test7 (pre-release):** Backups now include the websites you added and your extensions, and restoring installs the extensions without a pop-up for each
