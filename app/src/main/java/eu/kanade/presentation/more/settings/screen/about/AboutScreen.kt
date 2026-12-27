@@ -217,6 +217,12 @@ class AboutScreen : Screen() {
                 // Anikku's privacy policy link removed: Kanshō collects nothing (no telemetry, no accounts).
                 // <-- KANSHO
 
+                // KANSHO --> TMDB's terms ask for its logo and notice in the app's About section
+                item {
+                    TmdbCredit(onClick = { uriHandler.openUri("https://www.themoviedb.org") })
+                }
+                // <-- KANSHO
+
                 item {
                     Row(
                         modifier = Modifier
