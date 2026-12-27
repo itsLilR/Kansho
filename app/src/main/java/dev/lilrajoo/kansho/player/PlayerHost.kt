@@ -40,6 +40,9 @@ interface PlayerHost {
     val sleepArmed: Boolean
 
     fun seekTo(seconds: Int)
+
+    /** Loads the playing [video] again, from where it is. */
+    fun reload(video: Video)
     fun selectSub(track: VideoTrack)
     fun selectAudio(track: VideoTrack)
     fun addSubtitleTrack(track: VideoTrack.External)

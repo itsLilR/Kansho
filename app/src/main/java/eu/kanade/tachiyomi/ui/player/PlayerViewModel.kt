@@ -43,6 +43,7 @@ import dev.lilrajoo.kansho.player.PlayerMemoryPreferences
 import dev.lilrajoo.kansho.player.PlayerSkip
 import dev.lilrajoo.kansho.player.PlayerSubtitles
 import dev.lilrajoo.kansho.player.SoundSampler
+import dev.lilrajoo.kansho.player.StallRescue
 import dev.lilrajoo.kansho.player.StandalonePlay
 import dev.lilrajoo.kansho.player.StandalonePositions
 import dev.lilrajoo.kansho.player.SubtitleMatcher
@@ -443,6 +444,10 @@ class PlayerViewModel @JvmOverloads constructor(
         override val introSkipEnabled: Boolean get() = this@PlayerViewModel.introSkipEnabled
         override val sleepArmed: Boolean get() = _sleepAtEnd.value
         override fun seekTo(seconds: Int) = this@PlayerViewModel.seekTo(seconds)
+        override fun reload(video: Video) {
+            val (hosterIndex, videoIndex) = selectedHosterVideoIndex.value
+            viewModelScope.launchIO { loadVideo(currentSource.value, video, hosterIndex, videoIndex) }
+        }
         override fun selectSub(track: VideoTrack) = this@PlayerViewModel.selectSub(track)
         override fun selectAudio(track: VideoTrack) = this@PlayerViewModel.selectAudio(track)
         override fun addSubtitleTrack(track: VideoTrack.External) = _externalSubtitleTracks.update { it + track }
@@ -463,6 +468,7 @@ class PlayerViewModel @JvmOverloads constructor(
     val subtitles: PlayerSubtitles by lazy { PlayerSubtitles(host) }
     val skip: PlayerSkip by lazy { PlayerSkip(host, subtitles) }
     val page: PagePlayback by lazy { PagePlayback(host) }
+    private val stallRescue: StallRescue by lazy { StallRescue(host, page) }
     // <-- KANSHO
 
     init {
@@ -2173,6 +2179,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
         // KANSHO -->
         startServerWatchdog()
+        stallRescue.watch(resolvedVideo)
         // <-- KANSHO
         eventChannel.send(Event.SetVideo(resolvedVideo))
         return true
