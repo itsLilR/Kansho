@@ -722,6 +722,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     internal fun onObserverEvent(property: String, value: Boolean) {
+        // KANSHO -->
+        // Before the check below: locking the screen pauses the video while the player counts as exiting.
+        if (property == "pause") mediaSession?.setPlaybackState(playbackState(value))
+        // <-- KANSHO
         if (player.isExiting) return
         when (property) {
             "pause" if value -> {
@@ -1016,17 +1020,9 @@ class PlayerActivity : BaseActivity() {
                     }
                 },
             )
-            setPlaybackState(
-                PlaybackState.Builder()
-                    .setActions(
-                        PlaybackState.ACTION_PLAY or
-                            PlaybackState.ACTION_PAUSE or
-                            PlaybackState.ACTION_STOP or
-                            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-                            PlaybackState.ACTION_SKIP_TO_NEXT,
-                    )
-                    .build(),
-            )
+            // KANSHO -->
+            setPlaybackState(playbackState(viewModel.paused ?: false))
+            // <-- KANSHO
             isActive = true
         }
 
@@ -1034,6 +1030,25 @@ class PlayerActivity : BaseActivity() {
         registerReceiver(noisyReceiver, filter)
         noisyReceiver.initialized = true
     }
+
+    // KANSHO -->
+    /** What the lock screen and headset controls show and offer. */
+    private fun playbackState(paused: Boolean) = PlaybackState.Builder()
+        .setActions(
+            PlaybackState.ACTION_PLAY or
+                PlaybackState.ACTION_PAUSE or
+                PlaybackState.ACTION_PLAY_PAUSE or
+                PlaybackState.ACTION_STOP or
+                PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                PlaybackState.ACTION_SKIP_TO_NEXT,
+        )
+        .setState(
+            if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+            PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+            if (paused) 0f else 1f,
+        )
+        .build()
+    // <-- KANSHO
 
     // ==== END MPVKT ====
 
