@@ -93,6 +93,10 @@ fun PlayerSheets(
     onResetDefaultSpeed: () -> Unit,
 
     // More sheet
+    // KANSHO -->
+    autoPlayEnabled: Boolean,
+    onToggleAutoPlay: (Boolean) -> Unit,
+    // <-- KANSHO
     statisticsPage: Int,
     audioChannels: AudioChannels,
     sleepTimerTimeRemaining: Int,
@@ -185,6 +189,10 @@ fun PlayerSheets(
 
         Sheets.More -> {
             MoreSheet(
+                // KANSHO -->
+                autoPlayEnabled = autoPlayEnabled,
+                onToggleAutoPlay = onToggleAutoPlay,
+                // <-- KANSHO
                 statisticsPage = statisticsPage,
                 audioChannels = audioChannels,
                 selectedDecoder = decoder,
