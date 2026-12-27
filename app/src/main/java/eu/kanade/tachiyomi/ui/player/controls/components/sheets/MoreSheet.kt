@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardAlt
@@ -47,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -61,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -76,6 +79,10 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun MoreSheet(
+    // KANSHO -->
+    autoPlayEnabled: Boolean,
+    onToggleAutoPlay: (Boolean) -> Unit,
+    // <-- KANSHO
     statisticsPage: Int,
     audioChannels: AudioChannels,
     selectedDecoder: Decoder,
@@ -183,6 +190,22 @@ fun MoreSheet(
                     }
                 }
             }
+
+            // KANSHO -->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = autoPlayEnabled, role = Role.Switch, onValueChange = onToggleAutoPlay),
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.pref_autoplay_next),
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = autoPlayEnabled, onCheckedChange = null)
+            }
+            // <-- KANSHO
 
             Text(stringResource(AYMR.strings.player_hwdec_mode))
             LazyRow(

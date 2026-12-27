@@ -491,7 +491,6 @@ fun PlayerControls(
                     )
                 }
                 // Top right controls
-                val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
                 val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
@@ -513,8 +512,6 @@ fun PlayerControls(
                     },
                 ) {
                     TopRightPlayerControls(
-                        autoPlayEnabled = autoPlayEnabled,
-                        onToggleAutoPlay = { viewModel.setAutoPlay(it) },
                         onSubtitlesClick = { viewModel.showSheet(Sheets.SubtitleTracks) },
                         onSubtitlesLongClick = { viewModel.showPanel(Panels.SubtitleSettings) },
                         onAudioClick = { viewModel.showSheet(Sheets.AudioTracks) },
@@ -716,9 +713,14 @@ fun PlayerControls(
         }
         // <-- KANSHO
 
+        // KANSHO -->
+        val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
+        // <-- KANSHO
         PlayerSheets(
             sheetShown = sheetShown,
             // KANSHO -->
+            autoPlayEnabled = autoPlayEnabled,
+            onToggleAutoPlay = viewModel::setAutoPlay,
             moreExtra = { IntroTimesSection(viewModel) },
             onOpenScreenshot = {
                 viewModel.pause()
