@@ -47,6 +47,23 @@ data class SubtitleQuery(
         )
         private val EPISODE_IN_URL = Regex("""(?i)(?:[-_/]|[?&])(?:episode|ep)[-_/=]?(\d{1,4})(?:[-_/?#&.]|$)""")
 
+        /** What to look for when [number] of the library show [show] is playing. [onlyOne]: it has no other episode. */
+        fun forEpisode(show: String, name: String, url: String, number: Float, onlyOne: Boolean): SubtitleQuery {
+            val named = guess(name, url)
+            val inShow = guess(show)
+            val titleSeason = TitleMatch.explicitSeason(show)
+            // Added sites fold the season into the number.
+            val season = if (number >= 10_000f) (number / 10_000f).toInt() else named.season?.takeIf { it > 1 } ?: titleSeason?.first
+            val inSeason = (if (number >= 10_000f) number % 10_000f else number).toInt().takeIf { it > 0 }
+            val movie = onlyOne && named.episode == null
+            return SubtitleQuery(
+                (titleSeason?.second ?: show).replace(Regex("\\s*\\((19|20)\\d{2}\\)\\s*$"), "").trim(' ', '-', ':'),
+                inShow.year,
+                if (movie) null else season ?: 1,
+                if (movie) null else named.episode ?: inSeason,
+            )
+        }
+
         /** Reads the show, season and episode out of a page's (or an episode's) title and address. */
         fun guess(title: String, url: String = "", fallbackTitle: String = title): SubtitleQuery {
             val both = IN_TEXT.firstNotNullOfOrNull { it.find(title) }

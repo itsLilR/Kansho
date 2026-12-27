@@ -528,10 +528,10 @@ fun PlayerControls(
                 // Bottom right controls
                 // KANSHO -->
                 val aniSkipButton by viewModel.skipIntroText.collectAsState()
-                val manualSkipButton by viewModel.manualSkipText.collectAsState(null)
-                val resumeOffer by viewModel.resumeOffer.collectAsState()
-                val manualSkipFresh by viewModel.manualSkipFresh.collectAsState()
-                val upNextCard by viewModel.upNextCard.collectAsState()
+                val manualSkipButton by viewModel.skip.manualSkipText.collectAsState(null)
+                val resumeOffer by viewModel.page.resumeOffer.collectAsState()
+                val manualSkipFresh by viewModel.skip.manualSkipFresh.collectAsState()
+                val upNextCard by viewModel.skip.upNextCard.collectAsState()
                 val skipIntroButton = aniSkipButton ?: manualSkipButton?.takeIf { manualSkipFresh || controlsShown } ?: resumeOffer?.let {
                     stringResource(dev.lilrajoo.kansho.i18n.KSR.strings.player_resume_from, android.text.format.DateUtils.formatElapsedTime(it.toLong()))
                 }
@@ -562,7 +562,7 @@ fun PlayerControls(
                     // Kept while it fades out.
                     val last = remember { androidx.compose.runtime.mutableStateOf(upNextCard) }
                     upNextCard?.let { last.value = it }
-                    last.value?.let { UpNextOverlay(it, onPlay = viewModel::playUpNext, onCancel = viewModel::cancelUpNext) }
+                    last.value?.let { UpNextOverlay(it, onPlay = viewModel.skip::playUpNext, onCancel = viewModel.skip::cancelUpNext) }
                 }
                 // <-- KANSHO
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
@@ -597,8 +597,8 @@ fun PlayerControls(
                         // KANSHO -->
                         onPressSkipIntroButton = when {
                             aniSkipButton != null -> viewModel::onSkipIntro
-                            manualSkipButton != null && (manualSkipFresh || controlsShown) -> viewModel::onManualSkip
-                            else -> viewModel::onResumeOffer
+                            manualSkipButton != null && (manualSkipFresh || controlsShown) -> viewModel.skip::onManualSkip
+                            else -> viewModel.page::onResumeOffer
                         },
                         onlySkipButton = !controlsShown,
                         // <-- KANSHO
@@ -657,7 +657,7 @@ fun PlayerControls(
                         onPlaybackSpeedChange = {
                             viewModel.mpv.setPropertyFloat("speed", it)
                             playerPreferences.playerSpeed().set(it)
-                            viewModel.rememberSpeed(it) // KANSHO
+                            viewModel.subtitles.rememberSpeed(it) // KANSHO
                         },
                         onOpenSheet = viewModel::showSheet,
                     )
@@ -703,10 +703,10 @@ fun PlayerControls(
             dev.lilrajoo.kansho.player.OnlineSubtitlesDialog(
                 guess = guess,
                 preferred = remember { subtitlePreferences.preferredSubLanguages().get().parseCommaSeparatedList() },
-                find = viewModel.onlineSubtitles::find,
+                find = viewModel.subtitles.onlineSubtitles::find,
                 onPick = {
                     findSubtitles = null
-                    viewModel.addOnlineSubtitle(it)
+                    viewModel.subtitles.addOnlineSubtitle(it)
                 },
                 onDismissRequest = { findSubtitles = null },
             )
@@ -732,18 +732,18 @@ fun PlayerControls(
             // KANSHO -->
             onFindSubtitles = {
                 viewModel.showSheet(Sheets.None)
-                findSubtitles = viewModel.subtitleQuery()
+                findSubtitles = viewModel.subtitles.subtitleQuery()
             },
-            matchableSubtitle = viewModel::canMatchTiming,
+            matchableSubtitle = viewModel.subtitles::canMatchTiming,
             onMatchSubtitleTiming = {
                 viewModel.showSheet(Sheets.None)
-                viewModel.matchTiming(it)
+                viewModel.subtitles.matchTiming(it)
             },
             // <-- KANSHO
-            onSelectSubtitle = viewModel::userSelectSub, // KANSHO
+            onSelectSubtitle = viewModel.subtitles::userSelectSub, // KANSHO
             audioTracks = audioTracks.toImmutableList(),
             onAddAudio = viewModel::addAudio,
-            onSelectAudio = viewModel::userSelectAudio, // KANSHO
+            onSelectAudio = viewModel.subtitles::userSelectAudio, // KANSHO
 
             isLoadingHosters = isLoadingHosters,
 
@@ -769,7 +769,7 @@ fun PlayerControls(
             // KANSHO -->
             onSpeedChange = {
                 viewModel.mpv.setPropertyFloat("speed", it.toFixed(2))
-                viewModel.rememberSpeed(it.toFixed(2))
+                viewModel.subtitles.rememberSpeed(it.toFixed(2))
             },
             // <-- KANSHO
             onMakeDefaultSpeed = { playerPreferences.playerSpeed().set(it.toFixed(2)) },
@@ -778,7 +778,7 @@ fun PlayerControls(
             onResetSpeedPresets = playerPreferences.speedPresets()::delete,
             onResetDefaultSpeed = {
                 viewModel.mpv.setPropertyFloat("speed", playerPreferences.playerSpeed().deleteAndGet().toFixed(2))
-                viewModel.rememberSpeed(null) // KANSHO
+                viewModel.subtitles.rememberSpeed(null) // KANSHO
             },
 
             // More sheet state

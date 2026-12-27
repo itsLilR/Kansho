@@ -1068,7 +1068,7 @@ class PlayerActivity : BaseActivity() {
         viewModel.sheetShown.update { _ -> Sheets.None }
         viewModel.panelShown.update { _ -> Panels.None }
         // KANSHO -->
-        viewModel.hideUpNext()
+        viewModel.skip.hideUpNext()
         // <-- KANSHO
         viewModel.pause()
         viewModel.clearTracks()
@@ -1140,7 +1140,7 @@ class PlayerActivity : BaseActivity() {
         // KANSHO -->
         if (viewModel.standalone.value != null) {
             // From the start, or from where the user was when switching to another stream of the same video.
-            mpv.command("set", "start", "${viewModel.standalonePosition}")
+            mpv.command("set", "start", "${viewModel.page.standalonePosition}")
         } else if (viewModel.isLoadingEpisode.value) {
             // <-- KANSHO
             viewModel.currentEpisode.value?.let { episode ->
@@ -1164,7 +1164,7 @@ class PlayerActivity : BaseActivity() {
             setTorrentError(Exception(stringResource(KSR.strings.torrent_not_supported)))
         } else {
             // ANK -->
-            loadFile(viewModel.piecesFor(video) ?: parseVideoUrl(video.videoUrl)!!, video.mpvArgs)
+            loadFile(viewModel.page.piecesFor(video) ?: parseVideoUrl(video.videoUrl)!!, video.mpvArgs)
             // ANK <--
         }
 
@@ -1423,13 +1423,13 @@ class PlayerActivity : BaseActivity() {
         setMpvMediaTitle()
         setupPlayerOrientation()
         // KANSHO -->
-        viewModel.loadIntroTimes()
+        viewModel.skip.loadIntroTimes()
         // <-- KANSHO
         setupChapters()
         viewModel.checkFileLoaded()
 
         // KANSHO -->
-        viewModel.offerResume()
+        viewModel.page.offerResume()
         // <-- KANSHO
         // aniSkip stuff
         viewModel.viewModelScope.launchIO {
@@ -1520,7 +1520,7 @@ class PlayerActivity : BaseActivity() {
         if (eofReached && viewModel.consumeSleepAtEnd()) return
         // A browser video has no next episode to look for.
         if (viewModel.standalone.value != null) return
-        if (viewModel.upNextCancelled) return
+        if (viewModel.skip.upNextCancelled) return
         // <-- KANSHO
         if (eofReached && playerPreferences.autoplayEnabled().get()) {
             viewModel.changeEpisode(previous = false, autoPlay = true)
