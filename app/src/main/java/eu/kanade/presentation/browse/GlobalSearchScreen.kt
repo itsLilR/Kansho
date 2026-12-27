@@ -156,7 +156,9 @@ internal fun GlobalSearchContent(
                 ) {
                     when (result) {
                         SearchItemResult.Loading -> {
-                            SearchRowPlaceholder() // KANSHO
+                            // KANSHO -->
+                            SearchRowPlaceholder()
+                            // <-- KANSHO
                         }
                         is SearchItemResult.Success -> {
                             GlobalSearchCardRow(
