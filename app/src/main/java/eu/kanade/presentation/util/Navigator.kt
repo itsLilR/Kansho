@@ -93,6 +93,11 @@ fun ScreenTransition(
         transitionSpec = transition,
         modifier = modifier,
         label = "screen-transition",
+        // KANSHO -->
+        // A screen restored after Android closed the app is a new object with the same key. Without this, what it saved
+        // (the options and the pending file picker result, for example) is stored under the old object and not found.
+        contentKey = { it.key },
+        // <-- KANSHO
     ) { screen ->
         if (isPreviewBuildType) {
             logcat(LogPriority.ERROR) { "ScreenTransition: ${screen.key}" }
