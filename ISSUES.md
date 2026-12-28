@@ -62,6 +62,15 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** write from the offset only for a 206. For a 200 with `downloadedBytes > 0`, truncate the file (`setLength(0)`) and write from 0. This belongs with the cancellation fix above, in the same shared helper.
 - **Upstream:** not fixed in Komikku master, where this resume download comes from. Not applicable to Animiru, Aniyomi or Mihon.
 
+## A cold start loads every installed extension on the main thread
+
+- **Severity:** performance (grows with the number of installed extensions; Komikku, whose code is the same, took 36 s from process start to the first frame with 272 of them on a Galaxy Note 10+, about 30 s of it loading them twice)
+- **Where:** `init` and `initExtensions` in `app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt`, `loadExtensions` in `app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt`, and `checkForUpdates` in `app/src/main/java/eu/kanade/tachiyomi/extension/api/ExtensionApi.kt`, called from the "Extensions updates" `LaunchedEffect` in `MainActivity`.
+- **What happens:** `ExtensionManager`'s `init` calls `initExtensions()`, so the thread that first asks Injekt for it, the main thread on a normal start, runs `ExtensionLoader.loadExtensions`. That function is `runBlocking { extPkgs.map { async { loadExtension(...) } }.awaitAll() }`: `async` without a dispatcher runs on the blocked thread, so the extensions load one after another (class loader, sources, icon). Then `MainActivity` calls `ExtensionApi().checkForUpdates(context)` on the main dispatcher, and only its `findExtensions()` moves to IO: its own `ExtensionLoader.loadExtensions(context)` loads everything again on the main thread. That second pass runs at most once a day (`last_ext_check`). Any process death in the background (a crash, a trim) therefore shows as a freeze when the app is reopened.
+- **How to hit it:** install a few hundred extensions, force-stop the app and open it. `adb logcat` shows a long `Displayed .../MainActivity` time and `Davey!` lines. Not measured in Anikku; read from the code.
+- **Fix:** take Komikku's pick of mihon `5fa5f7e159` once it has one (below). For the second pass, take the installed extensions from `ExtensionManager.installedExtensionsFlow` in `checkForUpdates` instead of loading them again, or at least wrap the call in `withIOContext`.
+- **Upstream:** not fixed in Komikku, which logs the same problem. Mihon `5fa5f7e159` "Load extensions off the main thread (mihonapp/mihon#3788)" fixes the first pass, and its follow-up `270b78ba95` "Wait for extensions to load before the list is propagated (mihonapp/mihon#3841)" goes with it. Mihon `fdc2d40a1d` "Reload extensions when relevant settings are updated (mihonapp/mihon#3954)" removes the second pass, but builds on commits Komikku hasn't picked. Animiru has all three, only inside its large "Merge from mihon" commits (`42656e3411`, `3ac7eac0fb`).
+
 ## An extension's own `CancellationException` silently stops migration, merging, merged updates and downloads
 
 - **Severity:** minor (needs an extension that throws a `CancellationException` itself, such as its own `withTimeout` firing)
@@ -136,3 +145,12 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
   - Page opens: on device 1, add X and don't sync. On device 2, still on v0.2.0, open X's page without adding it, then sync. Update device 1 and sync: X leaves its library.
 - **Fix:** none from stored data, which doesn't record the migration time or tell a page open from a removal, and the sync file doesn't record which build wrote a time either. Only times stamped before migration 46 runs on every syncing device are affected: since then the trigger stamps the time of each add and removal, a migration included.
 - **Upstream:** not fixed; Komikku logs the same problem for its migration 49 (`069a7e98ae` (fix(sync): Reset library times that a library refresh stamped before migration 48), updated by `0429094e74` (fix(sync): Clear the library time on entries outside the library in migration 49)).
+
+## The tracker search doesn't preselect a Shikimori entry tracked before the move to `shikimori.io`
+
+- **Severity:** minor (one extra tap; old links still redirect to the new domain in a browser)
+- **Where:** `trackingSearch` of `TrackerSearchScreen` in `app/src/main/java/eu/kanade/tachiyomi/ui/manga/track/TrackInfoDialog.kt`, which preselects the result whose `tracking_url` equals the stored `remoteUrl`.
+- **What happens:** Komikku's `7e0b9f1d90` (Fix Shikimori URL), picked here, changed `ShikimoriApi.BASE_URL` from `shikimori.one` to `shikimori.io`, so search results now carry the new domain, while a track added earlier, or restored from an older backup, keeps the old one: `Shikimori.refresh` doesn't update `tracking_url`. The two URLs never match, so the tracked entry isn't selected in the results. "Copy link" and "Open in browser" also keep giving the old address for that track.
+- **How to hit it:** track an anime on Shikimori with v0.2.0, update, and tap the track's title to search again: nothing is selected.
+- **Fix:** compare the tracker's remote ID instead of the URL (pass the track's `remoteId` to `TrackerSearchScreen`), and set `tracking_url` from the remote track in `Shikimori.refresh` so stored links move to the new domain. Selecting the entry again also fixes that one track.
+- **Upstream:** not fixed; Komikku master and Animiru's `animiru-new-main` compare `tracking_url` the same way after the same domain change.
